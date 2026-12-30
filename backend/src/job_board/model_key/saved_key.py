@@ -39,7 +39,7 @@ async def working_key(session: AsyncSession, person_id: int) -> SavedKey | None:
     keys = await session.execute(
         select(ModelKey.provider, ModelKey.sealed_key, ModelKey.checked_at).where(
             ModelKey.person_id == person_id,
-            of_a_provider_known_here(),
+            of_known_provider(),
             ModelKey.failure.is_(None),
         )
     )
@@ -52,7 +52,7 @@ async def sealed_keys_of(session: AsyncSession, people: list[int]) -> Sequence[b
     sealed_keys = await session.scalars(
         select(ModelKey.sealed_key).where(
             ModelKey.person_id == any_(literal(people, ARRAY(BigInteger))),
-            of_a_provider_known_here(),
+            of_known_provider(),
         )
     )
     return sealed_keys.all()
@@ -77,7 +77,7 @@ def still_saved_row(person_id: int, key: SavedKey) -> tuple[ColumnElement[bool],
     )
 
 
-def of_a_provider_known_here() -> ColumnElement[bool]:
+def of_known_provider() -> ColumnElement[bool]:
     """For every query that picks a person's key to use or to show.
 
     A deploy's migration may let in the keys of one more provider while the build

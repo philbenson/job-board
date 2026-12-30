@@ -190,7 +190,7 @@ async def test_loading_the_client_takes_none_of_the_checks_time_nor_the_event_lo
     async def answer(key: str, http_client: httpx2.AsyncClient | None) -> None:
         await asyncio.sleep(0)  # where a limit that has run out ends the check
 
-    slow = replace(ANTHROPIC, load_client=load, ask_whether_the_key_works=answer)
+    slow = replace(ANTHROPIC, load_client=load, confirm_key=answer)
 
     assert await check_key(slow, fake_key()) == "accepted"
     assert len(loaded_in) == 1

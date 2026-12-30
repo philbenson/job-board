@@ -41,7 +41,7 @@ CONNECTION_LIMITS = {
 }
 
 
-def _say_nothing_of_the_row(context: ExceptionContext) -> None:
+def _hide_row_values(context: ExceptionContext) -> None:
     """Puts what a refusal is and where it happened in the place of the server's words.
 
     Those quote the values themselves: the row a check refuses, the key that is
@@ -70,7 +70,7 @@ def make_engine(address: str | URL) -> AsyncEngine:
     engine = create_async_engine(
         address, pool_pre_ping=True, hide_parameters=True, connect_args=CONNECTION_LIMITS
     )
-    event.listen(engine.sync_engine, "handle_error", _say_nothing_of_the_row)
+    event.listen(engine.sync_engine, "handle_error", _hide_row_values)
     return engine
 
 

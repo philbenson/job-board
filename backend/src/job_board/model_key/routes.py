@@ -35,7 +35,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.model_key.check import KeyChecker, check_key, get_key_checker
 from job_board.model_key.check_limits import CHECKS_PER_HOUR, CheckLimits
-from job_board.model_key.saved_key import of_a_provider_known_here
+from job_board.model_key.saved_key import of_known_provider
 from job_board.model_key.sealing import seal, sealed_with
 from job_board.models import ModelKey, Person
 from job_board.providers.named import provider_named
@@ -195,7 +195,7 @@ async def read_model_key(
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> SavedModelKey:
     row = await session.scalar(
-        select(ModelKey).where(ModelKey.person_id == person.id, of_a_provider_known_here())
+        select(ModelKey).where(ModelKey.person_id == person.id, of_known_provider())
     )
     if row is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="no model key saved")

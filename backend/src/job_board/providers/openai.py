@@ -147,7 +147,7 @@ def _client(
     )
 
 
-async def _ask_for_the_models_metadata(key: str, http_client: httpx2.AsyncClient | None) -> None:
+async def _confirm_key(key: str, http_client: httpx2.AsyncClient | None) -> None:
     """OpenAI answers it only for a key that is real and allowed that model.
 
     It generates nothing, so it costs the key's owner nothing.
@@ -269,7 +269,7 @@ def _with_tools(
     return chat.bind_tools(tools, strict=False)
 
 
-def _with_tools_not_to_call(
+def _with_tools_only_shown(
     chat: BaseChatModel, tools: Sequence[Tool]
 ) -> Runnable[LanguageModelInput, AIMessage]:
     return chat.bind_tools(tools, strict=False, tool_choice="none")
@@ -371,13 +371,13 @@ OPENAI = Provider(
     model_name="GPT-6.2 Sol",
     slowest_tokens_per_second=25,  # assumed
     load_client=_load_client,
-    ask_whether_the_key_works=_ask_for_the_models_metadata,
+    confirm_key=_confirm_key,
     key_refusal=_key_refusal,
     chat_model=_chat_model,
     close=_close,
     answering=_answering,
     with_tools=_with_tools,
-    with_tools_not_to_call=_with_tools_not_to_call,
+    with_tools_only_shown=_with_tools_only_shown,
     history=_history,
     cached_system=_cached_system,
     ending=_ending,

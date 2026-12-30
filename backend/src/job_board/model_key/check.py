@@ -39,7 +39,7 @@ async def check_key(
     await asyncio.to_thread(provider.load_client)
     try:
         async with asyncio.timeout(CHECK_CEILING_SECONDS):
-            await provider.ask_whether_the_key_works(key, http_client)
+            await provider.confirm_key(key, http_client)
     except Exception as failure:
         refusal = provider.key_refusal(failure)
         if refusal is None:

@@ -16,7 +16,7 @@ ANY_NAME = f"{', '.join(_NAMES[:-1])} or {_NAMES[-1]}"
 
 def provider_named(code: str) -> Provider:
     """The provider of that code. The routes take no other, and every query that picks a key leaves
-    out one that this build does not know (``of_a_provider_known_here`` in
+    out one that this build does not know (``of_known_provider`` in
     ``job_board/model_key/saved_key.py``).
     """
     return PROVIDERS[code]

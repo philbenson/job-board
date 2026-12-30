@@ -174,7 +174,7 @@ class Provider:
     # Asks for something only a key that may use the model is given, and that
     # costs nothing. Returns when it is given, raises the client's error when it
     # is not. The tests hand in the client's transport.
-    ask_whether_the_key_works: Callable[[str, httpx2.AsyncClient | None], Awaitable[None]]
+    confirm_key: Callable[[str, httpx2.AsyncClient | None], Awaitable[None]]
     # What an error raised there says of the key or of where this service stands, or
     # None when it says nothing of either.
     key_refusal: Callable[[Exception], KeyRefusal | None]
@@ -190,7 +190,7 @@ class Provider:
     with_tools: Callable[[BaseChatModel, Sequence[Tool]], Runnable[LanguageModelInput, AIMessage]]
     # Shown the same tools and free to call none of them, so what was said with
     # them still reads, and what is cached with them still holds.
-    with_tools_not_to_call: Callable[
+    with_tools_only_shown: Callable[
         [BaseChatModel, Sequence[Tool]], Runnable[LanguageModelInput, AIMessage]
     ]
     # The conversation so far, whoever wrote its replies, as this provider takes it from

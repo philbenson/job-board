@@ -28,7 +28,7 @@ async def test_a_request_can_show_the_tools_and_allow_none_of_them() -> None:
     key = f"sk-ant-api03-{secrets.token_urlsafe(48)}"
     with canned_anthropic(message("Enough said.")) as server:
         chat = ANTHROPIC.chat_model(key, LIMITS, server.url)
-        reply = await ANTHROPIC.with_tools_not_to_call(chat, TOOLS).ainvoke("Go on.")
+        reply = await ANTHROPIC.with_tools_only_shown(chat, TOOLS).ainvoke("Go on.")
 
     (sent,) = server.received
     assert sent.body["tool_choice"] == {"type": "none"}
