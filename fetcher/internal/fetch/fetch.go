@@ -28,9 +28,10 @@ import (
 //   - the run did not hold a lock when it released it.
 //
 // These are no failure: a linked board that gives no usable answer, the linked
-// boards past the most one run reads, a board left alone because its source was
-// asked too recently or said it was asked too much, and an application form left
-// unread, however the run ended.
+// boards past the most one run reads, an application form left unread, however
+// the run ended, and a board left alone because its source was asked too
+// recently, or had said it was asked too much or stopped answering. The boards on
+// which a source says so are themselves not fetched.
 //
 // Any other error means no board was tried.
 var ErrRunFailed = errors.New("the run failed: the log says where and why, and fetch_runs does for a board")
