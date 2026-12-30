@@ -17,8 +17,7 @@ main {
   overflow-wrap: anywhere;
 }
 
-/* Read by a screen reader and kept off the screen: words that name a
-   control more fully than what it shows. */
+/* Read by a screen reader and kept off the screen. */
 .visually-hidden {
   position: absolute;
   width: 1px;
@@ -31,9 +30,8 @@ main {
   white-space: nowrap;
 }
 
-/* A word or two about a job, set apart by a tint of the text's own color, so it
-   shows in light and in dark. Round-ended and with no outline, as the buttons
-   under it are neither. */
+/* A word or two about a job, tinted with the text's own color so that it shows in
+   light and in dark. */
 .tag {
   padding: 0.15rem 0.6rem;
   border-radius: 1rem;
@@ -42,8 +40,7 @@ main {
   white-space: nowrap;
 }
 
-/* The links to the parts of the page, and the one back to them. Each is tall
-   enough for a thumb, and apart from the next. */
+/* Each is tall enough for a thumb, and apart from the next. */
 .page-links ul {
   display: flex;
   flex-wrap: wrap;
@@ -68,20 +65,18 @@ footer {
   font-size: 0.875rem;
 }
 
-/* The headings of a brief or a tailored resume, and of its parts, which a
-   browser would draw smaller than the text under them. */
+/* A browser would draw these smaller than the text under them. */
 h5,
 h6 {
   font-size: 1em;
 }
 
-/* What was said in the interview, shown with its own line breaks. */
 .said {
   white-space: pre-wrap;
 }
 
-/* A browser draws what is pressed and typed in smaller than the text beside it,
-   and a phone enlarges the page when a box of small letters is tapped. */
+/* A browser draws these smaller than the text beside them, and a phone enlarges the
+   page when a box of small letters is tapped. */
 button,
 input,
 select,
@@ -90,8 +85,7 @@ textarea,
   font: inherit;
 }
 
-/* Never wider than the page, however large the text, so that nobody has to push
-   the page sideways to reach the end of a box. */
+/* Never wider than the page, however large the text. */
 input,
 select {
   box-sizing: border-box;
@@ -103,8 +97,8 @@ fieldset {
   min-inline-size: 0;
 }
 
-/* Tall enough for a thumb, and a box as tall as the button beside it. Not what
-   Clerk draws, whose classes begin with cl-. */
+/* Tall enough for a thumb, and a box as tall as the button beside it. Not what Clerk
+   draws, whose classes begin with cl-. */
 button:not([class*='cl-']),
 input:not([class*='cl-'], [type='checkbox'], [type='radio']),
 select:not([class*='cl-']),
@@ -119,30 +113,27 @@ button:not([class*='cl-']),
 }
 
 /* A check box stays with its words where a line ends, and stands further from the
-   choice before it than from its own words. Not in what Clerk draws, as above. */
+   choice before it than from its own words. Not in what Clerk draws. */
 label:not([class*='cl-']):has(> input[type='checkbox']) {
   display: inline-block;
   margin-inline-end: 1rem;
 }
 
-/* A box to write in is as wide as the page's text and starts on a line of its own.
-   Left to itself it is twenty letters wide and starts where its label's last line
-   ends. */
+/* Left to itself, a box to write in is twenty letters wide and starts where its
+   label's last line ends. */
 textarea {
   display: block;
   box-sizing: border-box;
   width: 100%;
 }
 
-/* Numbered steps of several lines each, set apart so each is found again. */
 .steps > li + li {
   margin-top: 0.75rem;
 }
 
-/* The interview and the profile it fills. Narrower than 64rem they stack at
-   the page's measure, the conversation first; wider, they sit side by side,
-   the area widening past the measure, centred on the page, up to two columns
-   of nearly 40rem each. Every other panel keeps the measure. */
+/* The interview and the profile it fills stack at the page's measure, the
+   conversation first. From 64rem they sit side by side, in an area centred on the
+   page and wider than the measure: up to two columns of nearly 40rem each. */
 @media (min-width: 64rem) {
   .interview-area {
     --area-width: min(80rem, 100vw - 3rem);

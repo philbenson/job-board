@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 
-// Which folder here may import which: the rule, and the reason for it, are under "Where a
-// component goes" in frontend/README.md. Tests may import anything.
+// Which folder here may import which. The rule, and the reason for it, are under "Where
+// a component goes" in frontend/README.md. Tests may import anything.
 
 type Files = Record<string, string>
 type Panels = Record<string, string[]>
@@ -13,22 +13,21 @@ const files: Files = import.meta.glob<string>(
 
 // The shared folders, in their order: each may import those before it.
 const SHARED = ['wording', 'controls', 'panel', 'job']
-// The panels' folders, each with those of other panels that it imports, and why. They
-// stand above it, so that no two can rest on each other.
+// The panels' folders, each with those of other panels that it imports. They stand
+// above it, so that no two can rest on each other.
 const PANELS: Panels = {
   writings: [],
   filters: [],
   interview: [],
-  leads: ['writings'], // a brief and a tailored resume open under each lead
+  leads: ['writings'], // what is written about a job opens under each lead
   links: [],
-  marks: ['writings'], // the same two open under each job applied to
+  marks: ['writings'], // and under each job applied to
   modelKey: [],
   profile: [],
   questions: [],
   resume: [],
 }
 
-/** What a file of each listed folder, and `App.tsx`, may import. */
 const allowedBy = (panels: Panels): Record<string, string[] | undefined> => ({
   ...Object.fromEntries(SHARED.map((folder, place) => [folder, SHARED.slice(0, place)])),
   ...Object.fromEntries(
@@ -43,10 +42,9 @@ const folderOf = (path: string) => path.split('/')[1]
 const HERE = 'file:///src/components/'
 // A relative path in any quotes: one that a comment quotes counts as an import too.
 const A_PATH = /['"`](\.{1,2}\/[^'"`\n]+)['"`]/g
-// The part of a whole path that names a folder here, or `App.tsx`.
 const A_PLACE = /(?<=^\/src\/components\/)[^/]+|(?<=^\/src\/)App(?:\.tsx)?$/
 
-/** Each other folder that a file imports from, and `App.tsx`, by where its paths lead. */
+/** Each other folder, or `App.tsx`, that a file imports from, by where its paths lead. */
 function importedBy(path: string, source: string): string[] {
   return [...source.matchAll(A_PATH)]
     .map(([, to]) => A_PLACE.exec(new URL(to, new URL(path, HERE)).pathname)?.[0])

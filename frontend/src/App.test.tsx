@@ -6,11 +6,10 @@ import App from './App.tsx'
 import type { MeBody } from './api/me.ts'
 import { answerOnlyAbort, never, type Reply } from './test/requests.ts'
 
-// Clerk replaced by a stand-in whose sign-in state each test sets, so no test
-// reaches Clerk's servers.
+// Clerk replaced by a stand-in, so that no test reaches Clerk's servers.
 const clerk = vi.hoisted(() => ({
-  // Clerk's own load status; like Clerk's, Show renders nothing until ready.
-  // Broken, the first of its parts on the page throws.
+  // Like Clerk's own, Show renders nothing until this is ready. Broken, the first of
+  // its parts on the page throws.
   status: 'ready' as 'loading' | 'ready' | 'error' | 'broken',
   signedIn: false,
   providerKeys: [] as (string | undefined)[],
@@ -64,7 +63,6 @@ function serviceNeverAnswers() {
   )
 }
 
-// The health check never answers; /api/me answers as the test says.
 function serviceAnswersMe(
   me: Reply,
 ): ReturnType<typeof vi.fn> {
@@ -78,7 +76,6 @@ function serviceAnswersMe(
 const PERSON = { id: 7 } satisfies MeBody
 const REFUSAL = { detail: 'sign-in required' }
 
-// A body the contract allows, typed so it changes when the backend's does.
 function answer(
   status: number,
   body: MeBody | typeof REFUSAL,
@@ -86,7 +83,7 @@ function answer(
   return answerText(status, JSON.stringify(body))
 }
 
-// A body outside the contract, written out on purpose.
+// For a body outside the contract.
 function answerText(status: number, text: string): Promise<Response> {
   return Promise.resolve(
     new Response(text, {

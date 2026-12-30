@@ -5,14 +5,12 @@ import { ServiceStatus } from './components/account/ServiceStatus.tsx'
 import { ErrorBoundary } from './components/panel/ErrorBoundary.tsx'
 
 type AppProps = {
-  /** Clerk's publishable key; without one the app runs with sign-in off. */
   publishableKey: string | undefined
 }
 
 /**
- * The page. Each panel for signed-in people has a boundary of its own; this one
- * is for what throws outside them, so that a sentence stands there and not an
- * empty page.
+ * Each panel for signed-in people has a boundary of its own. This one is for what
+ * throws outside them, so that a sentence stands there and not an empty page.
  */
 function App({ publishableKey }: AppProps) {
   return (
@@ -33,8 +31,8 @@ function PageStopped() {
 
 function Content({ publishableKey }: AppProps) {
   const key = publishableKey?.trim()
-  // Without a key Clerk is never mounted: it could not load, so its controls
-  // would render nothing and never say why.
+  // Without a key Clerk would never load, so its controls would render nothing and
+  // never say why.
   if (!key) {
     return (
       <Page>
