@@ -28,7 +28,10 @@ class NextUnderWay(Exception):
 async def save_edit(
     session: AsyncSession, person_id: int, posting_id: int, shown: AsShown, text: str | None
 ) -> None:
-    """Keeps their own text of the one shown; with None they go back to what was written."""
+    """Keeps their own text of the one shown; with None they go back to what was written.
+
+    It holds one row and waits for no other, so it needs no turn at the person's.
+    """
     document = await held(session, RESUMES, person_id, posting_id)
     if document is None or shown != AsShown.of(document):
         raise NotAsShown
@@ -43,9 +46,9 @@ async def throw_resume_away(
 ) -> None:
     """Throws the one shown away, for good; nothing to do, and no error, when none stands.
 
-    The person's row is taken first. A deletion of their data holds it and comes to the job's
-    earlier rows before this one, the other way round from here: without that row PostgreSQL
-    would have to end one of the two.
+    The person's row is taken first, as a deletion of their data takes it. Without it the two
+    could each hold one of the job's rows and wait for another, since this takes the last of
+    them first, and PostgreSQL would have to end one of the two.
     """
     await take_turn(session, person_id)
     document = await held(session, RESUMES, person_id, posting_id)

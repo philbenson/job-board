@@ -5,8 +5,7 @@ Invariant: one is written down only once it may be asked for (``take_resume``), 
 starts once that is committed.
 
 Each request that would change one, replace it or throw it away names the one its page shows,
-and how often that one had been changed. A change of the person's is never replaced, and
-nothing is changed or thrown away, by a page that does not show it as it stands.
+and is refused where another stands by then (see ``asking`` and ``editing``).
 
 Whichever posting of the job the path names, the answer is the same. Nothing here logs a
 resume, and a refusal quotes nothing of it.
@@ -52,7 +51,7 @@ REFUSALS = Refusals(
     none_left=f"You have asked for {RESUMES_A_DAY} tailored resumes in the last 24 hours, the "
     "most you can. You can ask for the next in",
 )
-# Each says what was done, and is true of every way to come to it: a change in another
+# Each says that nothing was done, and is true of every way to come to it: a change in another
 # tab, another one written since, and one that is gone, with the rest of their data or not.
 CHANGES_NOT_SHOWN = (
     "You changed this resume since this page read it, and another would take its place, so no "

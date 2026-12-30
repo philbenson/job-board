@@ -14,16 +14,19 @@ to another thing: a no, the "assistant" of a title, or the "helped" or "learning
 claim. Last, it refuses one with no number and no telling word in common with its source.
 
 What it cannot read it does not trust. A line of a resume that is not in English may use only
-the words of its source. A line with a link, an address or a telephone number stands only as
-a whole copy, and one with a handle, such as "@tidetools", needs the same handle in its source.
+the words of its source. A line stands only as a whole copy when it or its source has a link,
+an address or a telephone number, and one with a handle, such as "@tidetools", needs the same
+handle in its source.
 
-When in doubt it refuses, and the person's own words are shown instead, but for what is let
-by on purpose: what ``said_of.py`` tells of and, below, a source's words that are unknown here.
+When in doubt it refuses, and the person's own words are shown instead, but for what is let by
+on purpose: a "supported" said of something else and help told as support, both told of in
+``said_of.py``, and, below, what a source says in words that are unknown here.
 
 **What it cannot catch.** It compares words and does not understand them. So it lets through:
 
 - a claim made in ordinary words, such as "designed" for "worked on", or a meaning made stronger;
-- a claim held back that is made outright beside a "supported" of something else;
+- a claim made outright that the source holds back, when the line says "supported" of something
+  else;
 - "served 70 customers" or "support for customers" where the source says "helped";
 - a degree, a title, an employer or a skill that the source names in words unknown here as one not
   held, somebody else's or only hoped for: "60 credits toward", "worked for the director" or
@@ -31,7 +34,8 @@ by on purpose: what ``said_of.py`` tells of and, below, a source's words that ar
 - a name or a title written in small letters that no list here has, such as "team leader";
 - two true facts of the source joined into a false one, as when the "fluent" of one language is
   given to another, or its number given to something it does not count;
-- a "helped" or a "not" that stands in the half of a sentence on a line that is not named;
+- a claim whose "helped" or "not" is in the half of its sentence on another line of the resume,
+  which the model did not name;
 - and what else a line leaves out.
 
 Only the person can tell those, so the page asks them to read each line against their own.
@@ -136,12 +140,15 @@ class Source:
         readings = unbroken(plain(written_out(own), keep_case=True))
         self.with_capitals = [on_one_line(reading) for reading in readings]
         self._folded = [reading.casefold() for reading in self.with_capitals]
+        # One reading, since a no or a "helped" is read in its sentence: with a word that a line
+        # broke at a hyphen left in its halves.
         self.plain = unbroken(plain(_with_dashes(written_out(own)), keep_case=True))[0]
         self.words = [word for reading in self.with_capitals for word in words_of(reading)]
         words = [word.casefold() for word in self.words]
         self.titles = set(titles_of(words))
         self.lowered_titles = lowered_titles(self.plain)
         self._stems = stems_of(words)
+        # By an empty line, so that no number of one counts the words of the next.
         readings_apart = "\n\n".join(unbroken(own))
         self._counted = counted(readings_apart)
         self._wholes = wholes(readings_apart)
@@ -236,6 +243,7 @@ def _may_be_named(word: str, before: str, source: Source) -> bool:
     if source.names(word):
         return True
     first, _, rest = word.partition("-")
+    # Only the first letter may be a capital for where the word stands: "GO" is still a name.
     if word[1:] == small[1:] and any(_opens(part, before) for part in (small, first.casefold())):
         return True
     if rest in ENDINGS_OF_A_NAME:
@@ -256,8 +264,7 @@ def _opens(word: str, before: str) -> bool:
 
 
 def _is_in_another_language(words: list[str], source: Source) -> bool:
-    """Whether the small words of the line, or where it has none, of its source, are not English.
-
-    With no such word in either, the line is held to the rules for English.
+    """Whether the line is not in English, by its small words, or by its source's where its own
+    tell neither way. Where neither tells, it is held to the rules for English.
     """
     return (english_over_others(words) or english_over_others(source.words)) < 0

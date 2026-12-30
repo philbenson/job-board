@@ -46,7 +46,8 @@ def titles_of(words: list[str]) -> list[str]:
 
 
 def raises_a_title(line: str, lowered: Lowered) -> bool:
-    """Whether the line has a title of ``lowered`` without what lowers it there each time.
+    """Whether the line raises a title of its source: one that stands lowered in every place
+    there, and in the line without the words that lower it in any of those places.
 
     Only a title in the singular is the person's: "two engineers" may be said of two junior ones.
     """
@@ -113,7 +114,9 @@ def _before_each(tokens: list[str]) -> list[frozenset[str]]:
 
 
 def _after_each(tokens: list[str]) -> list[frozenset[str]]:
-    """Those straight after each, as in "engineer intern", or later and alone between two marks."""
+    """The lowering words straight after each, as in "engineer intern", and those further on that
+    stand alone between two marks, as in "engineer (remote, intern)".
+    """
     after = [_NONE] * len(tokens)
     alone = _NONE
     for at in range(len(tokens) - 1, 0, -1):

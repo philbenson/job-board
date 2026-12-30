@@ -82,7 +82,7 @@ class ResumeOfJob(WritingOfJob):
 async def take_resume(
     session: AsyncSession, person_id: int, posting_id: int, shown: AsShown | None = None
 ) -> AskedResume:
-    """Takes one, or raises why there can be none, having written nothing. Commits.
+    """Takes one and commits, or raises why there can be none and writes nothing.
 
     ``shown`` is the one it would replace, as the asker's page shows it.
     """
@@ -113,8 +113,8 @@ async def end_resume(
 
 
 async def _is_another_by_now(session: AsyncSession, person_id: int, source: list[str]) -> bool:
-    """Whether the text they last checked is not the one these lines are of, told by all but
-    the spaces and line breaks, which part the lines and are not kept.
+    """Whether the text they last checked is another than the one these lines are of. Spaces and
+    line breaks are not compared, since cutting a text into lines loses some of them.
     """
     now = (await readiness(session, person_id)).resume_text
     return now is None or "".join(now.split()) != "".join("".join(source).split())

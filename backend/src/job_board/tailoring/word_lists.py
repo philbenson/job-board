@@ -1,13 +1,14 @@
-"""The words by which a line is judged, each list with why it is as long as it is.
+"""The words by which a line is judged.
 
 Most of them make the check stricter. A title or a name on one must be in the person's own
 text, and a word by which that text says less, such as "assistant", "no" or "helped", may not
 be left out.
 
 Others make it looser with each word added: the words that may open a line, the endings of a
-name, the ways to say that support was given, and the words that say a line is in English,
-since only a line in another language is held to its source's own words. Before a word goes
-on one of those, the made-up line that would pass with it is looked for.
+name, the ways to say that support was given, the words that any line may share, and the words
+that say a line is in English, since only a line in another language is held to its source's
+own words. Before you add a word to one of those, look for the made-up line that would pass
+with it.
 
 Of the verbs that may open a line, one better known as the name of a tool or a company is not
 listed as it stands: "Target" and "Compose" are not, though "Targeted" and "Composed" are. One
@@ -85,7 +86,7 @@ RANKS_WRITTEN_SHORT = {"sr": "senior", "jr": "junior", "vp": "vice president"}
 
 # Names people often write without their capital. One written small is caught by this list
 # alone, unless it holds a digit or a sign, so it holds those a posting is likeliest to ask
-# for, and the days and months.
+# for, and the days and months, but for "march" and "may", which are words too.
 NAMES_WRITTEN_SMALL = frozenset(
     separate("""
         adyen airbnb airflow alibaba amazon android angular ansible antd apache apple arista
@@ -229,9 +230,9 @@ NO_EXPERIENCE = (
 
 # Words by which a person holds back what they say next: a part in a thing and not the whole,
 # or a thing not learnt, won or held yet. "Machine learning" is a subject, and so is any other
-# "learning" straight after a word that is not on the list. "A tool that helped merchants" says
-# nothing of the person, and "support" is a name of work too, so words like those are read only
-# where a person is likely to be meant.
+# "learning" straight after a word that is not on the list. "A tool that helped merchants" and
+# "orders that failed to settle" say nothing of the person, and "support" is a name of work too,
+# so words like those are read only where a person is likely to be meant.
 HOLDS_BACK = (
     r"(?<!that )(?<!which )\b(?:helped|assisted|supported)\b"
     r"|\b(?:contribut(?:ed|ing) to|contribut(?:or|ions?)|t(?:ook|aking) part in"
@@ -248,8 +249,8 @@ HOLDS_BACK = (
 HOLDS_BACK_HELP = r"^\W*(?:help|assist|support)"
 # How a line may open that says no more than those do: "support for 200 users" for "supported
 # 200 users", and "served 70 customers" for "helped 70 customers". No "as" may follow, which
-# gives a post, as "served 3 years on the board" does. Nor is "worked on" here, which on a team
-# is to be one of it.
+# gives a post, as "served 3 years on the board" does. Nor is "worked on" here: of a team it
+# says that the person was on it, which is more than help.
 GIVES_SUPPORT = (
     r"^\W*(?!.*\bas\b)(?:(?:(?:gave|offered|provided) )?(?:assistance|help|support) (?:for|to)\b"
     r"|served\b(?!.* (?:at|for|in|on|under|with)\b))"

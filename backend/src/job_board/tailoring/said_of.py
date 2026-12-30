@@ -3,11 +3,11 @@
 "No experience with Rust" does not say that they know it, nor does "learning Rust", and
 "helped build the import service" does not say that they built it. What follows such a word,
 up to the end of its sentence or to the next thing done, may be said again only with one of
-its kind, or not at all. A no has to stand before it. A word that holds a claim back is
-looked for anywhere in the line, so "Built the import service and supported customers" passes
-for "Helped build the import service". That is let by on purpose: a stricter reading would
-refuse honest lines too, which was judged worse, since the page asks the person to read each
-line against their own.
+its kind, or not at all. In the line, a no has to stand before what it denies, or after its
+label, as in "Rust: none". A word that holds a claim back is looked for anywhere in it, so
+"Built the import service and supported customers" passes for "Helped build the import
+service". That is let by on purpose: a stricter reading would refuse honest lines too, which
+was judged worse, since the page asks the person to read each line against their own.
 
 "Support for customers" and "served 70 customers" say no more than "helped 70 customers". They
 hold back less, so they stand for it only in a line that opens so and tells of nothing else
@@ -43,6 +43,7 @@ _EXPERIENCE = re.compile(EXPERIENCE, re.I)
 _HOLDS_BACK = re.compile(HOLDS_BACK, re.I)
 _HOLDS_BACK_HELP = re.compile(HOLDS_BACK_HELP, re.I)
 _GIVES_SUPPORT = re.compile(GIVES_SUPPORT, re.I)
+# A mark, a stop or a dash with a word after it, as in "support for customers; design".
 _GOES_ON = re.compile(r"(?:[^\w\s'./&+-]|\.\s|\s-|-\s)(?=.*\w)")
 _SO_MANY = re.compile(r"\s*(\d\S* \w+)")  # "70 customers"
 _WORD_OR_JOIN = re.compile(r"(?<=\s)[&+](?=\s)|/|[^\W_]+")
@@ -77,7 +78,9 @@ def _denied(own: str) -> Iterator[str]:
 
 
 def _said_outright(line: str, denied: set[str]) -> Iterator[str]:
-    """What the line says outside of its own no, which ends at a comma where it is another no."""
+    """What the line says outside of its own noes. One to something that the source does not deny
+    ends at the next comma.
+    """
     for stretch in stretches(line):
         stretch = _NO_AFTER_A_LABEL.sub("", stretch)
         found = _NO.search(stretch)
@@ -164,6 +167,7 @@ def _next_claim(stretch: str, start: int) -> int:
     """Where the sentence goes on to another thing done: "helped the team and wrote its guide"."""
     for found in _AND.finditer(stretch, start):
         verb = found[1].casefold()
+        # "Helped with testing and writing" goes on with the help.
         if is_verb_form(verb) and not verb.endswith("ing"):
             return found.start()
     return len(stretch)

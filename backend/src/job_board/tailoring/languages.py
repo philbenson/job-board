@@ -42,7 +42,10 @@ def is_in_english(resume: Sequence[str]) -> bool:
 
 
 def english_over_others(words: list[str]) -> int:
-    """How many words more are English. The "Sur" of "Banco del Sur" is a name, and no word."""
+    """How many words more are English than of another language.
+
+    One of another language counts only in small letters: the "Sur" of "Banco del Sur" is a name.
+    """
     return sum(
         (word.casefold() in ENGLISH_WORDS or is_verb_form(word.casefold()))
         - (word in WORDS_OF_OTHER_LANGUAGES)

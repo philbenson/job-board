@@ -148,7 +148,7 @@ class _Reading:
         return True
 
     def _line(self, sent: object) -> TailoredLine | None:
-        """What stands for one line that was sent, or None, once it is counted why nothing does."""
+        """What stands for one line that was sent, or None when nothing does, which is counted."""
         named = _listed(sent, "rests_on")
         numbers = self._numbers(named)
         if not numbers or self._lines_read == MAX_LINES:

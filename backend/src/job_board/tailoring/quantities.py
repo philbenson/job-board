@@ -213,6 +213,7 @@ _FOLD = re.compile(r"(?<=\d)[- ]?fold\b", re.I)
 _HALF = re.compile(r"\b(?:half|halved|halves|halving)\b(?:(?= an? )(?: an?))?", re.I)
 _A_HALF = "0.5"
 _ONE_OF_A_SIZE = re.compile(r"\ban? (?=(?:dozen|thousand|million|billion|trillion)\b)", re.I)
+# Not "m" alone, which may be metres or minutes. Beside a money sign it is a million.
 _LARGE = re.compile(
     r"(?<![\w.,])(\d(?:[\d,.]*\d)?)(?:(k|K|M|MM|mn|B|bn|T|tn)(?![A-Za-z])"
     r"|[- ]?(?:(?i:(dozen|thousand|million|billion|trillion))\b))"
@@ -244,17 +245,17 @@ _BOUND = re.compile(
 )
 _BOUND_BEFORE = re.compile(rf"(?<!\w)(?:{_BOUND.pattern})[ -]?(?:the )?$", re.I)
 _MINUS_BEFORE = re.compile(r"(?<=[ (])-$")
-_TO = (
-    re.compile(  # with the word for a year between them, and "to", in Chinese, Japanese and Korean
-        r"\s*[\u5e74\ub144]?\s*(?:[-~]|to|through|thru|until|till|\u81f3|\u5230|\u304b\u3089)\s*",
-        re.I,
-    )
+# "To", also in Chinese, Japanese and Korean, where the word for a year may stand before it.
+_TO = re.compile(
+    r"\s*[\u5e74\ub144]?\s*(?:[-~]|to|through|thru|until|till|\u81f3|\u5230|\u304b\u3089)\s*",
+    re.I,
 )
 _UNTIL_NOW = re.compile(
     r"\s*(?:-|to|through|until|till)\s*(?:present|now|current|today|date)\b", re.I
 )
 _SINCE_BEFORE = re.compile(r"\bsince $", re.I)
 _BETWEEN_BEFORE = re.compile(r"\bbetween $", re.I)
+# "In a week" is 1 week, and "a week" only the word.
 _WORD_FOR_TIME = re.compile(
     r"\b(?:(in|within|over|for|after|under|than|about|around|nearly|almost|just|to) (?:an?|the) )?"
     rf"({_any_of(_SAID_WITHOUT_A_NUMBER)})\b",
@@ -268,8 +269,8 @@ _WHOSE = "the|my|our|your|his|her|its|their"
 _OUT_OF = re.compile(rf" \(?(?:out )?of (?:(?:{_WHOSE}|these|those|a total of|a possible) )?", re.I)
 # These read a part of a whole too, but may find two numbers that have nothing to do with each
 # other: "trained 5 in 12 schools", "Java 8 / 11". So the first has to be the smaller, what is
-# after a slash has to be what a grade is out of, and neither form gives a line leave to count
-# anything by the first.
+# after a slash has to be what a grade is out of, and nothing is counted by the first, as the
+# bids of "3 of 12 bids" are.
 _IN = re.compile(rf" in (?:(?:{_WHOSE}) )?", re.I)
 _SLASH = re.compile(r" ?/ ?")
 _BEST_GRADES = {4, 5, 10, 20, 100}
@@ -416,7 +417,6 @@ def changes_by_or_to(text: str) -> dict[tuple[str, str], set[str]]:
 
 
 def _joined(before: str, between: str) -> bool:
-    """Whether two numbers with this between them are the ends of one range."""
     if _TO.fullmatch(between):
         return True
     return between.strip() == "and" and _BETWEEN_BEFORE.search(before) is not None

@@ -1,8 +1,9 @@
 """What one tailored resume may take, and one person in a day.
 
-With the dearest of the providers, Anthropic, one in English costs at most about 31 cents, so
-$3.10 for all those of a day: a reply of MAX_TOKENS (24 cents), and a resume and a posting that
-each fill every limit they have (7 cents). With a resume of two pages it is about 13 cents.
+With the dearest of the providers, Anthropic, and with all its text in English, one costs at
+most about 31 cents, so $3.10 for all those of a day: a reply of MAX_TOKENS (24 cents), and a
+resume and a posting that each fill every limit they have (7 cents). With a resume of two pages
+it is about 13 cents.
 ``provider_choice/cost_estimates.py`` works both out for each provider.
 """
 
