@@ -45,6 +45,9 @@ def _mark(value: str) -> Mark:
 
 RATED_LOWEST = _mark("0")  # a whole rank, not one part's mark
 
+# Fit.
+NOT_RATED = _mark("0.5")  # what a score of 3 gives
+
 # Newness.
 HALVES_EVERY_DAYS = 14
 UNDATED = _mark("0.35")
@@ -77,6 +80,7 @@ def _fit() -> Mark:
     return func.coalesce(
         cast(Score.fit, Numeric) / 100,
         (cast(Score.score, Numeric) - 1) / 4,
+        NOT_RATED,
     )
 
 
@@ -160,7 +164,10 @@ def _place(places: PlacesRead | None) -> Mark:
 def lead_rank(
     weights: LeadWeights, *, pay: Pay | None, places: PlacesRead | None, now: datetime
 ) -> Mark:
-    """From 0 to 100, not rounded, over ``postings`` joined to ``scores``."""
+    """From 0 to 100, not rounded, over ``postings`` joined to ``scores``.
+
+    A posting that the join leaves with no rating is ranked too.
+    """
     weighed = (
         weights.fit * _fit()
         + weights.newness * _newness(now)

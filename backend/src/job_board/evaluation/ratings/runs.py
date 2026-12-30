@@ -49,8 +49,8 @@ def _left_out(labeled: LabeledSet) -> dict[int, str]:
     for number, posting in labeled.numbered:
         # One at a time, since what the search leaves out is counted and not named.
         head = [posting.as_head(number)]
-        pasted, others = (head, []) if posting.pasted else ([], head)
-        found = judged(labeled.profile, labeled.own_words, pasted=pasted, others=others)
+        asked_for, others = (head, []) if posting.pasted else ([], head)
+        found = judged(labeled.profile, labeled.own_words, asked_for=asked_for, others=others)
         for reason in found.outside:
             reasons[number] = _OUTSIDE[reason]
         for drop in found.drops.values():

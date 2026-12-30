@@ -104,8 +104,9 @@ async def _resume_of(session: AsyncSession, person_id: int, posting_id: int) -> 
         409: {
             "model": Refused,
             "description": f"{DATA_DELETED}, or a tailored resume needs a working key and a "
-            "resume whose text the person checked, or their last one is still being written, or "
-            "the one that stands holds changes of theirs that the page did not name",
+            "resume whose text the person checked, or the job is one that they added without "
+            "its text, or their last one is still being written, or the one that stands holds "
+            "changes of theirs that the page did not name",
         },
         429: {"model": Refused, "description": "As many as one person can have in a day"},
     },

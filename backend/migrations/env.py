@@ -41,13 +41,18 @@ def run_migrations_offline() -> None:
 
 
 def do_run_migrations(connection: Connection) -> None:
-    """Run every migration still to be run in one transaction: all of them or none."""
+    """Run every migration still to be run in one transaction: all of them or none.
+
+    One that runs outside of a transaction first commits those before it, and what is after
+    it is in a transaction of its own.
+    """
     context.configure(connection=connection, target_metadata=target_metadata)
     with context.begin_transaction():
         # The old version serves while these run, and a request for a table waits
         # behind a migration that is itself waiting for that table. So one that
         # cannot have its table in this time fails, and is run again later.
-        connection.exec_driver_sql("SET LOCAL lock_timeout = '5s'")
+        # Not SET LOCAL, which would end with the first commit.
+        connection.exec_driver_sql("SET lock_timeout = '5s'")
         context.run_migrations()
 
 

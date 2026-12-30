@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { NO_RATING } from '../test/markAnswers.ts'
 import { stubFetch } from '../test/requests.ts'
 import { signedIn, TOKEN } from '../test/signedIn.ts'
 import { EVERY_LEAD, type LeadsBody, type ListedLead, readLeads } from './leads.ts'
@@ -14,6 +15,7 @@ const LEAD = {
   score: 5,
   reason: 'Right on target.',
   scored_at: '2026-09-02T12:00:00Z',
+  own_fit: null,
   fit: 92,
   matches: ['Eight years of Go', 'Led a platform team'],
   gaps: ['No Kubernetes'],
@@ -94,6 +96,14 @@ describe('readLeads', () => {
     )
   })
 
+  it('reads a lead that has no rating, with the fit the person gave it and without', async () => {
+    const unrated = { ...LEAD, ...NO_RATING }
+    const leads = [unrated, { ...unrated, own_fit: 4 }] satisfies ListedLead[]
+    stubFetch(async () => answer(200, { leads, total: 2 }))
+
+    await expect(read()).resolves.toEqual({ items: leads, total: 2 })
+  })
+
   it.each([
     ['a 503', () => answerText(503, '{"detail": "down"}')],
     ['a success code other than 200', () => answer(203, LEADS)],
@@ -117,6 +127,7 @@ describe('readLeads', () => {
     ['a score in words', () => withLead({ score: 'five' })],
     ['a score below the scale', () => withLead({ score: 0 })],
     ['a score above the scale', () => withLead({ score: 6 })],
+    ['a fit of the person’s own above the scale', () => withLead({ own_fit: 6 })],
     ['a location that is not text', () => withLead({ location: 7 })],
     ['a title that is not text', () => withLead({ title: null })],
     ['a fit above 100', () => withLead({ fit: 101 })],

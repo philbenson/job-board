@@ -27,7 +27,7 @@ _ANSWER: TypeAdapter[list[AnswerPart]] = TypeAdapter(list[AnswerPart])
 @dataclass(frozen=True)
 class Asked(Taken):
     question: str = field(repr=False)
-    about: int | None  # a posting rated for the person
+    about: int | None  # a posting that is the person's to act on
 
 
 class LastQuestion(BaseModel):

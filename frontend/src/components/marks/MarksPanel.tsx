@@ -429,7 +429,10 @@ function MarkItem({
           not this. */}
       <details>
         <summary>
-          How it was rated <span className="visually-hidden">for {spokenPosting(lead)}</span>
+          {lead.score === null ? 'Details' : 'How it was rated'}{' '}
+          <span className="visually-hidden">
+            {lead.score === null ? 'of' : 'for'} {spokenPosting(lead)}
+          </span>
         </summary>
         <LeadRating lead={lead} />
       </details>

@@ -26,10 +26,16 @@ def columns_of(database_url: str) -> dict[str, set[str]]:
     return {row.name: set(row.columns) for row in rows}
 
 
-# One row for each table of a person's, in an order that lets each use what the
-# ones above it gave back. :tag is the person's own and stands in what they wrote.
+# A row for each table of a person's, in an order that lets each use what the ones
+# above it gave back. :tag is the person's own and stands in what they wrote. What is
+# about a :posting is planted twice: on a shared one, and on one of the person's own.
 PLANTS = {
     "people": "INSERT INTO people (clerk_user_id) VALUES (:user) RETURNING id AS person",
+    "postings": (
+        "INSERT INTO postings (person_id, source, board, external_id, title, company_name, url, "
+        "first_seen_at, last_seen_at) VALUES (:person, 'own', '', :tag, 'Harbour Engineer', "
+        "'Quillfeather', '', now(), now()) RETURNING id AS own_posting"
+    ),
     "profiles": (
         "INSERT INTO profiles (person_id, document) "
         "VALUES (:person, jsonb_build_object('own_rules', CAST(:tag AS text)))"
@@ -119,11 +125,13 @@ def plant(database_url: str, person: Someone, posting: int, tag: str) -> Rows:
     before = every_row(database_url)
     engine = create_engine(database_url)
     with engine.begin() as connection:
-        values: dict[str, Any] = {"user": person.clerk_user_id, "tag": tag, "posting": posting}
+        values: dict[str, Any] = {"user": person.clerk_user_id, "tag": tag}
         for statement in PLANTS.values():
-            made = connection.execute(text(statement), values)
-            if made.returns_rows:
-                values |= made.one()._asdict()
+            about = [posting, values["own_posting"]] if ":posting" in statement else [None]
+            for one in about:
+                made = connection.execute(text(statement), {**values, "posting": one})
+                if made.returns_rows:
+                    values |= made.one()._asdict()
     engine.dispose()
     after = every_row(database_url)
     return {table: rows - before[table] for table, rows in after.items() if rows - before[table]}

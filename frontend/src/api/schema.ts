@@ -1153,12 +1153,13 @@ export interface components {
         };
         /**
          * Lead
-         * @description One open posting scored for the person: enough to judge it and follow the link.
+         * @description One posting that is the person's to act on: enough to judge it and follow the link.
          *
-         *     The details from ``fit`` to ``posted_pay_high`` are each null when the
-         *     rating has none: every one of them on a rating made before they were asked
-         *     for. The ``workplace`` is the job board's own, or else the rating's, and
-         *     null when neither gives one.
+         *     The ``score``, the ``reason`` and ``scored_at`` come together, and are null
+         *     when the job has no rating. The details from ``fit`` to ``posted_pay_high``
+         *     are each null when the rating has none: every one of them on a rating made
+         *     before they were asked for. The ``workplace`` is the job board's own, or
+         *     else the rating's, and null when neither gives one.
          */
         Lead: {
             /** Posting Id */
@@ -1176,14 +1177,16 @@ export interface components {
             /** Published At */
             published_at: string | null;
             /** Score */
-            score: number;
+            score: number | null;
             /** Reason */
-            reason: string;
+            reason: string | null;
+            /** Scored At */
+            scored_at: string | null;
             /**
-             * Scored At
-             * Format: date-time
+             * Own Fit
+             * @description How well the person says the job fits them, on the scale of the score. Null when they have not said.
              */
-            scored_at: string;
+            own_fit: number | null;
             /** Fit */
             fit: number | null;
             /** Matches */
@@ -1458,14 +1461,16 @@ export interface components {
             /** Published At */
             published_at: string | null;
             /** Score */
-            score: number;
+            score: number | null;
             /** Reason */
-            reason: string;
+            reason: string | null;
+            /** Scored At */
+            scored_at: string | null;
             /**
-             * Scored At
-             * Format: date-time
+             * Own Fit
+             * @description How well the person says the job fits them, on the scale of the score. Null when they have not said.
              */
-            scored_at: string;
+            own_fit: number | null;
             /** Fit */
             fit: number | null;
             /** Matches */
@@ -1834,7 +1839,7 @@ export interface components {
             question: string;
             /**
              * About
-             * @description The posting it is asked about, which must be rated for the person.
+             * @description The posting it is asked about, whose job must be rated for the person or be one that they added.
              */
             about?: number | null;
         };
@@ -2467,7 +2472,7 @@ export interface operations {
                     "application/json": components["schemas"]["LeadNotThere"];
                 };
             };
-            /** @description The person's data was deleted while this was on its way, or a brief needs a working key and a resume whose text the person checked, or their last brief is still being written */
+            /** @description The person's data was deleted while this was on its way, or a brief needs a working key and a resume whose text the person checked, or the job is one that they added without its text, or their last brief is still being written */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -4326,7 +4331,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refused"];
                 };
             };
-            /** @description The job it is about is not rated for the person */
+            /** @description The job it is about is neither rated for the person nor one that they added */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -4335,7 +4340,7 @@ export interface operations {
                     "application/json": components["schemas"]["LeadNotThere"];
                 };
             };
-            /** @description The person's data was deleted while this was on its way, or a question needs a working key, or their last question is still being answered */
+            /** @description The person's data was deleted while this was on its way, or a question needs a working key, or the job it is about is one that they added without its text, or their last question is still being answered */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -4886,7 +4891,7 @@ export interface operations {
                     "application/json": components["schemas"]["LeadNotThere"];
                 };
             };
-            /** @description The person's data was deleted while this was on its way, or a tailored resume needs a working key and a resume whose text the person checked, or their last one is still being written, or the one that stands holds changes of theirs that the page did not name */
+            /** @description The person's data was deleted while this was on its way, or a tailored resume needs a working key and a resume whose text the person checked, or the job is one that they added without its text, or their last one is still being written, or the one that stands holds changes of theirs that the page did not name */
             409: {
                 headers: {
                     [name: string]: unknown;

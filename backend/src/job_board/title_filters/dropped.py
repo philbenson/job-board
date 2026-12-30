@@ -2,10 +2,10 @@
 
 Invariant: after a batch the person's rows in ``dropped_postings`` are exactly the
 postings still to be rated, inside their search, that the checks drop, one to a
-posting however many boards list its job. A posting they pasted the link of has none,
-and neither have its twins. A posting the checks let back has no row and can be
-picked; one already scored is never dropped. An open posting with neither a score nor a
-row may be outside the search, waiting for a later batch, or left out by
+posting however many boards list its job. A posting they asked for has none, by its link
+or by adding it, and neither have its twins. A posting the checks let back has no row
+and can be picked; one already scored is never dropped. An open posting with neither a
+score nor a row may be outside the search, waiting for a later batch, or left out by
 ``job_board.postings.duplicates``.
 
 Invariant: the caller gives all the drops at once, under the person's scoring lock and in

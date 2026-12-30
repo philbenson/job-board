@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.model_runs.asking import left_today
-from job_board.postings.duplicates import is_rated_for
+from job_board.postings.duplicates import is_theirs_to_act_on
 from job_board.table_codes import RunFailure
 from job_board.writings.store import Document, Writing, progress_of
 
@@ -34,7 +34,7 @@ async def state_of_job(
 ) -> tuple[Document | None, WritingOfJob] | None:
     """None if the posting is no lead of the person's and no row of the kind is about its job."""
     found = await progress_of(session, kind, person_id, posting_id)
-    if found.last_asked is None and not await is_rated_for(session, person_id, posting_id):
+    if found.last_asked is None and not await is_theirs_to_act_on(session, person_id, posting_id):
         return None
     left = await left_today(session, kind, person_id)
     return found.document, WritingOfJob(

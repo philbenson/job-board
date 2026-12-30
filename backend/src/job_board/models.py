@@ -36,6 +36,7 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, column_property, mapped_colu
 
 from job_board import company_names
 from job_board.table_codes import (
+    OWN,
     PURPOSES,
     RUN_FAILURES,
     WRITING_KINDS,
@@ -146,11 +147,16 @@ _JOB_KEY = " || '|' || ".join(
 
 
 class Posting(Base):
-    """One job post on one board of one source, as the fetcher last read it.
+    """One job post on one board of one source, as the fetcher last read it, or one person's own.
 
-    The fetcher alone writes this table, and closes and reopens a posting: its package
-    ``store`` says when. ``last_seen_at`` is when the source last listed it or said it was
-    open.
+    The fetcher alone writes the postings of the boards, and closes and reopens them: its
+    package ``store`` says when. ``last_seen_at`` is when the source last listed one or said
+    it was open. They are shared, and say nothing of any person.
+
+    Invariant: a posting of the source ``OWN`` has an owner, ``person_id``, and no other has
+    one. It belongs to that person alone and goes with them. So whatever reads this table for
+    somebody leaves out what others own, and ``job_board.postings.duplicates`` says which
+    postings count for a person.
 
     ``job_key`` is the same for two postings of one job, on the rule in
     ``job_board.postings.duplicates``. PostgreSQL works it out on every write, so it
@@ -161,6 +167,9 @@ class Posting(Base):
     __table_args__ = (
         UniqueConstraint("source", "board", "external_id"),
         CheckConstraint(is_one_of("workplace", get_args(Workplace)), name="workplace"),
+        CheckConstraint(f"(source = '{OWN}') = (person_id IS NOT NULL)", name="owned_when_own"),
+        # A person's own, for their lists and for the deletion of everything of theirs.
+        Index(None, "person_id", postgresql_where=text("person_id IS NOT NULL")),
         # A hash index, because its entries are of one size, while an ordinary one refuses
         # a key past about 2,700 bytes, and the board's whole fetch with it.
         #
@@ -191,6 +200,10 @@ class Posting(Base):
     source_level: Mapped[str | None] = mapped_column(Text)
     expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # if it says
     job_key: Mapped[str] = mapped_column(Text, Computed(_JOB_KEY, persisted=True))
+    # Whose it is, when it is one person's.
+    person_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("people.id", ondelete="CASCADE")
+    )
     # Not stored. ``company_name`` is null when this is only the board's name.
     company: Mapped[str] = column_property(_company(company_name, board))
 
@@ -340,6 +353,7 @@ class SettingsBoard(Base):
     """
 
     __tablename__ = "settings_boards"
+    __table_args__ = (CheckConstraint(f"source <> '{OWN}'", name="source_is_not_own"),)
 
     source: Mapped[str] = mapped_column(Text, primary_key=True)
     board: Mapped[str] = mapped_column(Text, primary_key=True)

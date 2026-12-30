@@ -77,6 +77,21 @@ READERS: Readers = {
     "web": (["Person"], "a person's row is found, or made, as they sign in"),
     "writings": (["Posting"], "a list of jobs says of each whether something is written"),
 }
+# The modules that use the postings, each read by somebody who asked whose it takes: one posting
+# can belong to one person, and nobody else may see, rate or count it.
+USES_POSTINGS = {
+    "leads.listing",
+    "leads.rank",
+    "leads.search_request",
+    "links.link_status",
+    "marks.reading",
+    "postings.duplicates",
+    "postings.left_to_rate",
+    "postings.pasted",
+    "postings.reading",
+    "title_filters.preview",
+    "writings.listed",
+}
 
 
 def _is_only_a_type(table: str, tree: ast.Module) -> bool:
@@ -169,6 +184,15 @@ def test_no_use_breaks_the_rule() -> None:
     found = breaches(modules(), OWNERS, READERS)
     page = "The rule: Which part may use which table, in docs/architecture.md."
     assert not found, "\n".join([*sorted(found.values()), page])
+
+
+def test_each_module_that_uses_the_postings_was_read_for_whose_it_takes() -> None:
+    using = {name for name, tree in modules().items() if "Posting" in _used_by(tree)}
+    assert using == USES_POSTINGS, (
+        "A posting can belong to one person. Before you add a module to USES_POSTINGS, see that it "
+        "takes nobody else's: read what docs/changing-the-code.md says of `postings`. Take out one "
+        "that no longer uses them."
+    )
 
 
 # A made-up package that keeps the rule, and what breaks it in the place of one of its files.

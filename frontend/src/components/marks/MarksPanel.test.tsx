@@ -2,7 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Mark } from '../../api/marks.ts'
-import { leadWith, markWith, NEWER, updateWith } from '../../test/markAnswers.ts'
+import { leadWith, markWith, NEWER, NO_RATING, updateWith } from '../../test/markAnswers.ts'
 import { comeBack, marksService as service, settle } from '../../test/marksService.ts'
 import { MarksPanel } from './MarksPanel.tsx'
 
@@ -91,6 +91,22 @@ describe('MarksPanel', () => {
     expect(list).toHaveTextContent('Your reason: Too junior.')
     expect(within(list).getByText('Overall 74 out of 100')).toBeInTheDocument()
     expect(within(list).getByText('Eight years of Go')).toBeInTheDocument()
+  })
+
+  it('never says how a job was rated that had no rating when it was marked', async () => {
+    service([
+      markWith({ lead: leadWith({ posting_id: 1, title: 'Rated' }) }),
+      markWith({ lead: leadWith({ posting_id: 2, title: 'Unrated', ...NO_RATING }) }),
+    ])
+
+    render(<MarksPanel kind="applied" />)
+
+    const place = 'Ottermere Example, Remote'
+    await screen.findByText('This job has no rating.')
+    const summaries = Array.from(document.querySelectorAll('summary'), (one) => one.textContent)
+    expect(summaries).toContain(`How it was rated for Rated, ${place}`)
+    expect(summaries).toContain(`Details of Unrated, ${place}`)
+    expect(summaries).not.toContain(`How it was rated for Unrated, ${place}`)
   })
 
   it('says nothing of a reason or a closing there is none of', async () => {

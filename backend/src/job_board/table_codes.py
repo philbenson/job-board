@@ -56,6 +56,10 @@ type ReadState = Literal["found", "cut", "none_found", "failed"]
 # The sources whose jobs a person may add by a link.
 LinkSource = Literal["greenhouse", "lever", "ashby"]
 
+# The source of a posting that belongs to one person, who added it. The fetcher has none of
+# this name, and neither the settings nor a link can name its board.
+OWN = "own"
+
 # Where the work is done. A plain alias, not a type statement, which would put a
 # reference in the schema that the scoring model is given.
 Workplace = Literal["remote", "hybrid", "on-site"]

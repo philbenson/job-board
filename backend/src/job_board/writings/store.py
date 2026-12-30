@@ -36,7 +36,8 @@ class Writing(Kind):
 
     def about(self, person_id: int, posting_id: int) -> ColumnElement[bool]:
         """On any board's posting of the job."""
-        on_the_job = writings_of_job(person_id, job_key_of(posting_id)).correlate(None)
+        job_key = job_key_of(person_id, posting_id)
+        on_the_job = writings_of_job(person_id, job_key).correlate(None)
         return and_(self.of(person_id), LeadWriting.id.in_(on_the_job))
 
 

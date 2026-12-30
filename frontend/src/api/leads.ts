@@ -17,7 +17,7 @@ import { HIGHEST_RANK } from './serviceLimits.ts'
 export type LeadsBody =
   paths['/leads/search']['post']['responses'][200]['content']['application/json']
 
-/** One posting scored for the person, as the list or a mark gives it. */
+/** One posting that is the person's to act on, as the list or a mark gives it. */
 export type Lead = components['schemas']['Lead']
 
 /** An open lead on the list, with what only the list says of it. */
@@ -66,9 +66,10 @@ const LEAD_FIELDS: Record<keyof Lead, Check> = {
   url: isText,
   source: isText,
   published_at: orNull(isDate),
-  score: isScore,
-  reason: isText,
-  scored_at: isDate,
+  score: orNull(isScore),
+  reason: orNull(isText),
+  scored_at: orNull(isDate),
+  own_fit: orNull(isScore),
   fit: orNull(isFit),
   matches: orNull(isLines),
   gaps: orNull(isLines),

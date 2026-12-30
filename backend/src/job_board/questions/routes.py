@@ -50,7 +50,8 @@ class QuestionToAsk(BaseModel):
         default=None,
         ge=1,
         le=LARGEST_BIGINT,
-        description="The posting it is asked about, which must be rated for the person.",
+        description="The posting it is asked about, whose job must be rated for the person or "
+        "be one that they added.",
     )
 
 
@@ -69,12 +70,14 @@ question_services = services_with(question_model_factory)
         **SIGN_IN_REQUIRED,
         404: {
             "model": LeadNotThere,
-            "description": "The job it is about is not rated for the person",
+            "description": "The job it is about is neither rated for the person nor one that "
+            "they added",
         },
         409: {
             "model": Refused,
-            "description": f"{DATA_DELETED}, or a question needs a working key, or their last "
-            "question is still being answered",
+            "description": f"{DATA_DELETED}, or a question needs a working key, or the job it "
+            "is about is one that they added without its text, or their last question is still "
+            "being answered",
         },
         422: {"model": TextRefused, "description": "The question breaks one of its rules"},
         429: {"model": Refused, "description": "As many questions as one person can ask in a day"},

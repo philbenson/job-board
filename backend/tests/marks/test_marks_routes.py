@@ -12,6 +12,9 @@ from marked_leads import KEPT_LEAD, mark, marks, undo
 from planted_leads import LATER, START, Planted, Reader, client_for
 from sqlalchemy import make_url, text
 
+from job_board.leads import listing
+from job_board.leads.rank import places_read
+
 REFUSED_BODY = b'{"detail":"sign-in required"}'
 APPLIED = {"kind": "applied"}
 PASSED = {"kind": "passed"}
@@ -109,6 +112,19 @@ async def test_a_lead_kept_by_an_earlier_version_is_still_read(planted: Planted)
         [kept] = (await marks(client, reader, "applied"))["marks"]
 
     assert {name: kept["lead"][name] for name in KEPT_LEAD} == KEPT_LEAD
+    assert kept["lead"]["own_fit"] is None
+
+
+async def test_a_lead_kept_by_a_later_version_is_read_without_what_that_one_added(
+    planted: Planted,
+) -> None:
+    reader = planted.person()
+    planted.keep(reader, planted.posting(), {**KEPT_LEAD, "not_known_here": "yet"})
+
+    async with client_for(planted.database_url) as client:
+        [kept] = (await marks(client, reader, "applied"))["marks"]
+
+    assert kept["lead"] == {**KEPT_LEAD, "own_fit": None}
 
 
 async def test_taking_back_a_closed_postings_mark_returns_the_job_from_another_board(
@@ -175,6 +191,48 @@ async def test_only_what_was_rated_for_the_person_can_be_marked(planted: Planted
     assert {(answer.status_code, answer.content) for answer in answers} == {
         (404, b'{"detail":"no such lead"}')
     }
+
+
+@pytest.mark.parametrize("marked", ["their own posting", "a board's, in the same words"])
+async def test_a_job_the_person_added_is_kept_with_its_mark_though_it_has_no_rating(
+    planted: Planted, marked: str
+) -> None:
+    reader = planted.person()
+    own = planted.posting(owner=reader)
+    listed = planted.posting()
+
+    async with client_for(planted.database_url) as client:
+        made = await mark(client, reader, own if marked == "their own posting" else listed, APPLIED)
+        assert made.status_code == 200
+        [kept] = (await marks(client, reader, "applied"))["marks"]
+
+    assert kept == made.json()
+    said = {name: kept["lead"][name] for name in ("title", "score", "reason", "scored_at")}
+    assert said == {"title": "Staff Engineer", "score": None, "reason": None, "scored_at": None}
+
+
+async def test_the_place_and_the_company_of_a_job_that_is_not_theirs_are_not_even_read(
+    planted: Planted, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    read: list[tuple[set[str], set[str]]] = []
+
+    def watched(answer: Any, places: set[str], companies: set[str]) -> Any:
+        read.append((places, companies))
+        return places_read(answer, places, companies)
+
+    monkeypatch.setattr(listing, "places_read", watched)
+    offices = [{"city": "New York", "days_a_week": 3}]
+    places = {"remote_ok": True, "offices": offices, "states": []}
+    places |= {"will_relocate": False, "relocate_for": []}
+    reader, other = planted.person({"places": places}), planted.person()
+    theirs = planted.posting(owner=other, location="New York, NY")
+    own = planted.posting(owner=reader, location="Boston, MA")
+
+    async with client_for(planted.database_url) as client:
+        assert (await mark(client, reader, theirs, APPLIED)).status_code == 404
+        assert (await mark(client, reader, own, APPLIED)).status_code == 200
+
+    assert read == [(set(), set()), ({"Boston, MA"}, {"Example Co"})]
 
 
 async def test_nobody_sees_or_takes_back_anothers_mark_or_loses_a_lead_to_it(

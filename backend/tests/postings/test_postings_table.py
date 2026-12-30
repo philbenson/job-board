@@ -10,6 +10,7 @@ from alembic.script import ScriptDirectory
 from repository_paths import BACKEND
 from sqlalchemy import Connection, create_engine, text
 from sqlalchemy.exc import IntegrityError
+from table_rows import new_person
 
 ALEMBIC_INI = BACKEND / "alembic.ini"
 SEVERAL_SOURCES = "132170732f5e"  # the revision that let in more than Greenhouse
@@ -149,6 +150,21 @@ def test_the_table_refuses_any_other_workplace(migrated_database_url: str) -> No
     engine.dispose()
 
 
+@pytest.mark.parametrize(("source", "owned"), [("own", True), ("own", False), ("lever", True)])
+def test_a_posting_has_an_owner_when_its_source_is_own_and_at_no_other_time(
+    migrated_database_url: str, source: str, owned: bool
+) -> None:
+    engine = create_engine(migrated_database_url)
+    with engine.connect() as connection:
+        owner = new_person(connection) if owned else None
+        if source == "own" and owned:
+            assert add_posting(connection, source=source, board="", url="", person_id=owner)
+        else:
+            with pytest.raises(IntegrityError, match="ck_postings_owned_when_own"):
+                add_posting(connection, source=source, person_id=owner)
+    engine.dispose()
+
+
 def test_a_posting_keeps_the_sources_level_tag_and_when_it_expires(
     migrated_database_url: str,
 ) -> None:
@@ -236,4 +252,15 @@ def test_a_posting_of_any_length_has_a_key(migrated_database_url: str) -> None:
     engine = create_engine(migrated_database_url)
     with engine.connect() as connection:
         assert job_key(connection, title=secrets.token_hex(50_000))
+    engine.dispose()
+
+
+def test_the_settings_cannot_name_the_board_of_a_job_that_a_person_added(
+    migrated_database_url: str,
+) -> None:
+    """Named there, it would count for everybody."""
+    engine = create_engine(migrated_database_url)
+    refused = pytest.raises(IntegrityError, match="ck_settings_boards_source_is_not_own")
+    with engine.connect() as connection, refused:
+        connection.execute(text("INSERT INTO settings_boards (source, board) VALUES ('own', '')"))
     engine.dispose()

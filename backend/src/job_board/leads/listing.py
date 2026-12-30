@@ -1,7 +1,8 @@
 """A person's leads: the open postings scored for them, a page at a time.
 
-Invariant: a person sees only leads scored for them. Every row comes through
-a score whose ``person_id`` is theirs.
+Invariant: a person sees only what is theirs. Every row of the list comes through
+a score whose ``person_id`` is theirs, and a posting read by its number
+(``lead_now``) through ``theirs_to_act_on``.
 
 Invariant: a job listed on several boards is one lead, and the total counts it
 once. ``job_board.postings.duplicates`` says which of its postings is shown.
@@ -30,7 +31,7 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
 
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from sqlalchemy import ColumnElement, Integer, Select, and_, cast, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -40,7 +41,12 @@ from job_board.leads.rank import WORKPLACE, PlacesRead, lead_rank, places_read
 from job_board.leads.search_request import LeadSearch, companies_named, conditions, order
 from job_board.leads.weights import weights_of
 from job_board.models import Posting, PostingForm, Score
-from job_board.postings.duplicates import leads_of, rating_read, stars_of_job
+from job_board.postings.duplicates import (
+    leads_of,
+    rating_read,
+    stars_of_job,
+    theirs_to_act_on,
+)
 from job_board.profiles.profile import Profile, profile_of
 from job_board.profiles.sections import Places
 from job_board.table_codes import Workplace
@@ -54,13 +60,17 @@ MAX_LEADS = 100
 # model however old it is. A new field takes a default, and a field or one of
 # its values goes only with a migration of the kept ones.
 class Lead(BaseModel):
-    """One open posting scored for the person: enough to judge it and follow the link.
+    """One posting that is the person's to act on: enough to judge it and follow the link.
 
-    The details from ``fit`` to ``posted_pay_high`` are each null when the
-    rating has none: every one of them on a rating made before they were asked
-    for. The ``workplace`` is the job board's own, or else the rating's, and
-    null when neither gives one.
+    The ``score``, the ``reason`` and ``scored_at`` come together, and are null
+    when the job has no rating. The details from ``fit`` to ``posted_pay_high``
+    are each null when the rating has none: every one of them on a rating made
+    before they were asked for. The ``workplace`` is the job board's own, or
+    else the rating's, and null when neither gives one.
     """
+
+    # So that the description promises every field, with a default or without.
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
 
     posting_id: int
     title: str
@@ -69,9 +79,18 @@ class Lead(BaseModel):
     url: str
     source: str  # where the posting was read, such as "jobicy", which asks to be named beside it
     published_at: datetime | None  # when the source first published it, if it says
-    score: int = Field(ge=1, le=5)
-    reason: str
-    scored_at: datetime
+    score: int | None = Field(ge=1, le=5)
+    reason: str | None
+    scored_at: datetime | None
+    own_fit: int | None = Field(
+        default=None,
+        ge=1,
+        le=5,
+        description=(
+            "How well the person says the job fits them, on the scale of the score. Null when "
+            "they have not said."
+        ),
+    )
     fit: int | None = Field(ge=0, le=100)
     matches: list[str] | None
     gaps: list[str] | None
@@ -127,7 +146,10 @@ class Leads(BaseModel):
 
 
 def _described(rank: ColumnElement[Decimal]) -> Select[*tuple[Any, ...]]:
-    """What a ``Lead`` is read from, of postings that the caller joins to their scores."""
+    """What a ``Lead`` is read from, of postings that the caller joins to their scores.
+
+    A posting that an outer join leaves without one is a lead with no rating.
+    """
     return select(
         Posting.id.label("posting_id"),
         Posting.title,
@@ -278,8 +300,10 @@ async def _rank_for(
 
 
 async def lead_now(session: AsyncSession, person_id: int, posting_id: int) -> Lead | None:
-    """The posting may be open or closed. None when there is no rating to read."""
-    this_one = Posting.id == posting_id
+    """The posting may be open or closed, and have no rating. None when it is not theirs to
+    act on.
+    """
+    this_one = and_(Posting.id == posting_id, theirs_to_act_on(person_id))
     rank = await _rank_for(
         session,
         person_id,
@@ -289,7 +313,7 @@ async def lead_now(session: AsyncSession, person_id: int, posting_id: int) -> Le
     row = (
         await session.execute(
             _described(rank)
-            .join(Score, Score.id == rating_read(Posting, person_id))
+            .outerjoin(Score, Score.id == rating_read(Posting, person_id))
             .where(this_one)
         )
     ).one_or_none()

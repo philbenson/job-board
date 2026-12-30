@@ -4,7 +4,7 @@ import { HIGHEST_RANK } from '../../api/serviceLimits.ts'
 import { Facts } from '../panel/Facts.tsx'
 import { dayOfMoment } from '../wording/dayText.ts'
 import { grouped } from '../wording/textAndNumbers.ts'
-import { scoreFacts } from './scoreText.ts'
+import { fitFacts } from './scoreText.ts'
 import { SourceCredit } from './SourceCredit.tsx'
 import { isWebAddress } from './webAddress.ts'
 
@@ -36,21 +36,22 @@ export function LeadName({ lead, level: Heading = 'h3' }: { lead: Lead; level?: 
 }
 
 /**
- * How a lead was rated, and what its posting states. A rating made before the details
- * were asked for has none of them, and a posting may state no pay or workplace, so each
- * shows only when there is one.
+ * How a lead was rated, and what its posting states. A job may have no rating, one made
+ * before the details were asked for has none of them, and a posting may state no pay or
+ * workplace. So each shows only when there is one.
  */
 export function LeadRating({ lead }: { lead: Lead }) {
   return (
     <>
+      {lead.score === null && <p>This job has no rating.</p>}
       <Facts
         facts={[
-          ...scoreFacts(lead.score, lead.fit),
+          ...fitFacts(lead),
           // Never "Rank", since a rank in an ordered list reads as a place in it.
           `Overall ${lead.rank} out of ${HIGHEST_RANK}`,
         ]}
       />
-      <p>{lead.reason}</p>
+      {lead.reason !== null && <p>{lead.reason}</p>}
       <NamedLines name="Matches" lines={lead.matches} />
       <NamedLines name="Gaps" lines={lead.gaps} />
       <Facts
@@ -63,7 +64,7 @@ export function LeadRating({ lead }: { lead: Lead }) {
       <Facts
         facts={[
           lead.published_at !== null && `Published ${dayOfMoment(lead.published_at)}`,
-          `Rated ${dayOfMoment(lead.scored_at)}`,
+          lead.scored_at !== null && `Rated ${dayOfMoment(lead.scored_at)}`,
         ]}
       />
     </>
