@@ -142,6 +142,31 @@ class Planted:
             **details,
         )
 
+    def leads(self, reader: Reader, count: int) -> None:
+        """This many leads of the person's, each a job of its own, planted in one statement."""
+        with self.engine.begin() as connection:
+            planted = connection.execute(
+                text(
+                    "WITH named AS (INSERT INTO settings_boards (source, board) "
+                    "VALUES ('greenhouse', 'many') ON CONFLICT DO NOTHING), "
+                    "listed AS (INSERT INTO postings (source, board, external_id, title, "
+                    "company_name, location, url, source_updated_at, first_seen_at, last_seen_at) "
+                    "SELECT 'greenhouse', 'many', :these || n, 'Engineer ' || :these || n, "
+                    "'Example Co', 'Remote', 'https://boards.example.com/jobs/1', "
+                    ":seen, :seen, :seen FROM generate_series(1, :count) AS n RETURNING id), "
+                    "rated AS (INSERT INTO scores (person_id, posting_id, outcome, score, reason, "
+                    "model) SELECT :person, id, 'scored', 3, 'A fair match.', 'a-model' "
+                    "FROM listed) SELECT id FROM listed"
+                ),
+                {
+                    "these": f"{secrets.token_hex(4)}-",
+                    "seen": START,
+                    "count": count,
+                    "person": reader.id,
+                },
+            )
+            self.postings += planted.scalars()
+
     def link(self, reader: Reader, posting_id: int) -> None:
         """A live link of the person's to a posting already in the table."""
         self._one(
