@@ -30,7 +30,8 @@ variable "fetcher_package" {
 
 # The fetcher decides what the name of a board or a place may hold, and one name it
 # refuses stops every source from being read. So each list is held to the fetcher's
-# own rule before it is deployed. Only a name given twice is left for it to refuse.
+# own rule before it is deployed. Only a name given twice is left for it to refuse,
+# in two letter cases too where the source takes either.
 locals {
   # boardName and placeName in fetcher/internal/settings/settings.go: a test compares them
   board_name = "[A-Za-z0-9][A-Za-z0-9._-]{0,99}"
