@@ -276,7 +276,8 @@ func (r *Runner) unlock(ctx context.Context, lock *store.BoardLock, source, boar
 }
 
 // released logs a lock whose release gave ErrNotHeld and has it fail the run,
-// since the owner hears only of runs that fail.
+// since the owner hears only of runs that fail. After any other error the lock
+// ends with the run's connection.
 func (r *Runner) released(err error, attributes ...any) {
 	if errors.Is(err, store.ErrNotHeld) {
 		r.Log.Error("lock not held at its release", attributes...)

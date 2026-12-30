@@ -303,8 +303,8 @@ func (s *Store) WriteBoard(ctx context.Context, lock *BoardLock, reading Reading
 			return err
 		}
 		if reading.Lists == RecentOnly {
-			// Where no job got an answer its list is nil. PostgreSQL reads that as
-			// NULL, which matches no row, here and in closeAnswered.
+			// The list of an answer that no job got is nil. PostgreSQL reads that
+			// as NULL, which matches no row, here and in closeAnswered.
 			if _, err := tx.Exec(ctx, vouchFor, source, board, answered[posting.Open]); err != nil {
 				return err
 			}
