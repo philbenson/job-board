@@ -97,7 +97,7 @@ class Reader:
         size = 0
         held = self.left_in_the_service()
         while self.left_in_the_service() == held:
-            size += await self.read_some(4096)
+            size += await self.read_some(65_536)
             await asyncio.sleep(0.001)
         return size
 
@@ -149,18 +149,19 @@ async def no_wait_ends_out_of_turn(monkeypatch: pytest.MonkeyPatch) -> None:
 
     While a busy computer holds this process up, a reader's shorter wait and the service's
     limit both come to their end, and the loop then ends them in one go: the service would
-    drop a reader who has had no turn to read. Here the first wait ends first, and what
-    follows it is done before the clock goes on to the next.
+    drop a reader who has had no turn to read. Here a halt takes the clock no further than the
+    first of them.
     """
     loop = asyncio.get_running_loop()
-    seen = now = loop.time()
+    own_clock, held_up = loop.time, 0.0
 
     def time_of_the_loop() -> float:
-        nonlocal seen, now
-        passed, seen = time.monotonic() - seen, time.monotonic()
+        nonlocal held_up
+        now = own_clock() - held_up
         due: list[float] = [wait.when() for wait in loop._scheduled if not wait.cancelled()]  # type: ignore[attr-defined]
-        now = max(now, min([now + passed, *due]))
-        return now
+        late = max(0.0, now - min(due, default=now))
+        held_up += late
+        return now - late
 
     monkeypatch.setattr(loop, "time", time_of_the_loop)
 
@@ -248,7 +249,7 @@ async def test_a_reader_who_goes_on_just_before_the_limit_gets_the_whole_answer(
         size = await reader.read(1)
         for _ in range(5):
             size += await reader.read_until_more_is_sent()
-            await asyncio.sleep(0.8 * LIMIT)
+            await asyncio.sleep(0.9 * LIMIT)
         assert reader.left_in_the_service()
         size += await reader.read_the_rest()
 
