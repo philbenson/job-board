@@ -97,7 +97,7 @@ databases:
     plan: 0.1c-256mb  # a tenth of a processor and 256 MB
     region: virginia
     postgresMajorVersion: "18"  # what the tests run against
-    diskSizeGB: 5  # it can grow later and never shrink
+    diskSizeGB: 1  # it can grow later, to a multiple of 5, and never shrink
     # Open to any address, on purpose. The three functions on AWS, the fetcher,
     # dispatch and scoring, run in no private network of their own, and reach this
     # database from addresses that change. So what protects it is the long random
