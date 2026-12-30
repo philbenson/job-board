@@ -1,9 +1,9 @@
 """Turns for judging a preview, one at a time.
 
 A preview is judged in a thread that shares the interpreter with every other request, so a
-few at once slow the whole service and its health check with it. One is judged at a time, a
-few wait for a turn, each for a while, one person has one preview in it, and past any of
-these the preview is refused as busy.
+few at once slow the whole service and its health check with it. One is judged at a time, and a
+few wait for a turn, each for a while. A person has one preview at most, waiting or judged.
+Past any of these limits a preview is refused as busy.
 
 Nothing can stop a thread. A preview whose request is cancelled is still being judged, so
 its place is freed when the thread ends and not when the request does.

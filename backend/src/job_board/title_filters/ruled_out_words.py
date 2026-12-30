@@ -14,7 +14,7 @@ from job_board.text.length_limits import list_up_to, text_up_to
 from job_board.text.short_text import sent_limit
 from job_board.titles.reading import words
 
-MAX_FILTER_WORDS = 50  # a short list; each one past a few dozen drops little the rest do not
+MAX_FILTER_WORDS = 50
 
 
 def _readable(entry: str) -> str:

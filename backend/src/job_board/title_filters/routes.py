@@ -86,8 +86,8 @@ async def preview_filter_words(
     profile = await profile_of(session, person.id)
     now = Seeker(profile, await stored_words(session, person.id))
     _, heads = await left_to_rate(session, person.id)
-    # The judging takes half a second or more at 10,000 titles: too long to hold a database
-    # connection, while it waits for its turn too, or to keep the other requests waiting.
+    # Judging takes half a second or more at 10,000 titles, and waits for its turn first. So the
+    # connection is given back until the session is next used, and a thread does the judging.
     person_id = person.id
     await session.close()
     turns: PreviewTurns = request.app.state.preview_turns
@@ -111,7 +111,7 @@ async def preview_filter_words(
 @router.get(
     "/filters/dropped",
     responses=SIGN_IN_REQUIRED,
-    # The page says it: only the newest are listed when there are more.
+    # The web app says how many of the newest are listed when there are more.
     openapi_extra={"x-most-listed": MAX_DROPPED},
 )
 async def read_dropped_postings(person: SignedIn, session: Database) -> FilteredPostings:

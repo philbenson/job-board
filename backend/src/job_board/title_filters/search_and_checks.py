@@ -1,5 +1,8 @@
 """Puts postings to a person's search and then to their checks, and says what keeps the rest out.
 
+The search is no filter, but ``job_board.postings`` could not hold it with the checks,
+which import from there what a posting is.
+
 A posting outside their search, by its title or its place, is counted and not
 recorded: that is most of every board.
 
@@ -11,8 +14,9 @@ What it costs: every open title still to be rated is read on each run, so that t
 record is whole and a change to the rules shows on the next one. For 10,000 open
 postings, none yet rated, that is under two megabytes read, and half a second for a
 person with two titles and one office, or three quarters for a full profile, with 40
-titles, 20 offices and 20 companies to move for. Most of it is the search's reading of
-titles and places. Measured on a laptop.
+titles, 20 offices, 20 companies to move for, 100 skills and 50 words ruled out. Most of
+it is the search's reading of titles and places. Measured on a laptop, with the planner's
+statistics gathered and without.
 """
 
 from collections import Counter

@@ -31,9 +31,9 @@ class FilteredPosting(BaseModel):
 
     posting_id: int
     title: str
-    company: str  # the posting's company, or its board's name when the source names none
+    company: str
     url: str
-    source: str  # where the posting was read, such as "jobicy", which asks to be named beside it
+    source: str
     kind: DropKind = Field(
         description=(
             "What dropped it: a word on the person's list, a level below the one they want, or a"
