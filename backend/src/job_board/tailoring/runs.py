@@ -1,12 +1,10 @@
 """The run that tailors one resume, in one request to the model.
 
-Invariant: what is written goes to the row and nowhere else, and only once each of its
-lines was held to the resume. The model is given no tool, so a posting it obeys can change
-what this one resume keeps, in what order, and in what words, as far as the check lets
-those stand, and nothing beside.
+Invariant: what is written goes to the row and nowhere else, and only once each of its lines
+was held to the resume. The model is given no tool, so a posting it obeys can change nothing
+but this one resume: which lines it keeps, in what order, and in what words the check lets by.
 
-How a run ends, and what is looked for again before its request, is said once for every
-kind of run, in ``job_board.model_runs.one_run``.
+What ends a run, and what is checked before its request, is in ``job_board.model_runs.one_run``.
 """
 
 import asyncio

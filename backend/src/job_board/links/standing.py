@@ -1,23 +1,22 @@
 """How each of a person's links stands, worked out from the tables when it is read.
 
-Nothing of a link's state is stored. It comes from the posting the link names
-and the attempts at its board since it was pasted, so it can never fall behind
-them:
+Nothing of a link's state is stored. It comes from the posting the link names and the
+attempts at its board since it was pasted:
 
-- ``open``: the posting is listed on its board, with its details.
-- ``closed``: a reading since the paste no longer lists it, with its details.
+- ``open``: the posting is listed on its board.
+- ``closed``: a reading since the paste no longer lists it.
 - ``not_listed``: a reading since the paste, and the board never had it.
 - ``not_reached``: every attempt at the board since the paste has failed.
 - ``waiting``: the board has not been tried since the paste.
 
-Only readings since the paste count against a link. A posting closed earlier
-may well be back: the postings of a board that only links named are closed when
-its last link goes, whatever the board still lists.
+Only readings since the paste count against a link. A posting closed earlier may well be
+back: the postings of a board that only links named are closed when its last link goes,
+whatever the board still lists.
 
-Invariant: a person sees only their own links, and only the score made for them:
-the posting's own, or else its copy's on another board, the one their leads
-would show (see ``job_board.postings.duplicates``). Nothing here tells whether anyone else
-pasted the same posting.
+Invariant: a person sees only their own links, and only the score made for them: the
+posting's own, or else its copy's on another board, the one their leads would show (see
+``job_board.postings.duplicates``). Nothing here tells whether anyone else pasted the
+same posting.
 """
 
 from datetime import datetime
@@ -33,9 +32,9 @@ from job_board.postings.pasted import NAMED_BY_LINK
 from job_board.table_codes import LinkSource, MarkKind
 
 LinkState = Literal["waiting", "open", "closed", "not_listed", "not_reached"]
-# "scored" when the posting has a rating, or reads the one its twin on another board
-# has. "unreadable" when the answer about this posting could not be used: it is never
-# asked about again, though a twin still can be.
+# "scored" also when the posting reads the rating its twin on another board has.
+# "unreadable" when the answer about this posting could not be used: it is never asked
+# about again, though a twin still can be.
 Scoring = Literal["not_yet", "scored", "unreadable"]
 
 
@@ -72,7 +71,6 @@ class Link(BaseModel):
 
 
 def links_statement(person_id: int) -> Select[*tuple[Any, ...]]:
-    """The person's live links, newest first, each row with its state and posting."""
     tried_since = (
         select(FetchRun.id)
         .where(
@@ -90,8 +88,7 @@ def links_statement(person_id: int) -> Select[*tuple[Any, ...]]:
         (tried_since.exists(), "not_reached"),
         else_="waiting",
     )
-    # The answer about the posting itself, which may have been unreadable, and the
-    # rating to show, which may be its copy's.
+    # The answer about the posting itself, and the rating to show, which may be its copy's.
     answer, rating = aliased(Score), aliased(Score)
     scoring = case(
         (rating.id.is_not(None), "scored"),
@@ -132,7 +129,6 @@ def links_statement(person_id: int) -> Select[*tuple[Any, ...]]:
 
 
 def link_from(row: Any) -> Link:
-    """The link one row of ``links_statement`` describes."""
     details = None
     if row.state in ("open", "closed"):
         details = LinkedPosting.model_validate(row, from_attributes=True)

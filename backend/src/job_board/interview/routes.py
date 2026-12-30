@@ -1,20 +1,17 @@
 """``/interview``: start, answer, retry, read and remove the signed-in person's interview.
 
-Invariant: one run at a time per person. Each route that starts a run first
-takes the interview's claim, in one statement that yields to a live run, and
-commits it before the run begins; the run releases it.
+Invariant: a run starts only once the interview's claim is taken, in one statement that
+yields to a live run, and committed. The run releases it.
 
-Invariant: whether an interview may be answered or retried is read from its row
-and its thread's saved steps together (``status_of``), so an answer is sent
-only to a thread paused at ``ask`` whose last run did not fail. An answer names
-the step of the question its sender saw, as the read gave it, and the claim is
-taken only while the last saved step is still that one. A page left open, or a
-second one, answers a question answered since with a refusal, not a turn. A
-retry names no step: it brings no words of the person's that could be put to
-another question.
+Invariant: whether an interview may be answered or retried is read from its row and its
+thread's saved steps together (``status_of``), so an answer is sent only to a thread paused
+at ``ask`` whose last run did not fail. An answer names the step of the question its sender
+saw, and the claim is taken only while the last saved step is still that one. So a page
+left open, or a second one, is refused when its question was answered since. A retry names
+no step: it brings no words of the person's that could be put to another question.
 
-Nothing here logs or answers the resume, an answer or a reply except as the
-conversation's entries, which only the person reads.
+Nothing here logs or answers the resume, an answer or a reply except as the conversation's
+entries, which only the person reads.
 """
 
 import uuid
@@ -83,10 +80,9 @@ class AnswerToSend(BaseModel):
 
     @model_validator(mode="before")
     @classmethod
-    def from_a_page_that_names_its_step(cls, body: Any) -> Any:
-        """Tells a page loaded from an older service, which names no step, what to do.
-
-        That page shows this sentence and keeps the answer in its box.
+    def require_step(cls, body: Any) -> Any:
+        """A page loaded from an older service names no step. It shows this sentence and keeps
+        the answer in its box.
         """
         if isinstance(body, dict) and "step" not in body:
             raise PydanticCustomError("page_too_old", PAGE_TOO_OLD)
@@ -140,8 +136,8 @@ async def _from_the_start(
 ) -> InterviewState:
     """What an interview opens with: the resume, the profile and the latest passes, as they are.
 
-    Read through the request's own session, which holds a connection by now: requests
-    that each waited for a second one could between them hold every one there is.
+    Read through the request's own session, which holds a connection by now: requests that
+    each waited for a second one could between them hold every one there is.
     """
     shown = (await profile_of(session, person_id)).model_dump_json()
     return start_input(resume_text, shown, await passed_lately(session, person_id))
@@ -154,10 +150,8 @@ async def _claimed_run(
     turn: Turn,
     found: Found,
 ) -> None:
-    """Takes the claim for ``turn`` and starts its run.
-
-    It refuses while a live run holds the claim, and when the interview has
-    moved on from the step ``found`` read.
+    """Takes the claim for ``turn`` and starts its run. It refuses while a live run holds the
+    claim, and when the interview has moved on from the step ``found`` read.
     """
     if not await claim(session, turn.person_id, turn.run_id, found.step):
         held = await session.scalar(
@@ -212,8 +206,8 @@ async def start_interview(
         raise _conflict(NO_CHECKED_TEXT)
     graph_input = await _from_the_start(session, person.id, resume_text)
     turn = Turn(person.id, _new_run_id(), str(uuid.uuid4()), key, graph_input)
-    # Made with its claim taken, in the one statement, so of two starts at once
-    # one makes the interview and the other finds it.
+    # Made with its claim taken, in the one statement, so of two starts at once one makes the
+    # interview and the other finds it.
     made = await session.scalar(
         insert(InterviewRow)
         .values(
@@ -229,11 +223,11 @@ async def start_interview(
         raise _conflict(ALREADY_STARTED)
     await session.commit()
     runs.start(run_interview(services, turn))
-    return interview_answer(None, [], started=True)
+    return interview_answer(None, [], started=True)  # None, since it was just made
 
 
-# The declared 422 replaces FastAPI's validation 422 in the API description,
-# with the shape the app's one validation answer gives.
+# The declared 422 replaces FastAPI's in the API description, with the shape the app's one
+# validation answer gives.
 @router.post(
     "/interview/answer",
     status_code=status.HTTP_202_ACCEPTED,
@@ -301,8 +295,8 @@ async def retry_interview(
         raise _conflict(NO_WORKING_KEY)
     graph_input: InterviewState | None = None
     if found.snapshot.created_at is None:
-        # The run failed before it saved a step, so there is nothing to go on
-        # from: the interview starts afresh, from the text as checked now.
+        # The run failed before it saved a step, so there is nothing to go on from: the
+        # interview starts afresh, from the text as checked now.
         if ready.resume_text is None:
             raise _conflict(NO_CHECKED_TEXT)
         graph_input = await _from_the_start(session, person.id, ready.resume_text)

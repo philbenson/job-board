@@ -1,14 +1,13 @@
 """What the model that answers a question sees, built so each request extends the one before.
 
-Invariant: nothing the person or an employer wrote can close or open a block.
-The question, the job it is about and all that a tool gives have every
-``<question>``, ``<job>`` and ``<found>`` tag broken first (see
-``job_board.text.prompt_blocks``).
+Invariant: nothing the person or an employer wrote can close or open a block: the tags that
+set the question, the job it is about and all that a tool gives apart are broken wherever
+they stand inside one (see ``job_board.text.prompt_blocks``).
 
-Invariant: the instructions and the tools are the same byte for byte in every
-request, so the provider can keep them; the messages are appended and never rebuilt.
-The day is said once, in the first message, so a run that passes midnight keeps to it.
-The last request alone adds a line that asks for the answer.
+Invariant: the instructions and the tools are the same byte for byte in every request, so
+the provider can keep them; the messages are appended and never rebuilt. The day is said
+once, in the first message, so a run that passes midnight keeps to it. The last request
+alone adds a line that asks for the answer.
 """
 
 from datetime import date
@@ -76,17 +75,15 @@ def system_message(provider: Provider) -> SystemMessage:
 
 
 def found_block(data: str) -> str:
-    """What a tool gives, as data."""
     return f"<found>\n{as_data(data)}\n</found>"
 
 
 def job_block(data: str) -> str:
-    """The job a question is about, as data."""
     return f"<job>\n{as_data(data)}\n</job>"
 
 
 def opening_message(question: str, job: str | None, today: date) -> HumanMessage:
-    """The first message: the day, the job it is about, already as its block, and the question."""
+    """The first message. ``job`` is already as its block."""
     said = f"Today is {today.isoformat()} in UTC."
     blocks: list[str | dict[str, Any]] = [{"type": "text", "text": said}]
     if job is not None:

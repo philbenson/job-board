@@ -1,29 +1,25 @@
 """The interview graph: the interviewer asks, the person answers, the tools save.
 
-The graph is compiled once per application, with the saver, and each run
-reaches it with its own context: the person's id, the run's id, the chat model
-built on that person's key, the session maker, the model's provider, and the
-key itself, still sealed. The context is never part of the state, so none of it
-is saved with a step.
+The graph is compiled once per application, and each run reaches it with its own
+``Context``, which is never part of the state, so none of it is saved with a step.
 
-Invariant: within one interview, every request is the previous one with
-messages added at the end (see ``prompt``), and the tool list never changes. Only
-another saved key may change how the replies before it are sent: each goes as the
-key's provider can read it, and stays saved as it was written.
+Invariant: within one interview, every request is the previous one with messages added at
+the end (see ``prompt``), and the tool list never changes. Only another saved key may change
+how the replies before it are sent: each goes as the key's provider can read it, and stays
+saved as it was written.
 
-Invariant: no database connection is held while the model answers. Each read
-and write opens its own short session.
+Invariant: no database connection is held while the model answers. Each read and write opens
+its own short session.
 
-Invariant: before each request on a person's key the key is looked for again, and
-nothing more is sent on one that was removed, replaced or refused.
+Invariant: before each request on a person's key the key is looked for again, and nothing
+more is sent on one that was removed, replaced or refused.
 
-Invariant: what a reply came to is counted, by ``usage.counting``, before
-anything is done with it, so one that is kept from the conversation is counted
-too.
+Invariant: what a reply came to is counted, by ``usage.counting``, before anything is done
+with it, so one that is kept from the conversation is counted too.
 
-Invariant: the ``ask`` node does nothing before it waits. When an answer
-arrives, LangGraph runs the node again from its first line. It asks no model
-either: a run adds the answer with this node alone, before it opens one.
+Invariant: the ``ask`` node does nothing before it waits. When an answer arrives, LangGraph
+runs the node again from its first line. It asks no model either: a run adds the answer with
+this node alone, before it opens one.
 """
 
 import asyncio
@@ -74,12 +70,11 @@ from job_board.providers.history import noted
 from job_board.providers.provider import Provider
 from job_board.usage.counting import counted
 
-# Model calls in one interview: a question, a save and a correction or two for
-# each section of the profile, with room to spare; past it, the interview stops.
+# A question, a save and a correction or two for each section of the profile, with room to
+# spare. Past it, the interview stops.
 INTERVIEW_MODEL_CALLS = 60
-# Model calls between two answers: a save, a correction and the next question,
-# with one to spare. More means the model is stuck on what it was told, or saves
-# one section a reply.
+# Between two answers: a save, a correction and the next question, with one to spare. More
+# means the model is stuck on what it was told, or saves one section a reply.
 ANSWER_MODEL_CALLS = 4
 
 # What the model hears of a call that saved or ended nothing.
@@ -107,28 +102,24 @@ class InterviewState(TypedDict, total=False):
 class Context:
     person_id: int
     run_id: str
-    # None while an answer is saved, before anything that could fail opens a model.
+    # None while an answer is saved, which comes before a model is opened, since that may fail.
     model: BaseChatModel | None = field(repr=False)
     sessionmaker: async_sessionmaker[AsyncSession] = field(repr=False)
     provider: Provider = field(repr=False)  # the model's
-    # What the model asks on, or None for a key of the service's own, which nobody
-    # saved: the evaluation's.
+    # None for a key of the service's own, which nobody saved: the evaluation's.
     key: SavedKey | None = field(default=None, repr=False)
 
 
 async def profile_json(sessionmaker: async_sessionmaker[AsyncSession], person_id: int) -> str:
-    """The person's profile as the profile route answers it, as JSON."""
     async with sessionmaker() as session:
         return (await profile_of(session, person_id)).model_dump_json()
 
 
 def thread_config(thread_id: str) -> RunnableConfig:
-    """The configuration naming the interview's thread, the key of its saved steps."""
     return {"configurable": {"thread_id": thread_id}}
 
 
 def start_input(resume_text: str, shown: str, passes: Sequence[PassedOn] = ()) -> InterviewState:
-    """A new interview's state: the opening message, holding the profile ``shown`` and passes."""
     return {
         "messages": [opening_message(shown, passes)],
         "resume_text": resume_text,
@@ -152,7 +143,7 @@ async def _look_for_the_key(context: Context) -> None:
             raise KeyGone
 
 
-def _asked_with_the_tool_calls(messages: list[AnyMessage]) -> bool:
+def _asked_beside_calls(messages: list[AnyMessage]) -> bool:
     """True when the last step ran tool calls whose reply also asked something."""
     if not isinstance(messages[-1], ToolMessage):
         return False
@@ -161,7 +152,7 @@ def _asked_with_the_tool_calls(messages: list[AnyMessage]) -> bool:
 
 
 def _has_answered(messages: Sequence[AnyMessage]) -> bool:
-    """Whether the person has said anything yet; the first message is the service's own."""
+    """The first message is the service's own."""
     return any(isinstance(message, HumanMessage) for message in messages[1:])
 
 
@@ -174,12 +165,12 @@ def _said_at_the_limit(messages: Sequence[AnyMessage]) -> InterviewState:
     }
 
 
-def _said_after_too_many_calls(messages: Sequence[AnyMessage]) -> InterviewState:
+def _said_at_answer_limit(messages: Sequence[AnyMessage]) -> InterviewState:
     """What the interview waits on once the model has had all its calls for one answer.
 
-    That is the last reply's own question where it asked one and every call beside
-    it did as it was told. Otherwise it is a line of the service's, which says the
-    answer was lost only when nothing of it was saved.
+    That is the last reply's own question where it asked one and none of its calls was
+    refused. Otherwise it is a line of the service's, which says the answer was lost only
+    when nothing of it was saved.
     """
     since = list(takewhile(lambda message: not isinstance(message, HumanMessage), messages[::-1]))
     at = next(place for place, message in enumerate(since) if isinstance(message, AIMessage))
@@ -196,11 +187,10 @@ def _said_after_too_many_calls(messages: Sequence[AnyMessage]) -> InterviewState
 async def _whole_reply(
     asked: Runnable[LanguageModelInput, AIMessage], request: LanguageModelInput, seconds: float
 ) -> AIMessage:
-    """The reply to ``request``, given up on once the whole of it has taken ``seconds``.
+    """The reply, or ``ReplyTimedOut`` once the whole of it has taken ``seconds``.
 
-    The client's own limit holds for each wait, so a reply that comes in small
-    pieces could outlast it, and outlast the claim: another run would then ask
-    again, at the person's cost, while this one still waited.
+    The client's own limit holds for each wait, so a reply that comes in small pieces could
+    outlast it, and outlast the claim: another run would then ask again, at the person's cost.
     """
     try:
         async with asyncio.timeout(seconds):
@@ -212,17 +202,15 @@ async def _whole_reply(
 async def _interviewer(state: InterviewState, runtime: Runtime[Context]) -> InterviewState:
     """The model's next reply, or the service's own line when a limit is reached.
 
-    A reply cut off at the token limit, declined by the model, or holding
-    nothing raises, and nothing of it is kept, so none of its tool calls runs:
-    the run fails, and a retry asks again from the step before. The one empty
-    reply kept from failing is one after tool calls whose reply asked a
-    question: the model had nothing to add, so the interview waits on that
-    question, with the empty reply counted as a call and kept out of the
-    conversation.
+    A reply cut off at the token limit, declined by the model, or holding nothing raises, and
+    nothing of it is kept, so none of its tool calls runs: a retry asks again from the step
+    before. The one empty reply that does not fail the run is one after tool calls whose
+    reply asked a question. The model had nothing to add, so the interview waits on that
+    question, and the empty reply is counted as a call and kept out of the conversation.
 
-    The interview's last call ends it there, unless its reply made tool calls,
-    which run first. A question in that reply is not waited on, since no call
-    would be left to read the answer.
+    The interview's last call ends it there, unless its reply made tool calls, which run
+    first. A question in that reply is not waited on, since no call would be left to read the
+    answer.
     """
     context = runtime.context
     await _renew_claim(context)
@@ -230,7 +218,7 @@ async def _interviewer(state: InterviewState, runtime: Runtime[Context]) -> Inte
     if calls >= INTERVIEW_MODEL_CALLS:
         return _said_at_the_limit(state["messages"])
     if state["calls_since_answer"] >= ANSWER_MODEL_CALLS:
-        return _said_after_too_many_calls(state["messages"])
+        return _said_at_answer_limit(state["messages"])
     await _look_for_the_key(context)
     # Who wrote the replies so far may be another provider, or this one for another key.
     saved_key = "" if context.key is None else context.key.mark
@@ -243,8 +231,8 @@ async def _interviewer(state: InterviewState, runtime: Runtime[Context]) -> Inte
     asked = context.provider.with_tools(context.model, TOOLS)
     async with counted(context.sessionmaker, context.person_id, "interview", context.provider):
         reply = await _whole_reply(asked, request, reply_seconds(context.provider))
-    # Renewed again, so a run whose claim was taken while the model answered
-    # keeps nothing of the reply and writes no step over the run that took it.
+    # So a run whose claim was taken while the model answered keeps nothing of the reply and
+    # writes no step over the run that took it.
     await _renew_claim(context)
     ending = context.provider.ending(reply)
     if ending == "cut-off":
@@ -252,7 +240,7 @@ async def _interviewer(state: InterviewState, runtime: Runtime[Context]) -> Inte
     if ending == "declined":
         raise ModelDeclined
     if not reply.tool_calls and not reply.text.strip():
-        if not _asked_with_the_tool_calls(state["messages"]):
+        if not _asked_beside_calls(state["messages"]):
             raise EmptyReply
         kept: list[AnyMessage] = []
     else:
@@ -288,20 +276,17 @@ def _profile_after(shown: str, answers: Sequence[ToolMessage]) -> str:
 async def _tools(state: InterviewState, runtime: Runtime[Context]) -> InterviewState:
     """Runs the reply's saves in order, answers every call, then ends the interview if asked to.
 
-    Before the person's first answer it saves nothing and does not end: all the
-    model has read by then is a resume, a profile and the titles and companies of
-    jobs passed on, which are other people's words. An interview that ended there
-    would have no question to answer, so the person could only delete it and pay
-    for another. That holds back an instruction in a title only until then, since
-    the titles stay in the conversation.
+    Before the person's first answer it saves nothing and does not end: all the model has read
+    by then is a resume, a profile and the titles and companies of jobs passed on, which are
+    other people's words. An interview that ended there would have no question to answer, so
+    the person could only delete it and pay for another. That holds back an instruction in a
+    title only until then, since the titles stay in the conversation.
 
-    A reply that ends the interview says goodbye before it hears what became of
-    its saves, so one with a refused call goes on instead, for the model to put
-    it right.
+    A reply that ends the interview says goodbye before it hears what became of its saves, so
+    one with a refused call goes on instead, for the model to put it right.
 
-    Run again, it repeats the same saves, which store the same sections. The
-    claim is renewed first: a step run again by a run whose claim was taken
-    over, or whose interview was removed, saves nothing.
+    Run again, it repeats the same saves, which store the same sections. A step run again by a
+    run whose claim was taken over, or whose interview was removed, saves nothing.
     """
     context = runtime.context
     await _renew_claim(context)
@@ -324,8 +309,8 @@ async def _tools(state: InterviewState, runtime: Runtime[Context]) -> InterviewS
     answers += [finished(call) if ends else refused(call, why_not) for call in ending]
     update: InterviewState = {
         "messages": list(answers),
-        # The sections this step saved and no others, so that a change made by
-        # hand while the model answered still goes with the next answer.
+        # The sections this step saved and no others, so that a change made by hand while the
+        # model answered still goes with the next answer.
         "profile_shown": _profile_after(state["profile_shown"], answers),
     }
     if ending and ends:
@@ -344,8 +329,8 @@ def _question(messages: list[AnyMessage]) -> str:
 async def _ask(state: InterviewState, runtime: Runtime[Context]) -> InterviewState:
     """Waits for the person's answer to the last question, then adds it to the conversation.
 
-    The stored profile goes with the answer when it differs from what the model
-    last saw, which happens only after an edit by hand.
+    The stored profile goes with the answer when it differs from what the model last saw,
+    which happens only after an edit by hand.
     """
     answer: str = interrupt(_question(state["messages"]))
     context = runtime.context

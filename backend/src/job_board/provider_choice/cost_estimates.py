@@ -1,14 +1,12 @@
 """What a person's key is likely to be billed, from what this service sends and what is charged.
 
-An estimate and never a promise: nothing here is measured from a real bill, and
-each guess is named as one. In none of the figures: what the providers' modules
-say is in none of their prices, a request that got no answer and may be billed,
-and a language that takes more tokens than English does.
+Nothing here is measured from a real bill, and each guess is named as one. The figures leave
+out what each provider's module says that its prices leave out, a request that got no answer
+and may be billed, and that some languages take more tokens than English does.
 
-The instructions, the tools and the limits are the service's own, read from the
-modules that send them. The lengths of what a person writes are not: they were
-measured by hand on December 24, 2026, so a wider limit on a profile leaves
-them behind.
+The lengths of what a person writes were measured by hand on December 24, 2026, so a wider
+limit on a profile leaves them behind. The instructions, the tools and the limits are read
+from the modules that send them.
 """
 
 import json
@@ -34,8 +32,8 @@ from job_board.tailoring.draft import Draft as ResumeDraft
 from job_board.tailoring.model import MAX_TOKENS as LONGEST_TAILORING_REPLY
 from job_board.tailoring.prompt import INSTRUCTIONS as TAILORING_INSTRUCTIONS
 
-# The opening of each request, which is the same from one to the next: the
-# instructions, with the form the reply is asked for in, or with the tools.
+# What each request opens with, the same from one to the next: the instructions, with the form
+# the reply is asked for in, or with the tools.
 RATING_OPENING = len(RATING_INSTRUCTIONS) + len(json.dumps(Rating.model_json_schema()))
 INTERVIEW_OPENING = len(INTERVIEW_INSTRUCTIONS) + len(json.dumps(list(INTERVIEW_TOOLS)))
 QUESTION_OPENING = len(prompt.INSTRUCTIONS) + len(json.dumps(list(tools.TOOLS)))
@@ -47,10 +45,10 @@ PROFILE_CHARACTERS = 1_600
 LONGEST_PROFILE_CHARACTERS = 48_547
 RATING_REPLY_TOKENS = 1_000  # a guess: its own words, and short thinking before them
 
-RESUME_CHARACTERS = 7_500  # a dense one of two pages, which an interview keeps with its opening
-FIRST_PROFILE_CHARACTERS = 1_000  # the profile as it stands, said at the opening
-# Guesses: how often the person answers and how much they type, how often the
-# model is asked, and what it thinks and says each time.
+RESUME_CHARACTERS = 7_500  # a dense one of two pages
+FIRST_PROFILE_CHARACTERS = 1_000  # the profile as it stands when an interview opens
+# Guesses: how often the person answers and how much they type, how often the model is asked,
+# and what it thinks and says each time.
 ANSWERS = 13
 ANSWER_CHARACTERS = 4_000  # all of them together
 INTERVIEW_REQUESTS = 30
@@ -70,14 +68,13 @@ _LONGEST_QUESTION = _Question(limits.MODEL_CALLS, limits.MAX_TEXT_READ, LONGEST_
 
 @dataclass(frozen=True)
 class _Writing:
-    """Something written about one job, in one request."""
-
     opening: int
-    read_characters: int  # the posting too, which is as long as a rating reads it for most
+    read_characters: int
     reply_tokens: int
 
 
-# A guess at the reply: some 1,500 tokens of its own lines, and the thinking before them.
+# A guess at the reply: some 1,500 tokens of lines, and the thinking before them. The posting
+# is counted at the most a rating reads of one, since most are no longer.
 _MOST_BRIEFS = _Writing(
     BRIEF_OPENING, PROFILE_CHARACTERS + RESUME_CHARACTERS + MAX_POSTING_TEXT_CHARACTERS, 3_500
 )
@@ -86,9 +83,9 @@ _LONGEST_BRIEF = _Writing(
     LONGEST_PROFILE_CHARACTERS + MAX_RESUME_TEXT_LENGTH + MAX_POSTING_TO_WRITE_FROM,
     LONGEST_BRIEF_REPLY,
 )
-# A guess at the reply: most of the resume again, each line with where it is from, which is
-# some 3,000 tokens, and the thinking before them. The numbers its lines are sent with are
-# in neither: they come to a few hundred characters.
+# A guess at the reply: some 3,000 tokens, most of the resume again with where each line is
+# from, and the thinking before them. The numbers its lines are sent with, a few hundred
+# characters, are not counted.
 _MOST_RESUMES = _Writing(TAILORING_OPENING, RESUME_CHARACTERS + MAX_POSTING_TEXT_CHARACTERS, 5_000)
 _LONGEST_RESUME = _Writing(
     TAILORING_OPENING, MAX_RESUME_TEXT_LENGTH + MAX_POSTING_TO_WRITE_FROM, LONGEST_TAILORING_REPLY
@@ -97,15 +94,17 @@ _LONGEST_RESUME = _Writing(
 
 @dataclass(frozen=True)
 class Estimates:
-    """In US cents, unrounded, and known far less well than that says."""
+    """In US cents, unrounded, and known far less well than that says. Each is what most of its
+    kind cost, unless its name says that it is the longest.
+    """
 
     hundred_ratings: Decimal
     interview: Decimal
-    question: Decimal  # as most of them are
+    question: Decimal
     longest_question: Decimal
-    brief: Decimal  # as most of them are
+    brief: Decimal
     longest_brief: Decimal
-    tailored_resume: Decimal  # as most of them are
+    tailored_resume: Decimal
     longest_tailored_resume: Decimal
     # A day's ratings with English at its longest everywhere, and nothing read back.
     longest_day: Decimal
@@ -132,7 +131,9 @@ def _tokens(provider: Provider, characters: int) -> Decimal:
 def _cents(
     provider: Provider, *, first: Decimal, again: Decimal, rest: Decimal, written: Decimal
 ) -> Decimal:
-    """``first`` and ``again`` are the tokens of an opening, sent anew and sent after another."""
+    """``first`` and ``again`` are the tokens of openings: those sent for the first time, and
+    those sent again soon after, which a provider may read back at a lower price.
+    """
     price = provider.prices[provider.model]
     if provider.reads_an_opening_back:
         opening = first * price.cache_write + again * price.cache_read
@@ -157,8 +158,8 @@ def _hundred_ratings(provider: Provider) -> Decimal:
 def _interview(provider: Provider) -> Decimal:
     """Each request sends all that was said before it, at the full price.
 
-    The opening is counted as sent anew at the start and after each answer, as for
-    a person who takes longer over every one than a provider keeps it.
+    The opening is counted as sent anew at the start and after each answer, as for a person
+    who takes longer over every one than a provider keeps it.
     """
     opening = provider.tool_tokens + _tokens(provider, INTERVIEW_OPENING + RESUME_CHARACTERS)
     # The replies, and the answers, that a request sends back, halfway through.
@@ -178,9 +179,8 @@ def _interview(provider: Provider) -> Decimal:
 
 
 def _question(provider: Provider, asked: _Question) -> Decimal:
-    """All that is read is counted as read at once, after the first request.
-
-    Each later one sends it again, and the replies before it, at the full price.
+    """All that is read is counted as read at once, after the first request, and sent again
+    with each later one, as the replies before it are, at the full price.
     """
     opening = provider.tool_tokens + _tokens(provider, QUESTION_OPENING)
     later = asked.requests - 1

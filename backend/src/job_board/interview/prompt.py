@@ -1,15 +1,13 @@
 """What the interviewer's model sees, built so each request extends the one before.
 
-Invariant: within one interview, every request is the previous one with
-messages added at the end. The system block is rendered from the checked
-resume text kept in the state at start, so it is the same byte for byte at
-every call, and it is marked for caching; the opening message, each answer and
-each tool result are appended and never rebuilt.
+Invariant: within one interview, every request is the previous one with messages added at the
+end. The system block is rendered from the checked resume text kept in the state at start,
+so it is the same byte for byte at every call, and it is marked for caching; the opening
+message, each answer and each tool result are appended and never rebuilt.
 
-Invariant: nothing the person or an employer wrote can close or open a block.
-The resume, the profile, the jobs passed on and each answer have every
-``<resume>``, ``<profile>`` and ``<passed>`` tag broken first (see
-``job_board.text.prompt_blocks``).
+Invariant: nothing the person or an employer wrote can close or open a block: the tags that
+set the resume, the profile and the jobs passed on apart are broken wherever they stand
+inside one, or in an answer (see ``job_board.text.prompt_blocks``).
 """
 
 import json
@@ -23,8 +21,8 @@ from job_board.providers.provider import Provider
 from job_board.text.prompt_blocks import tag_breaker
 
 as_data = tag_breaker("resume", "profile", "passed")
-# Marks the service's own lines, which the screen shows as notices. It goes in a
-# message's additional_kwargs, which no provider is sent.
+# Marks the service's own lines, which the screen shows as notices. It goes in a message's
+# additional_kwargs, which no provider is sent.
 _NOTICE = "job_board_notice"
 # An answer as the person typed it, kept there too where it held a tag that is broken for
 # the model.
@@ -111,7 +109,7 @@ def _passed_block(passes: Sequence[PassedOn]) -> dict[str, Any]:
 
 
 def opening_message(profile_json: str, passes: Sequence[PassedOn] = ()) -> HumanMessage:
-    """The first message, never shown as an entry: what is stored, and the cue to begin."""
+    """The first message, never shown as an entry."""
     blocks: list[str | dict[str, Any]] = [_profile_block(profile_json)]
     if passes:
         blocks.append(_passed_block(passes))
@@ -139,7 +137,6 @@ def typed(message: HumanMessage) -> str:
 
 
 def notice(text: str) -> AIMessage:
-    """One of the service's own lines, said in the interviewer's place."""
     return AIMessage(text, additional_kwargs={_NOTICE: True})
 
 

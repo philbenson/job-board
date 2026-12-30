@@ -1,13 +1,12 @@
 """What the model that writes a brief is sent: the instructions, then the three texts it reads.
 
-Invariant: nothing the person or an employer wrote can close or open a block. The
-posting, the profile and the resume each go between their own tags, with every
-``<posting>``, ``<profile>`` and ``<resume>`` tag inside them broken first (see
+Invariant: nothing the person or an employer wrote can close or open a block: the tags
+that set the three texts apart are broken wherever they stand inside one (see
 ``job_board.text.prompt_blocks``).
 
-The instructions keep a posting from being obeyed as far as words can. What holds
-whatever the model does is around them: it is given no tool, what it writes is read as
-lines of plain text, and they are shown to the one person they were written for.
+The instructions keep a posting from being obeyed as far as words can. What holds whatever
+the model does: it is given no tool, what it writes is read as lines of plain text, and
+they are shown only to the person they were written for.
 """
 
 from langchain_core.messages import BaseMessage, HumanMessage
@@ -71,7 +70,6 @@ Leave a list empty when there is nothing true to put in it."""
 def prompt_messages(
     provider: Provider, *, posting: str, profile: str, resume: str
 ) -> list[BaseMessage]:
-    """The messages that ask for one brief."""
     texts = {"profile": profile, "resume": resume, "posting": posting}
     blocks = [f"<{tag}>\n{_as_data(text)}\n</{tag}>" for tag, text in texts.items()]
     return [provider.cached_system(INSTRUCTIONS), HumanMessage("\n\n".join(blocks))]
