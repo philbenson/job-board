@@ -29,6 +29,7 @@ from job_board.marks.saving import (
 from job_board.models import LARGEST_BIGINT, Person
 from job_board.table_codes import MarkKind
 from job_board.text.length_limits import text_up_to
+from job_board.text.number_with_noun import with_noun
 from job_board.web.posting_id import PostingId
 from job_board.web.recognized_refusals import NO_SUCH_LEAD, NO_SUCH_MARK, LeadNotThere, MarkNotThere
 from job_board.web.request_state import get_session
@@ -87,8 +88,8 @@ def _would_lose(updates: int) -> str:
     ``frontend/src/components/useLeadChanges.ts``, to be reworded with this.
     """
     return (
-        f"This application has {updates} update{'' if updates == 1 else 's'}, which would go "
-        "with it. To undo it all the same, use its Undo among the jobs you applied to."
+        f"This application has {with_noun(updates, 'update')}, which would go with it. "
+        "To undo it all the same, use its Undo among the jobs you applied to."
     )
 
 
