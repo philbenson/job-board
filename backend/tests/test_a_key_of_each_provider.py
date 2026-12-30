@@ -296,7 +296,20 @@ async def test_a_reply_that_began_and_failed_counts_and_a_refusal_of_the_same_na
     assert [(one.reason, one.posting_waits) for one in kept] == counted
 
 
+@pytest.mark.parametrize(
+    ("refused", "reason"),
+    [
+        (
+            openai_error(403, "misalignment_policy_violation"),
+            "refused-403 (misalignment_policy_violation)",
+        ),
+        (openai_failed("invalid_prompt", "It was flagged."), "refused-200 (invalid_prompt)"),
+    ],
+    ids=["by its status", "in a reply that came as a success"],
+)
 async def test_a_posting_openai_refuses_to_read_is_passed_over_and_the_next_is_rated(
+    refused: Reply,
+    reason: str,
     engine: AsyncEngine,
     module_database_url: str,
     monkeypatch: pytest.MonkeyPatch,
@@ -305,7 +318,6 @@ async def test_a_posting_openai_refuses_to_read_is_passed_over_and_the_next_is_r
     person = await add_person(engine, key=KEY, provider="openai")
     await add_posting(engine)
     await add_posting(engine, title="Platform Lead")
-    refused = openai_error(403, "misalignment_policy_violation")
     with answering(
         OPENAIS, refused, OPENAIS.said(RATED), monkeypatch=monkeypatch, closed_port=closed_port
     ) as server:
@@ -314,6 +326,8 @@ async def test_a_posting_openai_refuses_to_read_is_passed_over_and_the_next_is_r
     assert (batch.rated, len(server.received)) == (1, 2)
     (key,) = run(module_database_url, "SELECT failure FROM model_keys")
     assert key.failure is None
+    (waits,) = run(module_database_url, "SELECT reason, posting_waits FROM unrated_requests")
+    assert (waits.reason, waits.posting_waits) == (reason, True)
 
 
 async def test_an_interview_goes_on_with_a_key_of_another_account_saved_after_a_tool_ran(

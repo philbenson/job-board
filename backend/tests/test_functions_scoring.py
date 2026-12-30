@@ -415,6 +415,7 @@ async def test_the_locks_own_session_ends_by_itself_once_a_killed_run_leaves_it_
             timeouts.append(await lock.scalar(text(f"SHOW {limit}")))
         return True
 
+    # A private name, since nothing else hands a test the lock's own session.
     monkeypatch.setattr(batch, "_still_locked", asked)
     await run(person, Fake(GOOD))
     assert timeouts == ["15min", "1min"]

@@ -8,7 +8,7 @@ Invariants:
   collide with one-key ones, and the fetcher's take another first key.
 - A batch whose lock's connection has closed, or answers from a session without
   the lock, has lost it, and another run may hold the person now: it stops
-  before asking for a rating or recording anything more.
+  before asking for a rating or recording one.
 - No transaction is open while the model answers. The lock's connection runs
   without one, the postings are read in one short transaction before the
   first request, and each result is written in its own afterwards.
@@ -28,7 +28,8 @@ Invariants:
   so a job outside on two boards is two.
 - A posting is recorded once: each result is a row, unreadable replies included.
   A request that brought no result has a row in ``unrated_requests`` instead, and
-  so counts toward the daily limit, but for a refusal that ``_cost_nothing``.
+  so counts toward the daily limit, but for a refusal that cost nothing, as
+  ``failed_ratings.cost_nothing`` tells.
 - A posting the provider refuses is passed over, so that one it will never take
   cannot keep every other from being rated. A second refusal with no reply
   between the two says something is wrong with more than the posting, and stops
@@ -83,8 +84,15 @@ from job_board.postings.reading import ChosenPosting, text_to_rate
 from job_board.postings.unrated_requests import forget_older, keep_unrated
 from job_board.profiles.profile_text import profile_text
 from job_board.profiles.sections import Pay
-from job_board.providers.provider import Provider, ReplyFailed
+from job_board.providers.provider import Provider
 from job_board.scoring.daily_limit import ratings_left
+from job_board.scoring.failed_ratings import (
+    UNANSWERED,
+    UNREADABLE,
+    cost_nothing,
+    of_the_posting,
+    posting_waits,
+)
 from job_board.scoring.graph import rate
 from job_board.scoring.model import (
     ModelFactory,
@@ -106,10 +114,6 @@ NOT_SEALED_HERE = "not-sealed-with-this-service-key"
 # Replies that all lack a rating before the prompt, the form or the client is to blame.
 FIRST_REPLIES = 5
 MARGIN_SECONDS = 15  # to record an answer and let go of the lock
-# The reasons that may be one posting's alone, which only the next request tells. A reply
-# that cannot be read is no answer either.
-UNREADABLE = "unreadable-reply"
-UNANSWERED = frozenset({"timed-out", "server-error", UNREADABLE})
 
 log = logging.getLogger(__name__)
 
@@ -206,60 +210,9 @@ def time_for_one_rating(provider: Provider) -> float:
     return reply_seconds(provider) + MARGIN_SECONDS
 
 
-def _of_the_posting(reason: str) -> bool:
-    """Whether ``failure_reason`` read a refusal as neither the key's, its credit's nor its limit's.
-
-    Only of a request that is bad, too large or not to be processed, or of what it
-    asked for, which OpenAI says with a 403 (its page on error codes, read on
-    2026-12-25) or in a reply that came as a success: any other answer would meet
-    every posting.
-    """
-    return reason.startswith(
-        ("refused-400", "refused-413", "refused-422", "refused-403", "refused-200")
-    )
-
-
-def _posting_waits(reason: str) -> bool:
-    """Whether the posting is left alone for a day, since what it holds may be the fault.
-
-    An error that nobody foresaw, this service's own or the company's client's, stops the
-    batch. Its posting would otherwise be first in the next one too, and stop every batch.
-    """
-    return _of_the_posting(reason) or reason in UNANSWERED or reason.startswith("unexpected: ")
-
-
-# What a request is refused for before the model starts on it, beside a refusal's bare status.
-_REFUSED_UNREAD = frozenset(
-    {
-        "rejected",
-        "not-permitted",
-        "no-credit",
-        "spend-limit",
-        "rate-limited",
-        "billing-or-country",
-        "country-refused",
-        "model-not-found",
-    }
-)
-
-
-def _cost_nothing(error: Exception, reason: str) -> bool:
-    """Whether the request was refused before the model started on it, and not for its posting.
-
-    It is then counted nowhere: a run comes every quarter of an hour, and a day of runs
-    refused for a limit or a missing model would use up the daily limit with nothing
-    rated. What this does not know is counted, since the provider may have billed it. So
-    is a reply that began and then failed, whatever reason it is given, and a refusal of
-    the posting, whose row makes the posting wait.
-    """
-    if isinstance(error, ReplyFailed) or _of_the_posting(reason):
-        return False
-    return reason in _REFUSED_UNREAD or reason.startswith(("blocked-", "refused-4"))
-
-
 def _pass_over(tally: _Tally, person_id: int, posting_id: int, reason: str) -> None:
     """Note the failed posting as passed over, or stop the batch where it may not be."""
-    if _of_the_posting(reason) and not tally.refused_last:
+    if of_the_posting(reason) and not tally.refused_last:
         tally.refused += 1
         tally.answered_since = tally.refused_last = True  # a refusal is an answer
     elif reason in UNANSWERED and tally.why_unanswered is None:
@@ -439,13 +392,13 @@ async def _rate_each(
                 rating = await rate(provider, model, profile, text)
         except failed_requests(provider) as error:
             reason, failure = failure_reason(provider, error)
-            if not _cost_nothing(error, reason):
+            if not cost_nothing(error, reason):
                 await keep_unrated(
                     sessionmaker,
                     person_id,
                     posting.id,
                     reason,
-                    posting_waits=_posting_waits(reason),
+                    posting_waits=posting_waits(reason),
                 )
             if failure is not None:
                 await mark_key_failure(sessionmaker, person_id, found.key, failure)
@@ -456,7 +409,7 @@ async def _rate_each(
         except Exception as error:
             kind = f"unexpected: {type(error).__name__}"
             await keep_unrated(
-                sessionmaker, person_id, posting.id, kind, posting_waits=_posting_waits(kind)
+                sessionmaker, person_id, posting.id, kind, posting_waits=posting_waits(kind)
             )
             raise
         tally.answered_since, tally.refused_last = True, False
