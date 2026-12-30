@@ -23,7 +23,7 @@ import { PAGE_PARTS } from '../panel/pageParts.ts'
 import { PartHeading } from '../panel/PartHeading.tsx'
 import { LOST_TOUCH, usePoll } from '../panel/usePoll.ts'
 import { failureSentence } from '../wording/modelFailures.ts'
-import { isSentOnYourKey } from '../wording/providerWords.ts'
+import { sentOnYourKey } from '../wording/providerWords.ts'
 
 const LOADING = 'Loading your last question…'
 const NOT_LOADED = 'Could not load your last question.'
@@ -281,7 +281,7 @@ export function QuestionPanel({
         nothing of the one before.
       </p>
       <p>
-        {isSentOnYourKey(provider)} your question and what is read to answer it:
+        {sentOnYourKey(provider)} your question and what is read to answer it:
         your leads and their postings, your profile, and the jobs you marked,
         with your reasons and updates. Your resume is not sent.
       </p>

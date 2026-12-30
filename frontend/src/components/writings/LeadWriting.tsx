@@ -6,7 +6,7 @@ import { Confirm } from '../controls/Confirm.tsx'
 import { focusHere } from '../controls/focusHere.ts'
 import { spokenPosting } from '../job/spokenPosting.ts'
 import { LeftToday } from '../panel/LeftToday.tsx'
-import { isSentOnYourKey } from '../wording/providerWords.ts'
+import { sentOnYourKey } from '../wording/providerWords.ts'
 import { copyText } from './copyText.ts'
 import {
   type Held,
@@ -234,7 +234,7 @@ export function LeadWriting<Of extends WritingStanding, Written extends { id: nu
           {written !== null && body(written, part)}
           {of !== null && written === null && change === null && (
             <p>
-              {words.is} {isSentOnYourKey(writings.provider)} {words.sends}
+              {words.is} {sentOnYourKey(writings.provider)} {words.sends}
             </p>
           )}
           {change}
@@ -325,7 +325,7 @@ export function LeadWriting<Of extends WritingStanding, Written extends { id: nu
               {written !== null && (
                 <span id={againId}>
                   Writing it again replaces this one, and counts toward the {writings.left.a_day} a
-                  day. {isSentOnYourKey(writings.provider)} {words.sends}
+                  day. {sentOnYourKey(writings.provider)} {words.sends}
                 </span>
               )}{' '}
               <LeftToday left={writings.left} many={`${noun}s`} ask="ask for" />
