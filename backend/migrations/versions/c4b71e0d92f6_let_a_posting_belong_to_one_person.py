@@ -1,11 +1,12 @@
 """let a posting belong to one person
 
 A posting of the source "own" is one that a person added, and it goes with them. Every
-other is shared, and has no owner.
+other is shared, and has no owner. The settings cannot name that source: its postings
+would reach everybody.
 
-Adding the key and the check locks the table against everybody, and reading each row
-then would keep the fetcher and the older version waiting. So neither reads the rows
-kept here: the next revision does, once this one is committed.
+Adding a key or a check locks its table against everybody. Reading each posting then
+would keep the fetcher and the older version waiting, so the two on the postings do not
+read the rows kept here: the next revision does, once this one is committed.
 
 Going back deletes the postings that have an owner, and what their person has on them.
 The version before could answer anybody about one of them by its number, and deleting a
@@ -44,6 +45,9 @@ def upgrade() -> None:
         "(source = 'own') = (person_id IS NOT NULL)",
         postgresql_not_valid=True,
     )
+    op.create_check_constraint(
+        op.f("ck_settings_boards_source_is_not_own"), "settings_boards", "source <> 'own'"
+    )
 
 
 def downgrade() -> None:
@@ -55,3 +59,4 @@ def downgrade() -> None:
         )
     op.execute("DELETE FROM postings WHERE person_id IS NOT NULL")
     op.drop_column("postings", "person_id")
+    op.drop_constraint(op.f("ck_settings_boards_source_is_not_own"), "settings_boards")

@@ -253,3 +253,14 @@ def test_a_posting_of_any_length_has_a_key(migrated_database_url: str) -> None:
     with engine.connect() as connection:
         assert job_key(connection, title=secrets.token_hex(50_000))
     engine.dispose()
+
+
+def test_the_settings_cannot_name_the_board_of_a_job_that_a_person_added(
+    migrated_database_url: str,
+) -> None:
+    """Named there, it would count for everybody."""
+    engine = create_engine(migrated_database_url)
+    refused = pytest.raises(IntegrityError, match="ck_settings_boards_source_is_not_own")
+    with engine.connect() as connection, refused:
+        connection.execute(text("INSERT INTO settings_boards (source, board) VALUES ('own', '')"))
+    engine.dispose()

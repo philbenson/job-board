@@ -353,6 +353,7 @@ class SettingsBoard(Base):
     """
 
     __tablename__ = "settings_boards"
+    __table_args__ = (CheckConstraint(f"source <> '{OWN}'", name="source_is_not_own"),)
 
     source: Mapped[str] = mapped_column(Text, primary_key=True)
     board: Mapped[str] = mapped_column(Text, primary_key=True)
