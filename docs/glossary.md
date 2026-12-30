@@ -39,7 +39,7 @@ This page is for a reader who meets a common word here that seems to mean someth
 | Rank | the number out of 100 that the leads are put in order by, unless the person asks for another order. It is made of fit, newness, pay and place, each counting as much as the person's weights say. The web app shows it as "Overall", and *What the job board does* calls it the total |
 | Mark | a person's word that they applied to a job, or passed on it. The job then leaves their leads |
 | Star | what a person puts on a lead to keep it above the others. It leaves the score as it was |
-| Standing | whether a job is marked or starred now, asked when a change got no answer. In `links/standing.py` it is a pasted link's: whether its posting is open, closed or still to be read, among others |
+| Standing | whether a job is marked or starred now, asked when a change got no answer |
 | Update | a stage that an application reached, such as an interview, with its day and a note if the person wrote one |
 
 ## What a model does when a person asks
