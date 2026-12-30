@@ -27,6 +27,7 @@ import { LeadActions, type MarkShown } from './LeadActions.tsx'
 import { LeadFilter } from './LeadFilter.tsx'
 import { LeadList } from './LeadList.tsx'
 import { searchedFor } from './leadSearchText.ts'
+import { useAdriftTexts } from './useAdriftTexts.ts'
 
 const LOADING = 'Loading your leads…'
 const NOT_LOADED = 'Could not load your leads.'
@@ -163,11 +164,6 @@ export function LeadsPanel({
   // Show more, until another list takes its place or the person asks for anything
   // else: kept longer, it would be read out again as the answer to that.
   const [loaded, setLoaded] = useState('')
-  // The jobs off every list for which something typed is shown above the leads, and
-  // those of them that came there since the person last asked for anything, which
-  // the status line names: whoever hears the page would not know of it.
-  const [knownAdrift, setKnownAdrift] = useState<number[]>([])
-  const [newlyAdrift, setNewlyAdrift] = useState<number[]>([])
   // The lead the last change failed for, and what to say of it.
   const [problem, setProblem] = useState<Problem | null>(null)
   // The last list that loaded, and the one before the change that runs, for it
@@ -207,26 +203,12 @@ export function LeadsPanel({
     onWritingRefused,
     isRead,
   )
-
-  // A job on its way from one list to the other is in neither until the other is
-  // read, so one that has only now left them is judged once no list is being read.
-  const isAnyRead = isRead || writings.resumes.isRead
-  const adrift = writings.resumes.adrift.filter(([id]) => !isAnyRead || knownAdrift.includes(id))
-  const adriftIds = adrift.map(([id]) => id)
-  if (adriftIds.join() !== knownAdrift.join()) {
-    setKnownAdrift(adriftIds)
-    setNewlyAdrift((before) =>
-      adriftIds.filter((id) => before.includes(id) || !knownAdrift.includes(id)),
-    )
-  }
-  const keptAbove = adrift
-    .filter(([id]) => newlyAdrift.includes(id))
-    .map(([, { job }]) => `What you typed for ${job} is kept, above the leads.`)
+  const adrift = useAdriftTexts(writings.resumes, isRead)
 
   function forgetSaid(): void {
     setStatus('')
     setLoaded('')
-    setNewlyAdrift([])
+    adrift.forget()
     writings.forget()
   }
 
@@ -266,7 +248,7 @@ export function LeadsPanel({
     if (!changing.held) {
       setStatus(SAVING)
       setLoaded('')
-      setNewlyAdrift([])
+      adrift.forget()
       setProblem(null)
       writings.forget()
       beforeChange.current = latest.current
@@ -409,9 +391,9 @@ export function LeadsPanel({
   return (
     <section aria-labelledby={PAGE_PARTS.leads.id}>
       <PartHeading part={PAGE_PARTS.leads} ref={heading} />
-      <p role="status">{joined(said, ...(reading === null ? [writings.said, ...keptAbove] : []))}</p>
+      <p role="status">{joined(said, ...(reading === null ? [writings.said, ...adrift.said] : []))}</p>
       <p role="alert">{joined(readProblem, problemElsewhere, writings.problem)}</p>
-      {adrift.map(([id, typed]) => (
+      {adrift.texts.map(([id, typed]) => (
         <UnsavedResumeText
           key={id}
           typed={typed}
