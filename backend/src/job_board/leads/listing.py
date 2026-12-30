@@ -24,7 +24,7 @@ worked out first, from the places and companies of their leads, and handed to
 the one statement that ranks them. A posting whose place changes between the
 two reads is ranked as elsewhere that once. ``rank.py`` says what judging by
 a list of cities misses. What a place or a company looked for names is worked
-out from the same reading of them (``_Named``). Going through them is plain
+out from the same reading of them (``_NamedOnce``). Going through them is plain
 code over every lead of theirs, so it runs in a thread, and the service answers
 others meanwhile.
 """
@@ -248,12 +248,12 @@ async def _readable_profile(session: AsyncSession, person_id: int) -> Profile:
 
 
 @dataclass
-class _Named:
+class _NamedOnce:
     """The places and companies that some postings name, asked of the database once at most.
 
-    For a list of leads the question costs at least half of what the list itself
-    does, and both the rank and the search can need the answer. A request in
-    which neither does never asks.
+    For a list of leads the question costs about as much as the list itself, and
+    both the rank and the search can need the answer. A request in which neither
+    does never asks.
     """
 
     session: AsyncSession
@@ -269,7 +269,7 @@ class _Named:
         return self._pairs
 
 
-async def _places_of(answer: Places | None, named: _Named) -> PlacesRead | None:
+async def _places_of(answer: Places | None, named: _NamedOnce) -> PlacesRead | None:
     """The person's answer about places, read against the places and companies ``named`` gives."""
     if answer is None:
         return None
@@ -285,7 +285,7 @@ async def _places_of(answer: Places | None, named: _Named) -> PlacesRead | None:
 
 
 async def _rank_for(
-    session: AsyncSession, person_id: int, named: _Named, now: datetime
+    session: AsyncSession, person_id: int, named: _NamedOnce, now: datetime
 ) -> ColumnElement[Decimal]:
     """The rank, by the person's weights and profile now, of the postings ``named`` is read from."""
     profile = await _readable_profile(session, person_id)
@@ -300,7 +300,7 @@ async def lead_now(session: AsyncSession, person_id: int, posting_id: int) -> Le
     rank = await _rank_for(
         session,
         person_id,
-        _Named(session, select(Posting.location, Posting.company).where(this_one)),
+        _NamedOnce(session, select(Posting.location, Posting.company).where(this_one)),
         datetime.now(UTC),
     )
     row = (
@@ -314,7 +314,7 @@ async def lead_now(session: AsyncSession, person_id: int, posting_id: int) -> Le
 
 
 async def _names_for(
-    search: LeadSearch, named: _Named
+    search: LeadSearch, named: _NamedOnce
 ) -> tuple[FoundPlaces | None, list[str] | None]:
     """The locations and the companies, of those ``named`` gives, that the search names.
 
@@ -350,7 +350,7 @@ async def leads_found(
     """
     now = datetime.now(UTC)
     mine = leads_of(person_id)
-    named = _Named(
+    named = _NamedOnce(
         session,
         select(Posting.location, Posting.company).join(mine, mine.c.posting_id == Posting.id),
     )
