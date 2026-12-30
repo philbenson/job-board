@@ -1,7 +1,6 @@
 """Each use of the model bound to Anthropic, for the tests that send its requests to a local server.
 
-A test that uses one of these says nothing of which provider a key is of: that is held by
-``test_a_keys_own_provider.py``.
+They say nothing of which provider a key is of: ``test_a_keys_own_provider.py`` holds that.
 """
 
 from functools import partial

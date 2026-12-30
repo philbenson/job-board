@@ -1,7 +1,7 @@
 """What AWS gives a function, on this machine: its environment, its parameters and a queue.
 
-Moto's server answers for Systems Manager and the queue, at the address in
-``AWS_ENDPOINT_URL``; nothing reads this machine's own AWS settings.
+Moto's server answers for Systems Manager and the queue, at the address in ``AWS_ENDPOINT_URL``.
+Nothing reads this machine's own AWS settings.
 """
 
 import asyncio
@@ -35,7 +35,7 @@ class Surroundings:
         return name
 
     def queued(self) -> list[str]:
-        """Every message's body in the queue, in order of arrival as far as the queue keeps one."""
+        """Every message's body in the queue, which does not promise their order."""
         bodies: list[str] = []
         with closing(boto3.client("sqs")) as client:
             while messages := client.receive_message(
@@ -47,8 +47,8 @@ class Surroundings:
 
 @contextmanager
 def lambda_surroundings(aws_address: str, nowhere: Path) -> Iterator[Surroundings]:
-    """A new execution environment: no parameter read yet, AWS's own variables set, and two
-    of the command's settings holding values that lead nowhere.
+    """A new execution environment: no parameter read yet, AWS's own variables set, and two of the
+    command's settings holding values that lead nowhere.
     """
     loggers = [logging.getLogger(), logging.getLogger(LOGGER_NAME)]
     levels = [logger.level for logger in loggers]

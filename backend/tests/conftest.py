@@ -20,7 +20,7 @@ from job_board.providers.named import PROVIDERS
 ALEMBIC_INI = BACKEND / "alembic.ini"
 EACH_PROGRAM = TESTS / "each_program"
 
-# As this file is read, so before any test's module is.
+# Here, so that it holds before any test's module is read.
 refuse_every_other_computer(but=server_url().host)
 os.environ["PYTHONPATH"] = os.pathsep.join(
     filter(None, (str(EACH_PROGRAM), os.environ.get("PYTHONPATH")))
@@ -31,8 +31,8 @@ os.environ["PYTHONPATH"] = os.pathsep.join(
 def stays_on_this_computer() -> Iterator[None]:
     """A test that reached for another computer fails, even where it expected a refusal.
 
-    The list is not emptied before the test: what is in it then came late from
-    the test before, and is better told of beside the wrong name than lost.
+    The list is not emptied before the test: what it holds then came late from the test before, and
+    is better told of under the wrong name than lost.
     """
     yield
     refused = reached_for()
@@ -41,10 +41,8 @@ def stays_on_this_computer() -> Iterator[None]:
 
 @pytest.fixture(autouse=True)
 def no_tracing_custom_headers_or_library_log(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Every test runs with LangSmith's settings and those refused of each provider unset.
-
-    So none can send a trace, none sends a header the environment added, and
-    none is refused for a client's own logging.
+    """Unsets LangSmith's settings and those refused of each provider: no test sends a trace or a
+    header the environment added, and none is refused for a client's own logging.
     """
     of_providers = [setting.name for one in PROVIDERS.values() for setting in one.refused_settings]
     for name in (*TRACING_VARIABLES, GATEWAY_VARIABLE, *of_providers):
@@ -53,11 +51,7 @@ def no_tracing_custom_headers_or_library_log(monkeypatch: pytest.MonkeyPatch) ->
 
 @pytest.fixture
 def database_url() -> Iterator[str]:
-    """The URL of an empty database that exists for one test only.
-
-    So a test that takes the migrations up and down finds no table and no row that
-    another left, whatever order they run in.
-    """
+    """An empty database for one test only, such as one that takes the migrations up and down."""
     with per_run_database(server_url()) as url:
         yield url
 
@@ -65,14 +59,14 @@ def database_url() -> Iterator[str]:
 def _migrated_database() -> Iterator[str]:
     with per_run_database(server_url()) as url:
         with pytest.MonkeyPatch.context() as patch:
-            patch.setenv("DATABASE_URL", url)  # the migrations read it, as the service does
+            patch.setenv("DATABASE_URL", url)  # where the migrations read it
             command.upgrade(Config(ALEMBIC_INI), "head")
         yield url
 
 
 @pytest.fixture(scope="session")
 def migrated_database_url() -> Iterator[str]:
-    """A database for this process, at the migrations' head, that its tests share."""
+    """A database at the migrations' head, shared by the tests of this process."""
     yield from _migrated_database()
 
 
@@ -80,8 +74,8 @@ def migrated_database_url() -> Iterator[str]:
 def module_database_url() -> Iterator[str]:
     """A database at the migrations' head for one test module alone.
 
-    For tests that read every row of a table, such as all open postings, and
-    so may empty the tables between tests without touching another module's.
+    For tests that read every row of a table, such as all open postings, and so may empty the tables
+    without touching another module's.
     """
     yield from _migrated_database()
 
@@ -100,8 +94,8 @@ def connection(migrated_database_url: str) -> Iterator[Connection]:
 def closed_port() -> Iterator[int]:
     """A loopback port with nothing listening on it, and given to no other program meanwhile.
 
-    It is one end of an open connection. A port that is only bound is given to nobody
-    either, but macOS leaves whoever connects to it waiting, where a closed port refuses.
+    It is one end of an open connection. A port that is only bound is not given away either, but
+    macOS leaves whoever connects to it waiting, where a closed port refuses.
     """
     with (
         socket.create_server(("127.0.0.1", 0)) as server,
@@ -113,7 +107,6 @@ def closed_port() -> Iterator[int]:
 
 @pytest.fixture
 def silent_port() -> Iterator[int]:
-    """A loopback port that accepts connections and never answers."""
     with socket.socket() as server:
         server.bind(("127.0.0.1", 0))
         server.listen()
@@ -123,14 +116,12 @@ def silent_port() -> Iterator[int]:
 
 @pytest.fixture(scope="session")
 def local_aws() -> Iterator[str]:
-    """The address of a stand-in for AWS on this machine, running for this process only."""
     with aws_stand_in() as address:
         yield address
 
 
 @pytest.fixture
 def surroundings(local_aws: str, tmp_path: Path) -> Iterator[Surroundings]:
-    """A new Lambda environment, whose AWS services are the stand-in's."""
     with lambda_surroundings(local_aws, tmp_path) as made:
         yield made
 
@@ -139,6 +130,5 @@ def surroundings(local_aws: str, tmp_path: Path) -> Iterator[Surroundings]:
 def encrypted_database_url(
     module_database_url: str, tmp_path_factory: pytest.TempPathFactory
 ) -> Iterator[str]:
-    """The module's database, at an address that demands encryption."""
     with encrypted_database(module_database_url, tmp_path_factory.mktemp("certificate")) as url:
         yield url

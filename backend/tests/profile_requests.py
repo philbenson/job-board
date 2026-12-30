@@ -14,8 +14,6 @@ from job_board.app import create_app
 
 REFUSED_BODY = b'{"detail":"sign-in required"}'
 
-# A profile nobody has saved: every section unanswered but the target titles,
-# which are an empty list.
 NEW_PROFILE: dict[str, Any] = {
     "target_titles": [],
     "title_range": None,
@@ -33,8 +31,8 @@ NEW_PROFILE: dict[str, Any] = {
 async def client_for(
     database_url: str, *, raise_app_exceptions: bool = True
 ) -> AsyncIterator[httpx.AsyncClient]:
-    # By default an error the app does not handle is raised in the test; turned
-    # off, the client gets the 500 a real client would.
+    # By default an error the app does not handle is raised in the test. Turned off, the client gets
+    # the 500 a real client would.
     app = create_app(make_settings(database_url=database_url))
     async with app.router.lifespan_context(app):
         transport = httpx.ASGITransport(app=app, raise_app_exceptions=raise_app_exceptions)
@@ -43,7 +41,7 @@ async def client_for(
 
 
 class Someone:
-    """A person with a session token, whose row and profile the test removes after."""
+    """A person with a session token, whose row the test removes after, and the profile with it."""
 
     def __init__(self, database_url: str) -> None:
         self.database_url = database_url
@@ -67,7 +65,6 @@ class Someone:
         )
 
     def remove(self) -> None:
-        # The profile goes with the person.
         run(
             self.database_url,
             "DELETE FROM people WHERE clerk_user_id = :user",

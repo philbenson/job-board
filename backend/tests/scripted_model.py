@@ -22,8 +22,7 @@ _CALL_IDS = itertools.count(1)
 class Hold:
     """A script entry that holds its request until the test releases it, then answers ``reply``.
 
-    ``reached`` is set once the request arrives, so a test can act while the
-    run waits on the model.
+    ``reached`` is set once the request arrives, so a test can act while the run waits on the model.
     """
 
     def __init__(self, reply: AIMessage | BaseException) -> None:
@@ -35,11 +34,10 @@ class Hold:
 class ScriptedModel(GenericFakeChatModel):
     """Answers each request with the next scripted reply, or raises it.
 
-    Only the asynchronous call is scripted, since nothing makes another.
-    ``requests`` holds the messages of each request, ``tool_lists`` the tool list
-    of each binding, as JSON, and ``tool_choices`` which of them it let be called.
-    ``key`` stands for the person's key, which the real model holds, so a test
-    can look for it wherever the run keeps anything.
+    Only the asynchronous call is scripted, since nothing makes another. ``tool_lists`` holds each
+    binding's tools as JSON, and ``tool_choices`` which of them it let be called. ``key`` stands for
+    the person's key, which the real model holds, so a test can look for it wherever the run keeps
+    anything.
     """
 
     script: list[AIMessage | BaseException | Hold] = Field(default_factory=list)
@@ -79,7 +77,7 @@ class ScriptedModel(GenericFakeChatModel):
 
 
 class Openings:
-    """The models a test's factory hands over, counted, to hold that a run closes its own."""
+    """Counts the models a test's factory hands over, to hold that a run closes its own."""
 
     def __init__(self) -> None:
         self.times = 0
@@ -90,7 +88,9 @@ class Openings:
 
 
 class _Opening[Model](AbstractAsyncContextManager[Model]):
-    """Written out, since an event loop that ends closes the generator nobody closed."""
+    """A class and not a generator: an event loop that ends closes a generator nobody closed, which
+    would hide a model left open.
+    """
 
     def __init__(self, openings: Openings, model: Model) -> None:
         self.openings = openings

@@ -33,7 +33,7 @@ DRAFT: dict[str, Any] = {
 
 
 class BriefModel(ScriptedModel):
-    """The scripted model, asked for a form: it gives the reply as it came, as a provider does."""
+    """Asked for a form, it gives the reply as it came, as a provider does."""
 
     forms: list[object] = Field(default_factory=list)
 
@@ -52,7 +52,6 @@ def writing(*replies: AIMessage | BaseException | Hold) -> BriefModel:
 
 
 def drafted(**fields: Any) -> AIMessage:
-    """A reply that is a whole brief, with these fields in the place of its own."""
     return AIMessage(json.dumps({**DRAFT, **fields}))
 
 
@@ -79,7 +78,6 @@ def person_ready(planted: Planted, *, provider: str = "anthropic") -> Reader:
 
 
 def lead(planted: Planted, reader: Reader, *, says: str | None = None, **values: Any) -> int:
-    """A posting rated for the person, whose own text is ``says``."""
     posting = planted.posting(**values)
     if says is not None:
         planted.change(posting, content_html=says)
@@ -98,7 +96,7 @@ def asked_for(
     kind: WritingKind = "brief",
     document: dict[str, Any] | None = None,
 ) -> int:
-    """An earlier one's row, a brief's or another kind's: written, unless failed or unfinished."""
+    """An earlier writing's row, a brief's by default: written, unless failed or unfinished."""
     document = document or {
         **DRAFT,
         "fits": [],
@@ -126,7 +124,9 @@ def asked_for(
 
 
 def brief_rows(planted: Planted, reader: Reader) -> list[tuple[Any, ...]]:
-    """Of each brief kept for a person, oldest first: its id, posting, first line and end."""
+    """Each brief kept for a person, oldest first: its id, posting, first line, whether it ended,
+    and failure.
+    """
     rows = run(
         planted.database_url,
         "SELECT id, posting_id, document->'job'->>0, finished_at IS NOT NULL, failure "

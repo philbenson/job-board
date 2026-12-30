@@ -13,8 +13,8 @@ NOT_ITS_OWN_SCHEMA = "nspname <> 'information_schema' AND nspname !~ '^pg_'"
 def columns_of(database_url: str) -> dict[str, set[str]]:
     """Every table and materialized view, whatever its schema, with its columns.
 
-    A name is written as a statement would write it: quoted where it must be, and
-    after its schema's where that is not ``public``.
+    A name is written as a statement would write it: quoted where it must be, and after its schema's
+    where that is not ``public``.
     """
     rows = run(
         database_url,
@@ -26,8 +26,8 @@ def columns_of(database_url: str) -> dict[str, set[str]]:
     return {row.name: set(row.columns) for row in rows}
 
 
-# One row for each table of a person's, in an order that lets each use what the
-# ones above it gave back. :tag is the person's own and stands in what they wrote.
+# One row for each table of a person's, in an order that lets each use what the ones above it gave
+# back. :tag is the person's own and stands in what they wrote.
 PLANTS = {
     "people": "INSERT INTO people (clerk_user_id) VALUES (:user) RETURNING id AS person",
     "profiles": (
@@ -104,7 +104,6 @@ type Rows = dict[str, set[str]]
 
 
 def every_row(database_url: str) -> Rows:
-    """Each table's rows, whole, as text."""
     engine = create_engine(database_url)
     with engine.connect() as connection:
         rows = {

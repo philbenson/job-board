@@ -1,7 +1,7 @@
 """Scripted interviewers for the made-up people, and the chooser that understands them.
 
-A scripted interviewer asks about a topic by saying its name alone, so the
-scripted chooser picks the answer of that name, and none for any other words.
+A scripted interviewer asks about a topic by saying its name alone. The scripted chooser picks the
+answer of that name, and none for any other words.
 """
 
 from collections.abc import Sequence
@@ -26,13 +26,12 @@ def asking(question: str) -> AIMessage:
     return AIMessage(question)
 
 
-# The least an interview may be, since the service refuses an end before the first answer.
-# It saves nothing.
+# The least an interview may be, since the service refuses an end before the first answer. It saves
+# nothing.
 SHORTEST: list[Reply] = [asking("pay"), GOODBYE]
 
 
 def saving(profile: Profile, *sections: str) -> AIMessage:
-    """A reply saving these sections as ``profile`` holds them."""
     document = profile.model_dump(mode="json")
     return calling(
         *(

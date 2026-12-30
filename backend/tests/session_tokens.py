@@ -12,11 +12,11 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from settings_for_tests import ISSUER, ORIGIN, PUBLIC_PEM, SIGNING_KEY
 
 USER_ID = "user_2pTestPerson0000000000000"
-ABSENT = object()  # a claim value meaning "leave this claim out"
+ABSENT = object()  # leaves its claim out
 
 
 def claims(**overrides: object) -> dict[str, Any]:
-    """A valid session token's claims, with any of them replaced or left out."""
+    """A valid session token's claims, with any of them replaced, or left out by ``ABSENT``."""
     now = int(time.time())
     values: dict[str, Any] = {
         "iss": ISSUER,
@@ -40,12 +40,11 @@ def _segment(raw: bytes) -> str:
 
 
 def forged(algorithm: str, payload: dict[str, Any]) -> str:
-    """A token that names another algorithm, built by hand: PyJWT refuses to sign
-    with a public key as the shared secret.
+    """A token that names another algorithm, built by hand, since PyJWT refuses to sign with a
+    public key as the shared secret.
 
-    ``HS256`` is signed with the public key's PEM as the shared secret: the
-    algorithm-confusion attack, which works on a verifier that lets the token
-    choose its algorithm. ``none`` carries no signature at all.
+    ``HS256`` is signed so: the algorithm-confusion attack, which works on a verifier that lets the
+    token choose its algorithm. ``none`` carries no signature at all.
     """
     header = _segment(json.dumps({"alg": algorithm, "typ": "JWT"}).encode())
     body = _segment(json.dumps(payload).encode())

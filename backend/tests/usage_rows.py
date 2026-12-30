@@ -6,7 +6,7 @@ from canned_anthropic import Reply
 from langchain_core.messages.ai import InputTokenDetails, UsageMetadata
 from table_rows import run
 
-# Four counts that all differ, so none can stand in another's place unseen.
+# Counts that all differ, so none can stand in another's place unseen.
 REPORTED = {
     "input_tokens": 7,
     "cache_read_input_tokens": 1100,
@@ -24,7 +24,6 @@ METADATA = UsageMetadata(
 
 
 def reporting(reply: Reply, usage: dict[str, Any] = REPORTED) -> Reply:
-    """The canned reply, saying it came to ``usage``."""
     reply.body["usage"] = usage
     return reply
 
@@ -35,7 +34,7 @@ def of_calls(calls: int) -> tuple[int, ...]:
 
 
 def counted_for(database_url: str, person: int) -> dict[tuple[str, str], tuple[int, ...]]:
-    """The person's counts, by purpose and model: the calls, then each kind of token."""
+    """By purpose and model: the calls, then each kind of token."""
     rows = run(
         database_url,
         "SELECT purpose, model, calls, input_tokens, cache_read_tokens, cache_write_tokens, "

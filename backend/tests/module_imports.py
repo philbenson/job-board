@@ -1,9 +1,9 @@
 """What the modules of ``job_board`` import and name, read from their source without running it.
 
-An import counts wherever it stands: inside a function and under ``TYPE_CHECKING`` too.
-Three ways to reach a name are not seen here. ``test_provider_seam.py`` refuses a module that is
-imported from a text, with ``importlib``, but not inside ``providers/``. mypy refuses a name taken
-from a module that has it only by an import of its own, and ruff refuses ``import *``.
+An import counts wherever it stands, inside a function and under ``TYPE_CHECKING`` too. Three ways
+to reach a name are not seen here. ``test_provider_seam.py`` refuses a module imported from a text,
+with ``importlib``, but not inside ``providers/``. mypy refuses a name taken from a module that has
+it only by an import of its own, and ruff refuses ``import *``.
 """
 
 import ast
@@ -17,9 +17,7 @@ SOURCE = Path(job_board.__file__).parent
 
 
 def tree_of(path: Path) -> ast.Module:
-    """The file as a tree.
-
-    One that imports by a relative name is refused: that name says nothing without the file's
+    """The file as a tree. A relative import is refused: its name says nothing without the file's
     place, so nobody would judge it.
     """
     tree = ast.parse(path.read_text(encoding="utf-8"))
@@ -46,7 +44,6 @@ def part_of(name: str) -> str:
 
 
 def imports_of(tree: ast.AST) -> Iterator[str]:
-    """The full name of all that is imported, wherever in the module it stands."""
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             yield from (alias.name for alias in node.names)
@@ -55,7 +52,6 @@ def imports_of(tree: ast.AST) -> Iterator[str]:
 
 
 def names_of(tree: ast.AST) -> Iterator[str]:
-    """Every name imported from a module, and every name and attribute read."""
     for node in ast.walk(tree):
         match node:
             case ast.ImportFrom():

@@ -8,7 +8,6 @@ CALL_ID = "toolu_canned"
 
 
 def tool_use(name: str, arguments: dict[str, Any]) -> Reply:
-    """A reply calling the tool ``name`` with ``arguments``, after its thinking block."""
     reply = message(None, stop_reason="tool_use")
     reply.body["content"].append(
         {"type": "tool_use", "id": CALL_ID, "name": name, "input": arguments}

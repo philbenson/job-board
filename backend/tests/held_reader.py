@@ -12,8 +12,9 @@ FILLER = "Moved the whole ordering system onto a queue of small services"
 
 @dataclass
 class HeldReader(ResumeTextReader):
-    """A reader whose every reading waits until the test lets go, takes ``takes``
-    seconds more, then finds ``FILLER``. The bounds on the wait are the real ones."""
+    """Each reading waits until the test lets go, takes ``takes`` seconds more, then finds
+    ``FILLER``. The bounds on the wait are the real ones.
+    """
 
     let_go: asyncio.Event = field(default_factory=asyncio.Event)
     takes: float = 0
@@ -29,6 +30,5 @@ class HeldReader(ResumeTextReader):
         return Reading("found", FILLER)
 
     async def reading_begins(self, count: int) -> None:
-        """Wait until ``count`` readings have begun."""
         async with asyncio.timeout(5), self._begins:
             await self._begins.wait_for(lambda: self.begun >= count)

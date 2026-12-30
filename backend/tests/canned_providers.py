@@ -22,17 +22,15 @@ from job_board.providers.provider import Provider
 
 @dataclass(frozen=True)
 class Canned:
-    """A provider, and how its API says each thing."""
-
     provider: Provider
-    address: tuple[ModuleType, str]  # the module that names its address, and what as
+    address: tuple[ModuleType, str]  # the module that holds its address, and under what name
     connects_in: ModuleType  # the module that sets how long connecting may take
     said: Callable[[str], Reply]
     kinds: tuple[int, int, int, int]  # the counts ``said`` reports, as the meter keeps them
     cut_off: Callable[[str], Reply]
     declined: Callable[[], Reply]
     calling: Callable[[str, dict[str, Any]], Reply]
-    error: Callable[[int, str], Reply]  # of a status, with a message
+    error: Callable[[int, str], Reply]
 
 
 ANTHROPICS = Canned(
@@ -64,7 +62,7 @@ GOOGLES = Canned(
     said=canned_google.said,
     kinds=(7, 1100, 0, 41),  # it reports no tokens written to its cache
     cut_off=canned_google.cut_off,
-    # Stopped with all of it written, for a reason LangChain does not take for declining.
+    # Stopped with all of it written, for a reason that LangChain does not take for declining.
     declined=lambda: canned_google.said('{"score": 4, "reason": "A close match."}', "RECITATION"),
     calling=canned_google.calling,
     error=lambda status, said: canned_google.error(status, "AN_INVENTED_STATUS", said=said),

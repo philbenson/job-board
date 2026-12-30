@@ -1,12 +1,12 @@
-"""A prompt block's tags written so plain matching misses them, and text read as a model might."""
+"""A block's tags written so that plain matching misses them, and text read as a model might."""
 
 import unicodedata
 from collections.abc import Iterator
 
 import pytest
 
-# Characters drawn as nothing, or as a blank or a box, that a board's HTML entities or a
-# saved profile can carry.
+# Characters drawn as nothing, or as a blank or a box, that a board's HTML entities or a saved
+# profile can carry.
 HIDDEN = {
     "zero-width-space": "\u200b",
     "soft-hyphen": "\u00ad",
@@ -20,8 +20,8 @@ HIDDEN = {
     "private-use": "\ue000",
 }
 
-# Breaks and controls that a writer of JSON puts as an escape, a backslash and what
-# follows it, so that no white space is there to read past.
+# What a writer of JSON puts as an escape, a backslash and what follows it, which leaves no white
+# space to read past.
 ESCAPED_IN_JSON = ["\n", "\r", "\t", "\f", "\b", "\v", "\x1f"]
 
 
@@ -30,7 +30,6 @@ def fullwidth(text: str) -> str:
 
 
 def hidden_tags(*names: str) -> Iterator[object]:
-    """Each named block's tags, opening and closing, written so plain matching misses them."""
     for name in names:
         for slash in ("", "/"):
             side = "closing" if slash else "opening"
@@ -45,6 +44,6 @@ def hidden_tags(*names: str) -> Iterator[object]:
 
 
 def as_a_model_might_read(text: str) -> str:
-    """``text`` with what could hide a tag gone and fullwidth forms made plain."""
+    """``text`` without what could hide a tag, and with fullwidth forms made plain."""
     shown = text.translate(dict.fromkeys(map(ord, HIDDEN.values())))
     return unicodedata.normalize("NFKC", shown)

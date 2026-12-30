@@ -1,8 +1,7 @@
 """The test database behind a local server that speaks TLS, since the shared one speaks none.
 
-It answers PostgreSQL's request for encryption as a server with a certificate
-would, and passes what it decrypts to the real database. The certificate
-vouches for nothing, which ``sslmode=require`` accepts.
+The server answers PostgreSQL's request for encryption and passes what it decrypts to the real
+database. Its certificate vouches for nothing, which ``sslmode=require`` accepts.
 """
 
 import asyncio

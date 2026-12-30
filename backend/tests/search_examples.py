@@ -1,12 +1,10 @@
-"""Six made-up people and the invented postings their searches should and should not reach.
+"""Made-up people, and the invented postings their searches should and should not reach.
 
-Every person, title and place here is invented, so this measures the rules
-against what they were written for. A saved day of real postings is the better
-test of what they miss.
+All of it is invented, so this measures the rules against what they were written for. A saved day of
+real postings is the better test of what they miss.
 
-``CITIES`` and ``COMPANIES`` are beside them: one table of cities and one of
-companies as a person types them, which the search's tests and the rank's both
-read, so the two cannot come to read one in two ways unseen.
+The search's tests and the rank's both read ``CITIES`` and ``COMPANIES``, so the two cannot come to
+read a city or a company in two ways unseen.
 """
 
 from dataclasses import dataclass
@@ -17,8 +15,6 @@ type Posting = tuple[str, str | None]  # its title and its place
 
 @dataclass(frozen=True)
 class Example:
-    """One person, and the postings inside their search, outside by title and outside by place."""
-
     document: dict[str, Any]
     kept: tuple[Posting, ...]
     other_titles: tuple[Posting, ...]
@@ -377,10 +373,9 @@ EXAMPLES = {
 class City:
     """A city as a person typed it, and the places of postings as boards write them.
 
-    ``near`` is in or around it: the search keeps the posting and the rank marks
-    it near. ``untold`` may be, and the place does not say: the search keeps it
-    for the scorer to judge and the rank does not call it near. ``elsewhere`` is
-    left out of the search, and is not near.
+    ``near`` is in or around it: the search keeps the posting and the rank marks it near. ``untold``
+    may be, and the place does not say: the search keeps it for the scorer to judge and the rank
+    does not call it near. ``elsewhere`` is left out of the search, and is not near.
     """
 
     typed: str
@@ -711,9 +706,8 @@ CITIES = (
     ),
 )
 
-# A company as a person listed it to move for, a posting's company or the name of
-# its board, which stands in for one its source does not name, and whether they
-# are the same.
+# A company as a person listed it to move for, a posting's company or, for one whose source does not
+# name it, its board's name, and whether they are the same.
 COMPANIES = (
     ("Acme Robotics", "Acme Robotics", True),
     ("acme robotics", "Acme Robotics", True),
@@ -725,7 +719,7 @@ COMPANIES = (
     ("Acme Robotics", "acme-robotics", True),
     ("acmerobotics", "Acme Robotics", True),
     ("Example-Board", "example-board", True),
-    # Part of a name run together is no company, and no break says where it ends.
+    # Part of a name run together is no company: no break says where it ends.
     ("Acme", "acmerobotics", False),
     ("Acme Robotics", "Acme", False),
     ("Acme Robotics", "Other Co", False),

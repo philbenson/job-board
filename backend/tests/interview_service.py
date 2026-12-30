@@ -1,7 +1,7 @@
 """The service with a scripted interviewer, and people who are ready for an interview.
 
-``Service.settled`` waits for the runs that the service started, which go on after their
-request was answered.
+``Service.settled`` waits for the runs that the service started, which go on after their request was
+answered.
 """
 
 import base64
@@ -76,7 +76,7 @@ async def interview_service(
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
             yield Service(app, client, model, keys)
-    # However a run ended, or the process would keep its connection for as long as it lives.
+    # Or the process would keep the run's connection for as long as it lives.
     assert openings.still_open == 0
 
 
@@ -138,7 +138,7 @@ def save_resume_text(who: Someone, *, text: str = RESUME, checked: bool = True) 
 
 @pytest.fixture
 def ready(someone: Someone) -> Someone:
-    """A person with a working key and a checked resume text."""
+    """Gives the person a working key and a checked resume text."""
     save_key(someone)
     save_resume_text(someone)
     return someone
@@ -158,10 +158,10 @@ async def start(service: Service, who: Someone) -> httpx.Response:
 async def answer(
     service: Service, who: Someone, text: str, step: str | None = None
 ) -> httpx.Response:
-    """Answers the question of ``step``, or the one the interview waits on as it is read now."""
+    """Answers the question of ``step``, or else the one the interview waits on now."""
     if step is None:
         step = (await read(service, who))["step"] or "no step"
-    # Escaped to ASCII, so a half of a surrogate pair can be sent at all.
+    # Escaped to ASCII, so that half of a surrogate pair can be sent at all.
     headers = {**who.headers, "Content-Type": "application/json"}
     return await service.client.post(
         "/interview/answer", headers=headers, content=json.dumps({"text": text, "step": step})
@@ -281,7 +281,6 @@ def passed_on(migrated_database_url: str) -> Iterator[Passes]:
 
 
 def passes_sent(request: list[BaseMessage]) -> Any:
-    """The jobs passed on that a request's opening message lists."""
     opening = request[1].content
     assert isinstance(opening, list)
     block = opening[1]

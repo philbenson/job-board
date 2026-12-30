@@ -27,7 +27,7 @@ def timed_out() -> anthropic.APITimeoutError:
 
 
 def never_connected() -> anthropic.APITimeoutError:
-    """The same error, raised as the client does when no connection was made in time."""
+    """What the client raises when no connection was made in time."""
     error = timed_out()
     error.__cause__ = httpx2.ConnectTimeout("no connection")
     return error

@@ -1,9 +1,7 @@
 """A database created for one process of a test run, or for less, and dropped after it.
 
-Invariant: processes that run tests at once never share a database. Each creates its
-own on the shared server and drops it at the end (see
-``job_board.evaluation.run_database``), so a run can have several, and several
-checkouts can test against one PostgreSQL.
+Processes that run tests at once never share a database, so several checkouts can test against one
+PostgreSQL. ``job_board.evaluation.run_database`` creates and drops each.
 """
 
 import os
@@ -17,8 +15,8 @@ from sqlalchemy import URL, create_engine, make_url, text
 from job_board.evaluation.run_database import NoDatabase, run_database
 from job_board.settings import sqlalchemy_url
 
-# The tests read DATABASE_URL, else this file's URL; never backend/.env, which
-# is the service's own and may point at a database the tests must not touch.
+# Never backend/.env, which is the service's own and may point at a database the tests must not
+# touch.
 EXAMPLE_FILE = BACKEND / ".env.example"
 START_COMMAND = "docker compose up -d --wait db"
 NAME_PREFIX = "job_board_test_"
@@ -33,7 +31,6 @@ def example_database_url() -> str:
 
 
 def server_url() -> URL:
-    """The server the tests use, converted the way the service converts its URL."""
     raw = os.environ.get("DATABASE_URL") or example_database_url()
     return make_url(sqlalchemy_url(raw))
 
@@ -42,9 +39,8 @@ def server_url() -> URL:
 def per_run_database(server: URL) -> Iterator[str]:
     """Create ``job_board_test_<UTC time>_<random hex>``, yield its URL, then drop it.
 
-    A server that cannot be reached fails the run with the command that starts
-    the local one, never with the URL; it never skips, since a skipped database
-    test is a silent gap.
+    A server that cannot be reached fails the run with the command that starts the local one, never
+    with the URL. It never skips: a skipped database test is a silent gap.
     """
     with ExitStack() as stack:
         refusal = None
@@ -62,7 +58,6 @@ def per_run_database(server: URL) -> Iterator[str]:
 
 
 def existing(server: URL, names: list[str]) -> set[str]:
-    """Which of the databases with these names the server has."""
     admin = create_engine(server)
     with admin.connect() as connection:
         found = connection.execute(
