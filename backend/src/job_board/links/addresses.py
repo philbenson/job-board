@@ -40,9 +40,10 @@ RefusalReason = Literal["too-long", "employer-page", "european-lever", "not-a-jo
 # Longer than any job's address with the tracking a campaign adds to it.
 LONGEST_ADDRESS = 2048
 
-# A board's name as the fetcher's settings take one, in either case here and
-# folded below where the source folds it.
-BOARD = r"(?P<board>[A-Za-z0-9][A-Za-z0-9_-]{0,99})"
+# A board's name as the fetcher's settings take one, by ``boardName`` in
+# fetcher/internal/settings/settings.go. No name begins with a dot, so none is
+# "." or "..", and it stays one segment of the address the fetcher asks for.
+BOARD = r"(?P<board>[A-Za-z0-9][A-Za-z0-9._-]{0,99})"
 UUID = r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
 # A Greenhouse number, positive and without leading zeros, so one job has one spelling.
 NUMBER = r"[1-9][0-9]{0,18}"

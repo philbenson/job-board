@@ -58,6 +58,32 @@ def refusal(pasted: str) -> RefusalReason:
             "larkspur",
             LEVER_ID,
         ),
+        # A board's name may hold a dot after its first character.
+        (
+            "https://boards.greenhouse.io/ottermere.example/jobs/1001",
+            "greenhouse",
+            "ottermere.example",
+            "1001",
+        ),
+        (
+            f"https://jobs.lever.co/larkspur.example/{LEVER_ID}",
+            "lever",
+            "larkspur.example",
+            LEVER_ID,
+        ),
+        (
+            f"https://jobs.ashbyhq.com/quillon.example/{ASHBY_ID}",
+            "ashby",
+            "quillon.example",
+            ASHBY_ID,
+        ),
+        # Lever answers a name in its own letter case alone.
+        (
+            f"https://jobs.lever.co/Larkspur.Example/{LEVER_ID}",
+            "lever",
+            "Larkspur.Example",
+            LEVER_ID,
+        ),
         # Greenhouse and Ashby answer one board under any letter case.
         ("https://boards.greenhouse.io/OtterMere/jobs/1001", "greenhouse", "ottermere", "1001"),
         (f"https://jobs.ashbyhq.com/Quillon/{ASHBY_ID.upper()}", "ashby", "quillon", ASHBY_ID),
@@ -115,6 +141,10 @@ def test_reads_the_source_board_and_posting_from_a_job_s_address(
         # A board's name or a posting's id its source would not write.
         f"https://boards.greenhouse.io/{'a' * 101}/jobs/1001",
         "https://boards.greenhouse.io/-ottermere/jobs/1001",
+        "https://boards.greenhouse.io/.ottermere/jobs/1001",
+        "https://boards.greenhouse.io/../jobs/1001",
+        f"https://jobs.lever.co/../{LEVER_ID}",
+        f"https://jobs.ashbyhq.com/./{ASHBY_ID}",
         "https://boards.greenhouse.io/ottermere/jobs/0",
         "https://boards.greenhouse.io/ottermere/jobs/-1",
         f"https://boards.greenhouse.io/ottermere/jobs/{'1' * 20}",
