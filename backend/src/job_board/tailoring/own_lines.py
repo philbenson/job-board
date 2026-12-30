@@ -30,8 +30,8 @@ _BEGINS_AN_ADDRESS = re.compile(r"\S*(?:@|://|\.\w)")
 def own_lines(text: str) -> list[str]:
     """The lines of the text that say something, the first of them line 1.
 
-    A paragraph on one long line is parted at the ends of its sentences. No word is left
-    out, and a sentence stays whole unless it goes on past all reason.
+    A paragraph on one long line is parted at the ends of its sentences. No word is left out,
+    and a sentence stays whole up to LONGEST_SENTENCE.
     """
     lines: list[str] = []
     for line in filter(None, map(str.strip, text.splitlines())):
@@ -73,9 +73,9 @@ def whole_sentences(lines: Sequence[str], numbers: Sequence[int]) -> list[int]:
     """The numbers, with those of the lines beside them that the same sentences run over.
 
     The text of a PDF has a line for each one drawn, so half a sentence can stand alone in a
-    line, without the "helped" or the "not" of the other half. This finds the rest by how the
-    lines begin and end, which can take in a line too many or miss one. It is for showing a
-    person all there is to compare with, and refuses nothing.
+    line, without the "helped" or the "not" of the other half. The rest is found by how the
+    lines begin and end, which can take in a line too many or miss one. So it is only for
+    showing a person all there is to compare with, and refuses nothing.
     """
     found = set(numbers)
     for number in numbers:

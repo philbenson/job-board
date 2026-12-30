@@ -3,8 +3,7 @@
 Invariant: what is written goes to the row and nowhere else. The model is given no tool,
 so a posting it obeys can change the words of one person's brief and nothing beside.
 
-How a run ends, and what is looked for again before its request, is said once for every
-kind of run, in ``job_board.model_runs.one_run``.
+What ends a run, and what is checked before its request, is in ``job_board.model_runs.one_run``.
 """
 
 from functools import partial

@@ -1,10 +1,10 @@
 """A brief as it is kept and shown: a model's draft, once each fit was held to its own words.
 
 Invariant: no fit is kept but one whose words were found in the resume or among the skills
-in the profile (``job_board.briefs.copied_words``). Those whose words were not, and those
-that could not be used at all (``job_board.briefs.draft``), are counted together, so that
-the page can say so. Words that were not found may still be there, so nothing here or on
-the page says that they are not.
+in the profile (``job_board.briefs.copied_words``). Those left out for that, or for
+breaking a rule of ``job_board.briefs.draft``, are counted together, and the page says how
+many. Words that were not found may still be there, so nothing here or on the page says
+that they are not.
 """
 
 from pydantic import BaseModel, Field
@@ -38,7 +38,6 @@ class Brief(BaseModel):
 
 
 def checked(read: ReadDraft, *, resume: str, skills: str) -> Brief:
-    """The brief a draft makes, held to the resume and the skills it was written from."""
     draft = read.draft
     own = OwnWords(resume=resume, skills=skills)
     fits = [
