@@ -306,9 +306,9 @@ func TestTwoFormsAreAskedForAtLeastHalfASecondApartWhateverTheirSource(t *testin
 	}
 }
 
-// endInThePause ends a run once it waits between two forms. Only the run's own
-// goroutine shows that it does: a form can be seen in the database before the run
-// has counted it, and a run ended then does not count it.
+// endInThePause ends a run once it waits between two forms. It looks at the run's
+// own goroutine, since a form can be seen in the database before the run has
+// counted it, and a run ended then does not count it.
 func endInThePause(t *testing.T, ctx context.Context, end context.CancelFunc) {
 	defer end()
 	stacks := make([]byte, 1<<20)
@@ -451,8 +451,8 @@ func TestADatabaseThatFailsWhileFormsAreReadFailsTheRun(t *testing.T) {
 	}
 }
 
-// A source's reader is all that has its forms asked for. Without one none is
-// asked for, and what is stored stays.
+// A source has its forms asked for only through its reader, and without one what
+// is stored stays.
 func TestARunWhoseSourcesHaveNoReaderOfFormsAsksForNone(t *testing.T) {
 	h := withForms(t)
 	asked := false

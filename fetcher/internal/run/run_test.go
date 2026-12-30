@@ -100,8 +100,8 @@ func (h *harness) useStore(t *testing.T, databaseURL string) {
 	h.runner.Store = s
 }
 
-// withParameter adds a query parameter to a database URL; pgx passes one it
-// does not know to the server as a setting for the session.
+// withParameter adds a query parameter to a database URL; pgx passes one it does
+// not know to the server as a setting for the session.
 func withParameter(t *testing.T, databaseURL, key, value string) string {
 	t.Helper()
 	parsed, err := url.Parse(databaseURL)
@@ -628,7 +628,7 @@ func TestALockTheRunDidNotHoldAtItsReleaseFailsTheRun(t *testing.T) {
 }
 
 // loseLocksWhenWriting has whichever session writes a row of the table let go of
-// its locks, which leaves the run as a pooler does that sends its statements to
+// its locks, as a run finds them behind a pooler that sends its statements to
 // several sessions.
 func (h *harness) loseLocksWhenWriting(t *testing.T, table string) {
 	t.Helper()

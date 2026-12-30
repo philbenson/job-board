@@ -14,7 +14,7 @@ import (
 )
 
 // stored adds an open posting of Jobicy's, last seen two days ago, whose expiry
-// is this far from now; no expiry at all when it is "".
+// is this far from now, or that has none when it is "".
 func (h *harness) stored(t *testing.T, id, expiry string) {
 	t.Helper()
 	if _, err := h.conn.Exec(context.Background(), `

@@ -13,15 +13,12 @@ import (
 )
 
 // A source that publishes forms answers for one job at a time, so a run asks for
-// few and slowly. Greenhouse, the only source that publishes forms, says that
-// requests may be limited and not how many (its documentation, read on
-// 2026-12-24).
+// few and slowly. Greenhouse, the only one that does, says that requests may be
+// limited and not how many (its documentation, read on 2026-12-24).
 //
 // Runs start once a day and are stopped after 15 minutes. The pauses between 300
-// forms are two and a half minutes of those, and forms come after every board, so
-// they only ever spend what the boards left. After a revision empties
-// posting_forms, the forms are read again over as many days as that takes, 300 a
-// day.
+// forms take two and a half of those, and forms come after every board, so they
+// only spend what the boards left.
 const (
 	mostForms      = 300                    // asked for in one run, over every source
 	betweenForms   = 500 * time.Millisecond // at least, between the starts of two requests, whatever their source
@@ -39,8 +36,8 @@ type sourceForms struct {
 
 // forms reads the application forms that are due, of the sources that have a
 // reader of them, and reports whether the run itself held up. Forms are an extra
-// on boards that have been read already, so nothing a source answers fails the
-// run, and only the database can.
+// on boards already read, so nothing a source answers fails the run, and only the
+// database can.
 //
 // Invariant: at most one form is asked for at a time, over every run. Once ctx
 // ends, the form in hand is not stored and no further one is asked for.
@@ -114,8 +111,7 @@ func (r *Runner) dueForms(ctx context.Context, sources []string) (*store.FormsLo
 // error is the database's, or the end of ctx, and then nothing was stored.
 //
 // A job its source does not know is an unknown form, like an answer with no form
-// in it: asking again would not change either until the board says the job
-// changed.
+// in it: asking again changes neither until the board says the job changed.
 func (r *Runner) form(ctx context.Context, lock *store.FormsLock, reader Forms, due store.DueForm, of *sourceForms) error {
 	counts, unread := reader.Form(ctx, due.Board, due.ExternalID)
 	if ctx.Err() != nil {
@@ -170,8 +166,7 @@ func waitUntil(ctx context.Context, at time.Time) bool {
 	}
 }
 
-// logForms writes one line for a source, with the last failure if there was one,
-// and why forms were left if the run's time ended before they were asked for.
+// logForms writes one line for a source, with the last failure if there was one.
 // Like every line of a run it holds no address and no text of the source's.
 func (r *Runner) logForms(ctx context.Context, source string, of *sourceForms) {
 	attributes := []any{"source", source, "read", of.read, "unknown", of.unknown, "failed", of.failed, "left", of.left}

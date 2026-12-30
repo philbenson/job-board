@@ -1,7 +1,6 @@
-// Package run is one run over every source. It reads the boards of the settings
-// and those that only pasted links name, stores the postings of each and records
-// the attempt. It closes the postings of a board whose last link went and those
-// that have expired, and it reads the application forms that are due.
+// Package run is one run over every source: it reads the boards, stores their
+// postings, closes the postings that no reading of a board would close, and reads
+// the application forms that are due.
 package run
 
 import (
@@ -20,9 +19,8 @@ import (
 	"github.com/philbenson/job-board/fetcher/internal/store"
 )
 
-// The failure codes recorded in fetch_runs.failure: short and fixed, never an
-// error's text, which can carry a URL or a server's message. The log line
-// adds a safe detail beside some of them; see detail.
+// The failure codes recorded in fetch_runs.failure. They are fixed words, never
+// an error's text, which can carry a URL or a server's message.
 const (
 	FailureRequest        = "request"                // the request failed or timed out
 	FailureStatus         = "status"                 // the board answered with a status other than 200
@@ -35,30 +33,30 @@ const (
 	FailureLocked         = store.FailureLocked      // another run was fetching the board, so this one did not
 )
 
-// Long enough to reconnect and run one short statement on a healthy database.
-// A board's record, the closing of what has expired, and the release of a lock
-// each have a context of their own, cut loose from the run's. So they happen after
-// an interrupt too, the first two through a new connection if the old one closed;
-// this bounds how long the interrupt waits for each.
+// Long enough to reconnect and run one short statement on a healthy database. A
+// board's record, the closing of what has expired and the release of a lock each
+// get a context of their own with this limit, so that they happen after an
+// interrupt too, and this bounds how long the interrupt waits for each.
 const recordTimeout = 5 * time.Second
 
-// Feed fetches one board of one source whole: every open posting on it,
-// checked, or an error and nothing. The error is one of package feed's, which
-// is how the runner tells a board that failed from a database that did.
+// Feed fetches one board of one source whole: every posting its feed lists,
+// checked, or an error and nothing. The error is one of package feed's, which is
+// how the runner tells a board that failed from a database that did.
 type Feed interface {
 	Fetch(ctx context.Context, board string) ([]posting.Posting, error)
 }
 
-// Statuses asks a source whose feed lists only its newest postings which of the
-// others are still open: an answer for every id, or an error and nothing.
+// Statuses asks a source whose feed lists only its newest postings whether these
+// others are still open. It returns an answer for every id, or an error and
+// nothing.
 type Statuses interface {
 	Statuses(ctx context.Context, ids []string) (map[string]posting.Status, error)
 }
 
 // Forms reads one posting's application form: the written answers it asks for, or
 // nil for a form that is unknown. The error is one of package feed's. A source
-// with a reader of forms says when each posting last changed, since that is what
-// has a form read again.
+// with a reader of forms must say when each posting last changed, since only a
+// change has a form read again.
 type Forms interface {
 	Form(ctx context.Context, board, externalID string) (*form.Counts, error)
 }
@@ -74,8 +72,8 @@ type Source struct {
 	Boards []string
 }
 
-// Runner fetches boards into Store and logs one line per board, then reads forms
-// and logs one line per source.
+// Runner fetches boards into Store and reads their forms, and logs what came of
+// each board and of each source's forms.
 type Runner struct {
 	Store *store.Store
 	Log   *slog.Logger
@@ -86,52 +84,50 @@ type Runner struct {
 	timeouts     map[string]int // and how many in a row it kept waiting until the request was given up
 }
 
-// Boards fetches every board in turn, source by source in the order given,
-// then the boards that only links people pasted name, and reports whether the
-// run succeeded: every board of the settings was read, or left alone because its
-// source had been asked enough, and nothing of the run's own went wrong. A board
-// only a link names may fail without failing the run, because anyone can paste a
-// link to a board that will never answer. Sources must hold every source a link
-// can name, with no boards if the settings name none on it.
+// Boards makes one run, in this order, and reports whether it succeeded.
 //
-// Invariant: one board failing never stops another, on its source or the next,
-// and a dropped database connection fails at most the board in hand. The one
-// exception is a source that answers two of its boards in a row with 429, too
-// many requests, or leaves three in a row without an answer until the request is
-// given up: it is asked for no other board and no form in this run. It may count
-// requests over all its boards, and a source that is down would use up the run's
-// time, half a minute a board. One such board is not enough, since a board that
-// is always like that would keep the boards after it from ever being read. Each
-// board is written whole or not at all, and each attempt is recorded in
-// fetch_runs whether it succeeded or not. Once ctx ends, the board in hand rolls
-// back and is recorded as failed with the code interrupted, and no further board
-// is started.
+//   - It records which boards the settings name, then reads each of them, source
+//     by source in the order given.
+//   - It closes the postings of the boards whose last link went. That comes
+//     before any linked board is read, so that a run whose time ends among those
+//     has done it.
+//   - It reads the boards that only links people pasted name. Sources must hold
+//     every source a link can name, with no boards if the settings name none on
+//     it.
+//   - However the rest went, it closes every open posting whose expiry has
+//     passed, on any board.
+//   - It reads the application forms that are due, last so that a slow form never
+//     costs a board its reading.
 //
-// A board that lists nothing succeeds, with the outcome empty. One left alone
-// was not attempted, so it has a line in the log and no row in fetch_runs.
+// The links are read from the database once the settings' boards have been read,
+// which can take minutes, so that a link removed meanwhile counts.
 //
-// The boards of the settings are recorded before any is read, and a board that
-// only links name is taken off that record before it is read. The backend shows
-// and rates a board's postings for everybody while the record has it, and
-// otherwise only for the people whose links name it. A run that cannot take
-// boards off reads none that only links name, and either failure fails the run.
+// The run succeeds when every board of the settings was read, or left alone
+// because its source had been asked enough, and nothing of the run's own went
+// wrong. A lock it turns out not to have held when it lets go of it is such a
+// fault. A board that only a link names may fail without failing the run, because
+// anyone can paste a link to a board that will never answer.
 //
-// A board a link names is read like any other, so every posting on it is
-// stored, not only the one pasted. Once its last link is removed no run reads it
-// again, so its open postings are closed here: before any linked board is read,
-// so that a run whose time ends among those has closed them already.
+// Invariant: one board failing never stops another, and a dropped database
+// connection fails at most the board in hand. The one exception is a source that
+// answers two boards in a row with 429, too many requests, or leaves three in a
+// row without an answer until the request is given up: it is asked for no other
+// board and no form in this run. It may count requests over all its boards, and a
+// source that is down would use up the run's time, half a minute a board. One
+// such board is not enough, since a board that is always like that would keep the
+// boards after it from ever being read.
 //
-// The links are read once the settings' boards have been, which can take
-// minutes, so that one removed meanwhile counts. If they cannot be read, the run
-// fails and nothing is closed on their account.
+// Invariant: each board is written whole or not at all, and each attempt is
+// recorded in fetch_runs whether it succeeded or not. A board left alone was not
+// attempted, so it has a line in the log and no row. Once ctx ends, the board in
+// hand rolls back and is recorded as interrupted, and no further board is
+// started.
 //
-// Then, however the rest went, every open posting whose expiry has passed is
-// closed, whether or not this run read its board.
-//
-// Last of all come the application forms of the open postings, so that a slow
-// form never costs a board its reading. Only the database can fail the run there.
-//
-// A lock the run turns out not to have held when it lets go of it fails the run.
+// Invariant: a board that only links name is off the record of the settings'
+// boards before it is read. The backend shows and rates a board's postings for
+// everybody while the record has it, and otherwise only for the people whose
+// links name it. A run that cannot take such boards off reads none of them, and
+// fails.
 func (r *Runner) Boards(ctx context.Context, sources ...Source) bool {
 	r.lockNotHeld = false
 	r.refusals, r.timeouts = map[string]int{}, map[string]int{}
@@ -179,9 +175,8 @@ func (r *Runner) recordSettings(ctx context.Context, sources []Source) bool {
 	return true
 }
 
-// closeExpired closes what has expired and reports whether it could. Like a
-// board's record it has a context of its own, so that a run that was
-// interrupted, or whose time ended, closes them too.
+// closeExpired closes what has expired, after an interrupt too, and reports
+// whether it could.
 func (r *Runner) closeExpired(ctx context.Context) bool {
 	ctx = context.WithoutCancel(ctx)
 	closeCtx, cancel := context.WithTimeout(ctx, recordTimeout)
@@ -209,7 +204,7 @@ const (
 )
 
 // boardOrSkip is board, unless the run was interrupted before it or its source
-// has had enough.
+// has been asked enough.
 func (r *Runner) boardOrSkip(ctx context.Context, source Source, board string, linked bool) result {
 	if ctx.Err() != nil {
 		r.Log.Warn("board not fetched", "source", source.Name, "board", board, "outcome", "skipped", "reason", "interrupted")
@@ -222,8 +217,8 @@ func (r *Runner) boardOrSkip(ctx context.Context, source Source, board string, l
 	return r.board(ctx, source, board, linked)
 }
 
-// board fetches, stores and records one board. Linked says that only a link
-// names it, which makes a failure of the board's own a warning in the log.
+// board fetches, stores and records one board. Linked says that only a link names
+// it, which makes a failure of the board's own a warning in the log.
 func (r *Runner) board(ctx context.Context, source Source, board string, linked bool) result {
 	record := store.Run{Source: source.Name, Board: board, StartedAt: time.Now(), Outcome: store.Succeeded}
 	lock, err := r.Store.LockBoard(ctx, source.Name, board)
@@ -242,9 +237,9 @@ func (r *Runner) board(ctx context.Context, source Source, board string, linked 
 	case err != nil:
 		record.Outcome, record.Failure = store.Failed, failure(ctx, err)
 	case record.Counts.Seen == 0:
-		// The source listed nothing and said no other posting is open. A feed
-		// that lists every open posting closes them all this way, so it is told
-		// apart from a board that was read.
+		// The source listed nothing and said no other posting is open. That
+		// closes every posting of the board, so the record tells it from a board
+		// that was read.
 		record.Outcome = store.Empty
 	}
 	record.FinishedAt = time.Now()
@@ -257,7 +252,8 @@ func (r *Runner) board(ctx context.Context, source Source, board string, linked 
 		ended = boardFailed
 	}
 
-	// Recorded even when ctx has ended, so an interrupted board leaves its trace.
+	// Recorded even when ctx has ended, so that an interrupted board leaves its
+	// trace.
 	recordCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), recordTimeout)
 	defer cancel()
 	recorded := r.Store.RecordRun(recordCtx, record) == nil
@@ -314,10 +310,9 @@ func (r *Runner) released(err error, attributes ...any) {
 	}
 }
 
-// fetchAndWrite fetches one board and stores it while holding its lock, once
-// its source has said which of the open postings missing from a recent-only
-// feed are still open. A connection that closes after the lock was taken takes
-// the lock with it and fails the board.
+// fetchAndWrite fetches one board and stores it while holding its lock. A source
+// whose feed lists only recent postings is first asked about the open ones it
+// left out.
 func (r *Runner) fetchAndWrite(ctx context.Context, lock *store.BoardLock, source Source, board string) (store.Counts, error) {
 	postings, err := source.Feed.Fetch(ctx, board)
 	r.countAnswer(source.Name, err)
@@ -344,10 +339,11 @@ const (
 	timeoutsInARow = 3
 )
 
-// countAnswer counts what a source did when asked for a board, given the error
-// of fetching it. An answer sets the timeouts back, and the refusals too unless
-// it is one. A request that got no answer leaves the refusals, and counts as a
-// timeout only if it took all the time it had: one cut off at once costs none.
+// countAnswer counts what a source did when asked for a board, given the error of
+// fetching it. An answer sets the timeouts back, and the refusals too unless it
+// is one. A request that got no answer leaves the refusals, and counts as a
+// timeout only if it took all the time it had, since one cut off at once costs
+// the run none.
 func (r *Runner) countAnswer(source string, err error) {
 	status := (*feed.StatusError)(nil)
 	switch {
@@ -382,11 +378,9 @@ func timedOut(err error) bool {
 	return errors.Is(err, context.DeadlineExceeded) || (errors.As(err, &network) && network.Timeout())
 }
 
-// detail is what the log says beside a failure code to help act on it: the
-// status a board answered, the posting and the check it failed, the
-// PostgreSQL condition code, or whether a request timed out. None of it is a
-// URL, a server's text or a posting's text, which an error's message can
-// carry, and fetch_runs keeps the code alone.
+// detail is what the log says beside a failure code to help act on it. None of it
+// is a URL, a server's text or a posting's text, which an error's message can
+// carry.
 func detail(code string, err error) []any {
 	var status *feed.StatusError
 	var invalid *feed.InvalidPostingError
@@ -407,9 +401,9 @@ func detail(code string, err error) []any {
 	return nil
 }
 
-// failure is the failure code for an error from fetching or storing a board.
-// Once the run's context has ended, the cause is the interrupt, whatever the
-// error that followed from it.
+// failure is the failure code for an error from fetching or storing a board. Once
+// the run's context has ended the cause is the interrupt, whatever error followed
+// from it.
 func failure(ctx context.Context, err error) string {
 	switch {
 	case ctx.Err() != nil:
