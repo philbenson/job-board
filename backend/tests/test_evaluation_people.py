@@ -117,6 +117,15 @@ def test_the_expected_profile_marks_as_wholly_right(person: MadeUpPerson) -> Non
     assert marks.named("right") == list(expected)
 
 
+def test_one_of_the_three_gives_each_section() -> None:
+    given = {field.partition(".")[0] for p in PEOPLE for field in found_fields(p.expected)}
+    missed = [section for section in Profile.model_fields if section not in given]
+    assert not missed, (
+        f"nobody in evaluation/people/ gives {', '.join(missed)}, so no interview is measured on "
+        "it: add an answer that does to one of them, and what is saved from it to their `expected`"
+    )
+
+
 def test_the_traps_are_set() -> None:
     """One of each kind the interviewer could fall for, somewhere among the three."""
     engineer, coordinator, client_services = PEOPLE
