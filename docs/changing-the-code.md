@@ -55,8 +55,6 @@ It goes in the part whose job it does. [Inside the backend](architecture.md#insi
 
 When one of the two tests fails, its message names the file, what it uses, and what to do. Move the code before you think of adding to a list. When the message says that a line is out of date, delete it in the same commit.
 
-`STILL_TO_GO`, in `tests/test_who_imports_whom.py`, lists the files that break the rule on imports today, with what they import so. Add to it only where a step on this page says so. A file that gets a new name keeps its line there, under that name.
-
 ## Writing a comment
 
 A comment is for the next person to change the code beside it. It gives what the code cannot show: a reason, a limit, or what a caller can rely on. No test notices a false one, so these rules hold in every part of the repository:
@@ -99,7 +97,7 @@ A brief is one kind, a tailored resume the other.
 1. **Its name** in `WritingKind` in `table_codes.py`. The table's check is made from it, so it needs a migration, and the test that compares the tables with the migrations fails until there is one.
 2. **Its package**, with a `Writing` that holds its limits, as `briefs/asking.py` does, its run, and its routes, included in `app.py`.
 3. **Its `listed.py`**, which `leads/listing.py` and `marks/reading.py` ask whether a job has one.
-4. **Its lines in the test of [who imports whom](#where-a-new-module-goes)**: the package in `FEATURES`, and in `TIES` that `leads` and `marks` import it. `usage/estimates.py`, which adds up what every feature costs, and `model_key/providers_route.py`, which gives their daily limits, break the rule today: what they import from the new kind goes on their lines of that test's `STILL_TO_GO`.
+4. **Its lines in the test of [who imports whom](#where-a-new-module-goes)**: the package in `FEATURES`, and in `TIES` that `leads` and `marks` import it, and `provider_choice` too once the next step is done.
 5. **[Its purpose of usage](#adding-a-purpose-of-usage)**, with what it is likely to cost.
 6. **The web app**: its requests in `frontend/src/api/`, and its panel in `frontend/src/components/writings/`, where `LeadWritings.tsx` and `useLeadWritings.ts` name each kind.
 7. **What an obeyed posting could do to it**, a row in [that table](design-choices.md#what-an-obeyed-posting-can-do).
@@ -133,7 +131,7 @@ Work under way when a person goes ends quietly. The interview's run ends as one 
 2. **Its field** in `profiles/profile.py`, and **its route** in `profiles/routes.py`. The field is null until the section is saved, and the table needs no migration.
 3. **The interviewer's tool that saves it**, in `SectionName` and `SECTION_TOOLS` in `interview/tools.py`.
 4. **Its lines** in `profiles/profile_text.py`. A rating reads that text alone.
-5. **Its longest text**, in `LONGEST_PROFILE_CHARACTERS` in `usage/estimates.py`.
+5. **Its longest text**, in `LONGEST_PROFILE_CHARACTERS` in `provider_choice/cost_estimates.py`.
 6. **The web app**: its reading in `frontend/src/api/profile.ts`, its heading in `frontend/src/components/wording/sectionHeadings.ts`, and its part in `frontend/src/components/profile/ProfilePanel.tsx`.
 7. **What is written from it again**: the [API description](../backend/README.md#the-api-description) with the types made from it, and [what each provider is sent](#adding-a-model-provider) (step 5 there).
 
@@ -213,7 +211,7 @@ The search and [the title filters](what-it-does.md#title-filters) both read `tit
 2. **The request** goes inside `counted(...)`, before anything reads its reply.
 3. **The module that asks**, in `COUNTED_BY` in `tests/test_usage_counting.py`, with the one that counts it. The test fails until it is there, but it looks at whole files. A second, uncounted request in a module already named passes it.
 4. **The web app's words for it**, in `frontend/src/api/usage.ts` and `frontend/src/components/modelKey/UsagePanel.tsx`. The type check asks for them.
-5. **What it is likely to cost**, in `Estimates` in `usage/estimates.py`: most often, and at the longest. The same names go in `LikelyCosts` in `model_key/providers_route.py`, and `KeyCosts` in `frontend/src/components/modelKey/KeyStepParts.tsx` shows them. A test asks for each of the three. A daily limit goes beside them in `ProvidersToChoose` and in the same line of the page, which nothing asks for. What either file of the backend imports from a feature for this breaks the rules today, so it goes on that file's line of `STILL_TO_GO` in `tests/test_who_imports_whom.py`.
+5. **What it is likely to cost**, in `Estimates` in `provider_choice/cost_estimates.py`: most often, and at the longest. The same names go in `LikelyCosts` in `provider_choice/routes.py`, and `KeyCosts` in `frontend/src/components/modelKey/KeyStepParts.tsx` shows them. A test asks for each of the three. A daily limit goes beside them in `ProvidersToChoose` and in the same line of the page, which nothing asks for. When `provider_choice` imports a feature for the first time, the two go in [`TIES`](#where-a-new-module-goes).
 
 An estimate comes from the service's own limits and texts, and replies of an assumed length. A model is priced once, in its provider's module, and the pages hold no price.
 
