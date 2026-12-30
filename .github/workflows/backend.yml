@@ -10,10 +10,12 @@ on:
       # protocol the first one names.
       - "Dockerfile"
       - "render.yaml"
-      # Another reads how many hours a sentence here says the daily limit counts over.
-      - "frontend/src/components/modelKey/modelKeyWords.ts"
-      # Another reads how long this sentence says that rating waits after a change.
-      - "frontend/src/components/wording/ratingStarts.ts"
+      # Another looks in every page and every component for the kinds of writing that it
+      # names, and others hold single sentences of them to what the service does.
+      - "README.md"
+      - "*/README.md"
+      - "docs/**"
+      - "frontend/src/components/**"
       # Another reads how long the page waits for the answer about one lead.
       - "frontend/src/api/request.ts"
       - "frontend/src/api/standing.ts"
@@ -25,10 +27,6 @@ on:
       # with those that a pasted link may have.
       - "infra/app/functions.tf"
       - "fetcher/internal/settings/settings.go"
-      # Another reads the settings that this page writes.
-      - "docs/getting-started.md"
-      # Another counts the sections of the profile that this page describes.
-      - "docs/what-it-does.md"
   workflow_call:  # main.yml runs it on every push to main
   workflow_dispatch:
 
