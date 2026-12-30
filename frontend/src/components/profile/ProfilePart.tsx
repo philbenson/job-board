@@ -40,7 +40,8 @@ export function ProfilePart({ heading, part, onSave, children }: ProfilePartProp
       {!part.answered && <p>Not answered yet.</p>}
       <UnaddedContext value={unadded}>{children}</UnaddedContext>
       <StatusLine {...part.notice} />
-      {/* Named for its part, after the word it shows. */}
+      {/* Named for its part, after the word it shows, so that a spoken "Save" still
+          matches. */}
       <button type="button" aria-disabled={part.held} onClick={save}>
         Save{' '}
         <span className="visually-hidden">{heading.toLowerCase()}</span>

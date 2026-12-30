@@ -44,16 +44,13 @@ const DONE = {
   PUT: 200 satisfies keyof ResumeText['put']['responses'],
 }
 
-/**
- * Asks a route of a job, whose path starts at the posting's number, how things stand or
- * for a change. What a model is asked to write comes back as it runs: the route does
- * not wait for the model.
- */
+/** The status that says there is none any more, whether or not there was. */
 const THROWN_AWAY: keyof Brief['delete']['responses'] & keyof Resume['delete']['responses'] = 204
 
 /**
  * Asks a route of a job, whose path starts at the posting's number, how things stand or
- * for a change. A change comes back as it runs: the route does not wait for the model.
+ * for a change. What a model is asked to write comes back as it runs: the route does
+ * not wait for the model.
  */
 export function askHowItStands<Of extends WritingStanding>(
   getToken: GetToken,

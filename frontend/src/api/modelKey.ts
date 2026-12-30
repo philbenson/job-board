@@ -36,7 +36,7 @@ const KEY_FAILURES: Record<NonNullable<SavedModelKeyBody['failure']>, true> = {
   'no-credit': true,
 }
 
-// Every reason it keeps for a stop of scoring on a key that it goes on using.
+// Every reason the service keeps for a stop of scoring on a key that it goes on using.
 const SCORING_STOPS: Record<NonNullable<SavedModelKeyBody['scoring_stopped']>, true> = {
   'spend-limit': true,
   'rate-limited': true,
