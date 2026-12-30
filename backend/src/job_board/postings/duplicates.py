@@ -336,10 +336,11 @@ def still_to_be_rated(person_id: int) -> Subquery:
         .where(_counts_for(person_id, rated, or_did=True))
         .group_by(rated.job_key, rated.source, rated.board)
         # Worked out on its own. Dispatch asks only whether any posting is left,
-        # and to give a first row soon PostgreSQL would look up a rating for
+        # and to give a first row soon PostgreSQL 18 would look up a rating for
         # every posting ever stored, one at a time, though it has to have all of
-        # these ratings before it can give that row.
-        .cte("rating")
+        # these ratings before it can give that row. It has no name, since one
+        # statement can ask this of two people.
+        .cte()
         .prefix_with("MATERIALIZED")
     )
     listed = (
