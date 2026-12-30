@@ -206,7 +206,7 @@ This issue closes by itself. The workflow **functions behind** compares the func
     def test_what_the_functions_are_not_made_of_is_no_reason(self) -> None:
         for path in (
             "frontend/src/App.tsx",
-            "backend/tests/test_titles.py",
+            "backend/tests/titles/test_titles.py",
             "backend/migrations/versions/0001_tables.py",
             "backend/README.md",
             "fetcher/README.md",

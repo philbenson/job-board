@@ -1,9 +1,9 @@
 import asyncio
 import traceback
-from pathlib import Path
 
 import pytest
 from psycopg_pool.base import AttemptWithBackoff
+from repository_paths import BACKEND
 from silent_database import database_that_can_fall_silent
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
@@ -11,7 +11,6 @@ from sqlalchemy.exc import DBAPIError
 from job_board.database import make_engine
 from job_board.interview.saver import saver_pool
 
-BACKEND = Path(__file__).resolve().parents[1]
 SOURCE = BACKEND / "src" / "job_board"
 MIGRATIONS = BACKEND / "migrations"
 WORD = "Zanzibar"  # what a person wrote; named, since a traceback quotes the lines of the test

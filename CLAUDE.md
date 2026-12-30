@@ -82,7 +82,7 @@ Read [the rules of a package](docs/changing-the-code.md#before-you-change-a-pack
 
 - **Picking postings** to rate or show goes through `postings/duplicates.py`. A board that only links name then counts for the people who linked it alone, and a job on several boards is then rated and shown once, if they write its company, title and place alike. Code that drops postings in Python does so between `still_to_be_rated` and `one_board_each`, never after. The search and the checks do it, in `title_filters/search_and_checks.py`, and a new reason to drop is [a kind of drop](docs/changing-the-code.md#adding-a-kind-of-drop). Pasted postings are taken out first, by `postings/left_to_rate.py`, and are in no count or record of what the search and the checks leave out.
 - **Which postings** a mark, a star or a writing covers is said once, in `postings/duplicates.py`.
-- **A question's tool** only reads, inside `reading(...)`, whose transaction refuses a write. It takes no person's number and nothing like a query. No address a model writes becomes a link. Add a new tool to `tests/test_question_tools.py` and `tests/test_question_runs.py`.
+- **A question's tool** only reads, inside `reading(...)`, whose transaction refuses a write. It takes no person's number and nothing like a query. No address a model writes becomes a link. Add a new tool to `test_question_tools.py` and `test_question_runs.py`.
 - **A tailored resume adds nothing.** Measure a change to that check with `tests/invented_rewordings.txt`. Never loosen it to pass one honest line without looking for the made-up line that would pass with it.
 - **A brief's fits** rest on words of the resume or of the profile's skills. A new section of the profile stays out until `skill_lines` in `briefs/copied_words.py` and the instructions in `briefs/prompt.py` name it.
 - **The interview's turns** run after the route has answered: tests wait with `ModelRuns.settle()`. A new version of the LangGraph saver needs its migration first.
@@ -99,7 +99,7 @@ When you add one of these, read its section before you start. Some of the places
 | a section of the profile | [Adding a section of the profile](docs/changing-the-code.md#adding-a-section-of-the-profile) | what the interviewer's instructions say of it, whether its number of model calls is still enough, and the descriptions that list the sections |
 | a form of address | [Adding a form of address](docs/changing-the-code.md#adding-a-form-of-address) | |
 | a title family or a place | [Adding a title family or a place](docs/changing-the-code.md#adding-a-title-family-or-a-place) | one with no postings in `tests/search_examples.py` |
-| a request on a person's key, or a purpose of usage | [Adding a purpose of usage](docs/changing-the-code.md#adding-a-purpose-of-usage) | a second request in a module already named in `tests/test_usage_counting.py`: every one goes inside `counted(...)`. What a posting could make the model do, which has [a table](docs/design-choices.md#what-an-obeyed-posting-can-do) |
+| a request on a person's key, or a purpose of usage | [Adding a purpose of usage](docs/changing-the-code.md#adding-a-purpose-of-usage) | a second request in a module already named in `test_usage_counting.py`: every one goes inside `counted(...)`. What a posting could make the model do, which has [a table](docs/design-choices.md#what-an-obeyed-posting-can-do) |
 | a source of postings | [Adding a source of postings](docs/changing-the-code.md#adding-a-source-of-postings) | that the employer's own posting goes first (`_LISTS_OTHERS_JOBS` in `postings/duplicates.py`), the credit a source asks for, and the pages and messages that name every source |
 | a kind of drop, or a change to how titles are read | [Adding a kind of drop](docs/changing-the-code.md#adding-a-kind-of-drop) | that titles are now dropped, or kept, that should not be: measure with `tests/invented_titles.txt` |
 | a limit that the web app says too | [Adding a limit the web app says too](docs/changing-the-code.md#adding-a-limit-the-web-app-says-too) | a copy outside `serviceLimits.ts` and `profileLimits.ts` |
@@ -108,7 +108,7 @@ When you add one of these, read its section before you start. Some of the places
 Other facts have one home each:
 
 - A price is in its provider's module in `job_board/providers/`; the pages hold none.
-- A list that a table's check is made from needs a migration with each change. `tests/test_schema_catalog.py` fails until there is one. Every such list is in `table_codes.py`.
+- A list that a table's check is made from needs a migration with each change. `test_schema_catalog.py` fails until there is one. Every such list is in `table_codes.py`.
 - An application's stages are in `table_codes.py` and `frontend/src/api/applicationUpdates.ts`.
 
 ## Rules of the fetcher
@@ -123,7 +123,7 @@ Read [its page](fetcher/README.md) before changing what it closes, asks or count
 ## Rules of the image and the deployment
 
 - `.dockerignore` lets in only the files it names, so a new file the build needs is added there.
-- The list of what the image is made of is in `.dockerignore`, `.github/workflows/image.yml` and `render.yaml`'s `buildFilter`: change all three. `backend/tests/test_what_is_deployed.py` compares them.
+- The list of what the image is made of is in `.dockerignore`, `.github/workflows/image.yml` and `render.yaml`'s `buildFilter`: change all three. `test_what_is_deployed.py` compares them.
 - `maxShutdownDelaySeconds` in `render.yaml` stays above the 30 seconds that requests get at shutdown and the 20 more that the runs that ask a model get.
 - `.github/workflows/main.yml` calls the workflows that must pass before a deploy, on every push to `main`; on other branches each runs by its own path filter. A new one whose failure must stop a deploy is added there.
 - The base images in `Dockerfile` and `backend/functions.Dockerfile` are pinned by digest. [Updating the base images](docs/deploying.md#updating-the-base-images) says how to look for newer ones and what to change.

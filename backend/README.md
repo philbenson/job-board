@@ -138,7 +138,7 @@ uv run mypy
 The tests run in three processes at once, and all of one file's tests run in the same one. For one file or one test, ask for one process, which starts sooner and shows what a test prints:
 
 ```sh
-uv run pytest -n 0 -s tests/test_health.py
+uv run pytest -n 0 -s tests/web/test_health.py
 ```
 
 When memory is short, `uv run pytest -n 0` runs every test in one process, which takes more than twice as long and half the memory. For more processes, say how many: `uv run pytest -n 6`.
