@@ -736,7 +736,7 @@ async def test_what_was_said_is_made_ready_for_the_key_that_asks_next_and_stays_
 
 
 def test_the_limits_are_the_ones_the_pages_state() -> None:
-    assert INTERVIEW_MODEL_CALLS == 60  # nine sections, with a correction or two each
+    assert INTERVIEW_MODEL_CALLS == 60  # for each section, a save with a correction or two
     assert ANSWER_MODEL_CALLS == 4  # a save, a correction and the next question, and one to spare
 
 

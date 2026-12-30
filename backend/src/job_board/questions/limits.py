@@ -8,8 +8,8 @@ reply sent again with those after it ($0.18). Postings in Chinese, Japanese or K
 where a character is often about a token, can take a question to some $1.70. The
 provider is asked to keep the instructions and the tools, which come to a few cents
 without that, and nothing after them. A question answered from a list of leads takes
-two or three short replies, which come to 5 or 10 cents. ``usage.estimates`` works both
-out for each provider.
+two or three short replies, which come to 5 or 10 cents.
+``provider_choice/cost_estimates.py`` works both out for each provider.
 """
 
 from datetime import timedelta
