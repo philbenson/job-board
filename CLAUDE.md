@@ -67,7 +67,7 @@ The settings of each, and the ones refused, are in [Settings](backend/README.md#
 
 - Typed throughout: mypy runs in strict mode over the source and the tests.
 - Small modules, each with one job.
-- Two tests hold which part of the backend may import which, and which may use which table. [Where a new module goes](docs/changing-the-code.md#where-a-new-module-goes) says what to do when one fails. Add to `STILL_TO_GO` only where a step of that page says so.
+- Two tests hold which part of the backend may import which, and which may use which table. [Where a new module goes](docs/changing-the-code.md#where-a-new-module-goes) says what to do when one fails.
 - `frontend/src/components/folders.test.ts` holds which folder of the web app's components may import which. [Where a component goes](frontend/README.md#where-a-component-goes) says where to put one.
 - Tests at every layer, written first. Tests that need a database use the per-run database fixture, never a shared one. Files are tested at the same time in several processes, so a test takes no fixed port, and no fixed name on the server or in the repository that another file's test could take too.
 - Test data uses `example.com` email addresses and `555-0100` to `555-0199` phone numbers.

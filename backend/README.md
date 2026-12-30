@@ -192,6 +192,7 @@ Under `src/job_board/`, the larger parts are packages and the smaller ones are m
 | `model_runs` | what everything a person asks a model for shares: one at a time, the day's limit, how a run goes on after its route has answered, and how it ends |
 | `postings` | which postings count for a person, which are one job listed on several boards, which are left to rate, which a rating, a mark, a star or a writing covers, and the text of one as a model reads it |
 | `profiles` | what a person says of their work and of the job they want: what each section may hold, the one document that keeps them all, and its text as a model reads it |
+| `provider_choice` | what a person is shown when they choose a model provider: whose keys they can save, about what each use of one would cost, and how many ratings, questions, briefs and tailored resumes a day may have |
 | `providers` | everything the service knows of each model provider: client, model, prices, failures, refused settings |
 | `questions` | answers a question about a person's leads, with tools that only read |
 | `resumes` | reads one PDF as it is uploaded, and keeps its text and the person's check of it |
@@ -200,6 +201,6 @@ Under `src/job_board/`, the larger parts are packages and the smaller ones are m
 | `text` | plain text, whatever it is about: its characters, its words, a number beside its noun, the most that a text or a list of them may hold, and how it is put before a model |
 | `title_filters` | puts postings to a person's search and title filters, in plain code, before a model is paid; keeps the words they ruled out, and what was dropped |
 | `titles` | reads job titles: the words, the role, the level and the languages in one, and the several titles that a person may type as one |
-| `usage` | counts what each person's key was used for, and estimates what it will cost |
+| `usage` | counts what each person's key was used for, and says about what that cost |
 | `web` | what the routes of several features share: who is signed in, the settings and a request's session of the database, the answers that several give alike, and every refusal that the web app tells apart by its sentence |
 | `writings` | what is kept of anything a model writes about a job, such as a brief |
