@@ -1,25 +1,60 @@
 """The leads and the marked jobs say what is written about each, in the statement that lists them.
 
-Each test is of either kind, a brief and a tailored resume, and sees that neither is taken
-for the other.
+Each test is of every kind, and sees that none is taken for another.
 """
 
 from collections.abc import Iterator
 from dataclasses import dataclass
+from importlib import import_module
 from typing import Any
 
 import httpx
 import pytest
+from module_imports import SOURCE
 from planted_briefs import asked_for, lead
 from planted_leads import Planted, Reader, client_for
+from pydantic import BaseModel
 from statements_sent import statements_sent
 
-from job_board.briefs.limits import STALE_AFTER as BRIEF_STALE_AFTER
-from job_board.table_codes import WritingKind
-from job_board.tailoring.limits import STALE_AFTER as RESUME_STALE_AFTER
+from job_board.leads.listed_writings import STALE_AFTER
+from job_board.leads.listing import ListedLead
+from job_board.marks.reading import Mark
+from job_board.table_codes import WRITING_KINDS, WritingKind
+from job_board.writings.store import Writing
 
-STALE_AFTER = {"brief": BRIEF_STALE_AFTER, "resume": RESUME_STALE_AFTER}
 A_MINUTE = 60
+
+
+@pytest.mark.parametrize(
+    ("answer", "file"), [(ListedLead, "leads/listing.py"), (Mark, "marks/reading.py")]
+)
+def test_the_lists_say_of_each_kind_whether_a_job_has_one(
+    answer: type[BaseModel], file: str
+) -> None:
+    said = {name.removeprefix("has_") for name in answer.model_fields if name.startswith("has_")}
+    assert said == set(WRITING_KINDS), (
+        f"{answer.__name__} in {file} needs a field has_<kind> for each of WRITING_KINDS, and no "
+        "other: write it by the ones there are, with its description, and make the API's "
+        "description and the web app's types again. A field that says something else of a job "
+        "takes a name that does not begin with has_"
+    )
+
+
+def test_the_lists_wait_for_a_try_as_long_as_it_may_run() -> None:
+    limits = {
+        found.code: found.stale_after
+        for path in SOURCE.glob("*/asking.py")
+        for found in vars(import_module(f"job_board.{path.parent.name}.asking")).values()
+        if isinstance(found, Writing)
+    }
+    assert set(limits) == set(WRITING_KINDS), (
+        "each of WRITING_KINDS needs one Writing, in the asking.py of the package that writes it"
+    )
+    assert limits == STALE_AFTER, (
+        "STALE_AFTER in leads/listed_writings.py needs a line for each of WRITING_KINDS, with the "
+        "limit that the Writing in its package's asking.py has: a kind with no line there is one "
+        "the lists never ask about"
+    )
 
 
 @pytest.fixture
@@ -31,13 +66,13 @@ def planted(migrated_database_url: str) -> Iterator[Planted]:
 
 @dataclass
 class Listed:
-    """What the lists say of one kind; of the other, planted by no test here, they say no."""
+    """What the lists say of one kind; of the others, planted by no test here, they say no."""
 
     kind: WritingKind
 
     def of(self, one: dict[str, Any]) -> bool:
-        other = {"brief": "resume", "resume": "brief"}[self.kind]
-        assert one[f"has_{other}"] is False
+        for other in set(WRITING_KINDS) - {self.kind}:
+            assert one[f"has_{other}"] is False
         return bool(one[f"has_{self.kind}"])
 
     async def leads(self, client: httpx.AsyncClient, reader: Reader) -> dict[int, bool]:
@@ -49,7 +84,7 @@ class Listed:
         return {one["posting_id"]: self.of(one) for one in answer.json()["marks"]}
 
 
-@pytest.fixture(params=["brief", "resume"])
+@pytest.fixture(params=WRITING_KINDS)
 def listed(request: pytest.FixtureRequest) -> Listed:
     return Listed(request.param)
 

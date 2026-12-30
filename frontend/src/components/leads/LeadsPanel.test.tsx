@@ -340,6 +340,22 @@ describe('LeadsPanel', () => {
     expect(lead.queryByText('Gaps')).not.toBeInTheDocument()
   })
 
+  it('has a button for each kind of writing that the list says a job has', async () => {
+    const kinds = Object.keys(PLATFORM_LEAD).filter((field) => field.startsWith('has_'))
+    const allWritten = Object.fromEntries(kinds.map((kind) => [kind, true]))
+    service(() => leads({ ...PLATFORM_LEAD, ...allWritten }))
+
+    render(<LeadsPanel />)
+    const [item] = await shownLeads()
+
+    expect(
+      within(item as HTMLElement)
+        .getAllByRole('button', { name: /^Show the / })
+        .map((button) => button.textContent),
+      `a button is needed for each of ${kinds.join(', ')}: its panel, its part of useLeadWritings.ts and its place in LeadWritings.tsx, all in src/components/writings/`,
+    ).toHaveLength(kinds.length)
+  })
+
   it('shows a lead rated before the details were asked for whole, with no empty line', async () => {
     service(() => leads(STAFF_ENGINEER))
 

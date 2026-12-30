@@ -41,8 +41,8 @@ from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy import ColumnElement, Integer, Select, and_, cast, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from job_board.briefs.listed import has_brief
 from job_board.job_search.places import FoundPlaces, found_for
+from job_board.leads.listed_writings import has_each_writing
 from job_board.leads.rank import WORKPLACE, PlacesRead, lead_rank, places_read
 from job_board.leads.search_request import LeadSearch, companies_named, conditions, order
 from job_board.leads.weights import weights_of
@@ -51,7 +51,6 @@ from job_board.postings.duplicates import leads_of, rating_read, stars_of_job
 from job_board.profiles.profile import Profile, profile_of
 from job_board.profiles.sections import Places
 from job_board.table_codes import Workplace
-from job_board.tailoring.listed import has_resume
 
 log = logging.getLogger(__name__)
 
@@ -217,8 +216,7 @@ def leads_statement(
         .add_columns(
             starred.label("starred"),
             QUICK_APPLY.label("quick_apply"),
-            has_brief(person_id).label("has_brief"),
-            has_resume(person_id).label("has_resume"),
+            *has_each_writing(person_id),
             _changed_since_rated().label("changed_since_rated"),
             func.count().over().label("total"),
             func.row_number().over(order_by=order(search.sort, starred, rank)).label("standing"),

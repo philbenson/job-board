@@ -58,7 +58,7 @@ type ChatModelFactory = Callable[[str], AbstractAsyncContextManager[BaseChatMode
 
 @dataclass(frozen=True)
 class RunServices:
-    """What the run of a question, a brief or a resume reaches the world through.
+    """What the run of a question, or of a writing about a job, reaches the world through.
 
     An interview's runs have ``interview.runs.InterviewServices``.
     """

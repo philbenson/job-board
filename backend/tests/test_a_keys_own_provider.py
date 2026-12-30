@@ -40,7 +40,7 @@ from job_board.providers.provider import ChatLimits, TokenCounts
 from job_board.scoring.batch import BatchResult, score_person
 from job_board.scoring.model import Rating
 from job_board.scoring.people import candidate, eligible_people
-from job_board.table_codes import KeyFailure, ProviderCode
+from job_board.table_codes import WRITING_KINDS, KeyFailure, ProviderCode
 
 SERVICE_KEY = base64.urlsafe_b64decode(MODEL_KEY_ENCRYPTION_KEY)
 CODE = "other"
@@ -228,7 +228,7 @@ async def written(who: Someone, kind: str) -> dict[str, object]:
         "RETURNING posting_id",
         person=who.person_id(),
     )
-    path = f"/leads/{row.posting_id}/{kind}"
+    path = f"/leads/{row.posting_id}/{kind.replace('_', '-')}"
     async with a_service(who.database_url) as (client, runs):
         assert (await client.post(path, headers=who.headers)).status_code == 202
         await runs.settle()
@@ -347,7 +347,7 @@ async def test_a_resume_is_tailored_by_the_keys_own_provider(
     assert counted_for(someone.database_url, someone.person_id()) == {("resumes", MODEL): ONE_CALL}
 
 
-@pytest.mark.parametrize("kind", ["brief", "resume"])
+@pytest.mark.parametrize("kind", WRITING_KINDS)
 async def test_a_key_its_own_provider_refuses_a_brief_or_a_resume_is_marked(
     other: Other, someone: Someone, kind: str
 ) -> None:
