@@ -13,7 +13,6 @@ type DealBreakers = StoredSection<'/profile/deal-breakers'>
 
 const NO_AGENCIES = 'No recruiting agencies'
 
-/** Industries and company sizes ruled out, and whether agencies are. */
 export function DealBreakersPart({
   stored,
   reads,

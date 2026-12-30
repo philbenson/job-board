@@ -3,10 +3,9 @@ import type { ModelProvidersBody, ProviderCode } from '../../api/modelProviders.
 import { costText } from './costText.ts'
 
 /**
- * The choice of whose model works for the person, one of those offered, each
- * with about what it costs. It says which is cheaper and never which is better:
- * nobody has measured that. While `held` the choice stays as it is, by
- * aria-disabled as the panel's buttons are, so focus stays on it.
+ * The choice of whose model works for the person, each with about what it costs. It
+ * says which is cheaper and never which is better: nobody has measured that. While
+ * `held` the choice stays as it is, by aria-disabled, so focus stays on it.
  */
 export function ProviderChoice({
   offered,

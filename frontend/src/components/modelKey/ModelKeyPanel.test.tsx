@@ -22,7 +22,6 @@ import { Account } from '../account/Account.tsx'
 import { timeText } from '../wording/timeText.ts'
 import { ModelKeyPanel } from './ModelKeyPanel.tsx'
 
-// Clerk replaced by a stand-in, as in App.test.tsx, so no test reaches Clerk.
 const clerk = vi.hoisted(() => ({
   signedIn: true,
   getToken: vi.fn<() => Promise<string | null>>(),
@@ -94,9 +93,9 @@ const DAILY_LIMIT =
 
 type KeyReplies = { get?: Reply; put?: Reply; delete?: Reply }
 
-// The key's route, answered per method as each test says; a method a test does
-// not answer never answers. What is offered answers apart, and is not among the
-// calls the mock given back has counted.
+// The key's route, answered per method as each test says; a method a test does not
+// answer never answers. The route of what is offered answers apart, and its calls are
+// not counted in the mock given back.
 function service({ offered = () => providersAnswer(), ...replies }: KeyReplies & { offered?: Reply }) {
   const keyRoute = vi.fn((_url: string, init?: RequestInit) => {
     const method = (init?.method ?? 'GET').toLowerCase() as keyof KeyReplies
@@ -112,7 +111,6 @@ function service({ offered = () => providersAnswer(), ...replies }: KeyReplies &
   return keyRoute
 }
 
-// A body the contract allows, typed so it changes when the backend's does.
 function answer(
   status: number,
   body: SavedModelKeyBody | NoModelKeyBody | ModelKeyRefusedBody,
@@ -137,7 +135,6 @@ function keyInput(name = 'Anthropic'): HTMLInputElement {
   return screen.getByLabelText<HTMLInputElement>(`${name} API key`)
 }
 
-// The choice of one of the three, by the start of its label.
 function choice(name: string): HTMLInputElement {
   return screen.getByRole<HTMLInputElement>('radio', { name: new RegExp(`^${name}, `) })
 }
@@ -161,7 +158,7 @@ function inTurn(...replies: Reply[]): Reply {
   return (init) => (replies.length > 1 ? replies.shift() : replies[0])?.(init) ?? noContent()
 }
 
-// A reply the test gives when it chooses, to look at the panel meanwhile.
+// A reply the test gives when it chooses.
 function later(): { reply: Reply; give: (response: Response) => void } {
   let give: (response: Response) => void = () => {}
   const reply = () =>

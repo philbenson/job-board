@@ -4,11 +4,11 @@ import { OutsideLink } from '../controls/OutsideLink.tsx'
 import { timeText } from '../wording/timeText.ts'
 
 /**
- * Why scoring last stopped on a key that still works, and what its owner can do
- * about it. Scoring runs with nobody at the page, so this is where they learn of
- * it. Nothing is said of a key that has failed or cannot be opened, for which the
- * panel says something else to do. The steps to a key are pointed to only while
- * those on the page are its company's, as `withItsSteps` says.
+ * Why scoring last stopped on a key that still works, and what its owner can do about
+ * it. Scoring runs with nobody at the page, so this is where they learn of it. Nothing
+ * is said of a key that has failed or cannot be opened, for which the panel says
+ * something else to do. The steps to a key are pointed to only while those on the page
+ * are its company's, as `withItsSteps` says.
  */
 export function ScoringStopped({
   saved,

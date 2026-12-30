@@ -18,7 +18,6 @@ const STEPS_READ = 'December 24, 2026'
 const PLATFORM = 'https://platform.openai.com'
 const PLAN_CREDITS = 'https://developers.openai.com/api/docs/guides/chatgpt-api-credits'
 
-/** From no account with OpenAI to a key saved here. */
 export function OpenAISteps({ offered, provider }: StepsProps) {
   const { keys_page, limits_page } = provider
   const billing = (

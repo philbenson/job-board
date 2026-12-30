@@ -15,7 +15,6 @@ function skillShown({ name, years }: Skill): string {
   return `${name}, ${often}`
 }
 
-/** Each skill the person has, with the whole years they have used it. */
 export function SkillsPart({
   stored,
   reads,

@@ -10,7 +10,6 @@ import { type ProfileReads, useProfilePart } from './useProfilePart.ts'
 
 type TitleRange = StoredSection<'/profile/title-range'>
 
-/** Titles close to the target titles, and whether one level down is fine. */
 export function NearbyTitlesPart({
   stored,
   reads,

@@ -16,8 +16,6 @@ import { dayText, todayHere } from '../wording/dayText.ts'
 
 const ALL = new Intl.ListFormat('en', { type: 'conjunction' })
 
-// Keyed by the backend's own purposes, so one it adds fails the type check here
-// until the page can say what it is.
 const USED_FOR: Record<Purpose, string> = {
   scoring: 'Rating postings',
   interview: 'Your interview',
@@ -31,17 +29,14 @@ const NOT_LOADED = 'Could not load what your key was used for.'
 const NOT_REFRESHED = 'Could not refresh what your key was used for.'
 
 /**
- * What the signed-in person's key was used for lately, and about what it cost.
- * It reads, refreshes, fails and offers Retry as LeadsPanel does, for the
- * reasons given there: only the newest answer is shown, what is shown stays
- * until a new answer replaces it, a refresh keeps quiet, and Retry holds until
- * its answer comes. It is read again each time `changes` does, too: that is the
- * page saying that something asked on the key has just ended.
+ * What the signed-in person's key was used for lately, and about what it cost. It
+ * reads, refreshes, fails and offers Retry as LeadsPanel does, for the reasons given
+ * there. It is read again at each new `changes` too: that is the page saying that
+ * something asked on the key has just ended.
  */
 export function UsagePanel({ changes = 0 }: { changes?: number }) {
   const { getToken } = useAuth()
   const [usage, setUsage] = useState<UsageBody | null>(null)
-  // Why the newest read failed, or null when it did not.
   const [failure, setFailure] = useState<NoAnswer | null>(null)
   // What the person is waiting on; a refresh is not it.
   const [reading, setReading] = useState<'first' | 'retry' | null>('first')
@@ -109,7 +104,6 @@ export function UsagePanel({ changes = 0 }: { changes?: number }) {
   )
 }
 
-/** The total, each use, what the words mean, and how far the figures can be trusted. */
 function Usage({ usage }: { usage: UsageBody }) {
   const { days, lines, priced_by, counted_since } = usage
   if (lines.length === 0) {

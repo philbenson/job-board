@@ -1,9 +1,9 @@
 import type { SavedModelKeyBody } from '../../api/modelKey.ts'
 import type { ModelProvider } from '../../api/modelProviders.ts'
 
-// Sentences of the key's panel, but for those it writes where it shows them. Why the
-// scoring stopped on a key that still works is said in `ScoringStopped.tsx`, and how to
-// get one in `KeySetup.tsx`.
+// Sentences of the key's panel, but for those it writes where it shows them.
+// `ScoringStopped.tsx` says why the scoring stopped on a key that still works, and
+// `KeySetup.tsx` how to get one.
 
 export const READ_FAILED = 'Could not load your model key.'
 export const SAVE_FAILED = 'Could not save the key. Try again.'
@@ -30,7 +30,7 @@ const CHECKED_DATE = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium' })
 
 type KeyFailure = NonNullable<SavedModelKeyBody['failure']>
 
-/** Why the service stopped using the saved key, shown until a key is saved again. */
+/** Shown until a key is saved again. */
 export function stoppedSentence(
   failure: KeyFailure,
   { name, model, not_permitted_advice }: ModelProvider,

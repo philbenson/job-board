@@ -6,7 +6,6 @@ import { SECTION_HEADINGS } from '../wording/sectionHeadings.ts'
 import { ProfilePart } from './ProfilePart.tsx'
 import { type ProfileReads, useProfilePart } from './useProfilePart.ts'
 
-/** Rules of the person's own, in their words, for each posting. */
 export function OwnRulesPart({
   stored,
   reads,

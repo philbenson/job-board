@@ -28,7 +28,6 @@ function officeShown({ city, days_a_week: days }: Office): string {
   return `${city}, ${often}${days === DAYS_ON_SITE ? ' (on site)' : ''}`
 }
 
-/** Remote, offices by city, the states worked from, and moving. */
 export function PlacesPart({ stored, reads }: { stored: Places | null; reads: ProfileReads }) {
   const [remoteOk, setRemoteOk] = useState(stored?.remote_ok ?? false)
   const [offices, setOffices] = useState(stored?.offices ?? [])

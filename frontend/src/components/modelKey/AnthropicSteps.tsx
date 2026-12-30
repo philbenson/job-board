@@ -18,7 +18,6 @@ const STEPS_READ = 'December 24, 2026'
 const CONSOLE = 'https://platform.claude.com'
 const PLAN_CREDITS = `${CONSOLE}/docs/en/about-claude/api-credits-for-subscribers`
 
-/** From no account with Anthropic to a key saved here. */
 export function AnthropicSteps({ offered, provider }: StepsProps) {
   const { keys_page, limits_page } = provider
   return (

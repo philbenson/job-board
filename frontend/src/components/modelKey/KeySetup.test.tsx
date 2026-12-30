@@ -90,7 +90,6 @@ describe('KeySetup', () => {
     }
   })
 
-  // What each provider's steps have in common.
   describe.each(EACH)('for a key of %s', (name, provider: ModelProvider) => {
     it('says what a key is, and whose box it goes into', () => {
       show(provider.code)

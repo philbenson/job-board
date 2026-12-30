@@ -51,51 +51,49 @@ type Saved = SavedModelKeyBody | 'none' | 'loading' | 'unreadable'
 // person has moved it out of the panel, or into the steps to a key, by then.
 type FocusTarget = 'input' | 'replace'
 
-// What both reads found, the key and the providers it can be of.
 type PanelRead = {
   key: { saved: SavedModelKeyBody } | 'none' | NoAnswer
   providers: { offered: ModelProvidersBody } | NoAnswer
 }
 
 /**
- * The signed-in person's own model key: whose it is and whether one is saved, by
- * its last four characters only, with a form to save, replace or remove it. The
- * form asks whose key it is, since the key is sent to that company to be
- * checked and nothing in it says for certain. The key is read from the input
- * only when it is sent, and this page keeps it nowhere: not in state and not in
- * storage. A browser may offer to save it all the same, as with anything typed in
- * a password box; `new-password` only asks it not to fill the box with a password
- * saved for this site. After a save the form leaves the page, taking the key with
- * it; removing the saved key empties a form that stays.
- * A save or a removal that had no answer may have been made, so the panel reads
- * the key before it says anything of either.
- * The steps to a key open when everything waits for the person to save one: none
- * is saved, or the saved one cannot be used or stopped working. They fold once
- * a key is saved, unless focus is in them: whoever is reading them keeps both.
+ * The signed-in person's own model key, by its last four characters only, with a form
+ * to save, replace or remove it. The form asks whose key it is, since the key is sent
+ * to that company to be checked and nothing in it says for certain. The key is read
+ * from the input only when it is sent, and this page keeps it nowhere: not in state and
+ * not in storage. A browser may offer to save it all the same; `new-password` only asks
+ * it not to fill the box with a password saved for this site. After a save the form
+ * leaves the page, taking the key with it; removing the saved key empties a form that
+ * stays.
  *
- * `failures` counts the runs on the page that ended because of the key, in a
- * failure the service can keep on it or with the key refused, replaced or
- * removed elsewhere meanwhile, and those refused before they began, as they are
- * without a working key. The key is read again at each new count, each time the
- * page comes back into view, since it may have been saved, replaced or removed in
- * another window, and after the service refuses to remove it, as it does when
- * another has been saved since. Nothing is said while it is read, or if that has
- * no answer, and then it is read again a minute later while the page is in view,
- * unless only signing in or loading the page again can bring one.
- * What it finds changes only what is said of the key: a form in use, a key being
- * typed in it, the steps and focus stay as they are, but for two cases. The form
- * closes when what was typed in it is the key found. And when none is found, focus
- * on anything that goes with the key moves to the form that asks for one.
+ * A save or a removal that had no answer may have been made, so the panel reads the key
+ * before it says anything of either.
  *
- * `onChange` hears of each key saved or removed, and of each reading that finds
- * one where none worked, or none where one did, which can change what the
- * interview is missing. `onProvider` hears whose key is saved, for the page to
- * name it, and null while none is or it is not known.
+ * The steps to a key open when everything waits for the person to save one: none is
+ * saved, or the saved one cannot be used or stopped working. They fold once a key is
+ * saved, unless focus is in them.
  *
- * The status and alert lines stay on the page, empty when there is nothing to
- * say, so a screen reader hears each change of their words. While a request
- * runs the buttons are held with aria-disabled rather than disabled, which
- * would drop keyboard focus to the page, and their handlers do nothing.
+ * `failures` counts the runs on the page that ended because of the key, and those
+ * refused before they began for want of a working one. The key is read again at each
+ * new count, each time the page comes back into view, since another window may have
+ * changed it, and after the service refuses to remove it, as it does when another has
+ * been saved since. Nothing is said while it is read, or if that has no answer, and
+ * then it is read again a minute later while the page is in view, unless only signing
+ * in or loading the page again can bring one.
+ *
+ * What it finds changes only what is said of the key: a form in use, a key being typed
+ * in it, the steps and focus stay as they are, but for two cases. The form closes when
+ * what was typed in it is the key found. And when none is found, focus on anything that
+ * goes with the key moves to the form that asks for one.
+ *
+ * `onChange` hears of each key saved or removed, and of each reading that finds one
+ * where none worked, or none where one did, which can change what the interview is
+ * missing. `onProvider` hears whose key is saved, and null while none is or it is not
+ * known.
+ *
+ * The status and alert lines stay on the page, so a screen reader hears each change of
+ * their words. While a request runs the buttons are held with aria-disabled, since
+ * disabled would drop keyboard focus to the page.
  */
 export function ModelKeyPanel({
   failures = 0,
@@ -124,7 +122,7 @@ export function ModelKeyPanel({
   const replacesNote = useRef<HTMLParagraphElement>(null)
   const guide = useRef<HTMLDetailsElement>(null)
   const focusNext = useRef<FocusTarget | null>(null)
-  // Aborted when the panel goes, so no answer lands on a panel that has gone.
+  // Aborted when the panel goes.
   const lifetime = useRef<AbortController | null>(null)
   const [wanted, setWanted] = useState(0)
   // How many reasons to read the key again there had been when what is shown was read.
@@ -177,9 +175,9 @@ export function ModelKeyPanel({
     }
   }, [])
 
-  // The token function of the first read, so the panel's lifetime below depends on
-  // nothing: were it to end and begin again while a request was out, the request
-  // would be aborted, and the panel stay held.
+  // The token function of the first read, so that the effect below depends on nothing:
+  // were it to end and begin again while a request was out, the request would be
+  // aborted, and the panel stay held.
   const firstToken = useRef(getToken)
 
   useEffect(() => {
@@ -206,12 +204,12 @@ export function ModelKeyPanel({
     [],
   )
 
-  // It waits for a save or a removal that is out, and one begun meanwhile gives
-  // it up, so that it never shows a key as it stood before either. Finding no
-  // key would take Cancel, and focus if it is there, out of a form the person is
-  // typing in, so that is left while the form is open and read again after it.
-  // Finding a key would take away a form that is open because there was none, so
-  // one in use becomes the form to replace the key found.
+  // It waits for a save or a removal that is out, and one begun meanwhile gives it up,
+  // so that it never shows a key as it stood before either. Finding no key would take
+  // Cancel, and focus if it is there, out of a form the person is typing in, so that is
+  // left while the form is open and read again after it. Finding a key would take away
+  // a form that is open because there was none, so one in use becomes the form to
+  // replace the key found.
   useEffect(() => {
     if (saved === 'loading' || saved === 'unreadable' || busy !== null) {
       return
@@ -332,8 +330,8 @@ export function ModelKeyPanel({
       focusNext.current = 'input'
       return
     }
-    // The form leaves the page now, and the key in its input goes with it;
-    // focus goes from its Save button to Replace.
+    // The form leaves the page now, and the key in its input with it. Focus goes from
+    // its Save button to Replace.
     setStatus(KEY_SAVED)
     setSaved(outcome.saved)
     setReplacing(false)

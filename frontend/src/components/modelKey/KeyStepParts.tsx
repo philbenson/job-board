@@ -4,13 +4,12 @@ import { OutsideLink } from '../controls/OutsideLink.tsx'
 import { dayText } from '../wording/dayText.ts'
 import { costText, longestDayText } from './costText.ts'
 
-/** What every provider's steps are given: what is offered, and which of it they are for. */
 export type StepsProps = { offered: ModelProvidersBody; provider: ModelProvider }
 
-/** A monthly limit to start with, in US dollars. */
+/** A monthly limit to start with. */
 export const EXAMPLE_LIMIT_USD = 10
 
-/** What a key is, before any step. `model` names whom it asks, as a person knows it. */
+/** `model` names whom the key asks, as a person knows it. */
 export function WhatAKeyIs({ model }: { model: string }) {
   return (
     <p>
@@ -21,7 +20,7 @@ export function WhatAKeyIs({ model }: { model: string }) {
   )
 }
 
-/** The last step, which is the same whichever provider made the key. `more` is what one adds. */
+/** The last step, the same whichever provider made the key. `more` is what one adds. */
 export function CopyTheKey({ provider, more }: { provider: ModelProvider; more?: ReactNode }) {
   return (
     <li>
@@ -34,9 +33,8 @@ export function CopyTheKey({ provider, more }: { provider: ModelProvider; more?:
 }
 
 /**
- * About what a key of the provider is billed, by the service's own estimates.
- * `stops` says what at the provider does stop at an amount of money, which this
- * app does not.
+ * About what a key is billed, by the service's own estimates. `stops` says what at the
+ * provider does stop at an amount of money, which this app does not.
  */
 export function KeyCosts({ offered, provider, stops }: StepsProps & { stops: ReactNode }) {
   const { costs, prices_page } = provider
@@ -99,9 +97,9 @@ export function NotConfirmed({ provider }: { provider: ModelProvider }) {
 }
 
 /**
- * Everything that runs on the key and stops at a limit of the provider's, once for
- * all of them: a new kind of writing is named here. `own` is what the provider calls
- * the limit the person sets, and `tier` what is said of the one it sets itself.
+ * Everything that runs on the key and stops at a limit of the provider's: a new kind of
+ * writing is named here. `own` is what the provider calls the limit the person sets,
+ * and `tier` what is said of the one it sets itself.
  */
 export function WhatALimitStops({
   provider,
@@ -121,7 +119,6 @@ export function WhatALimitStops({
   )
 }
 
-/** That a key taken out of this app still works, and the provider's page that ends it. */
 export function NoLongerUsed({ provider }: { provider: ModelProvider }) {
   return (
     <li>
@@ -132,7 +129,6 @@ export function NoLongerUsed({ provider }: { provider: ModelProvider }) {
   )
 }
 
-/** The day the steps were read against the provider's own pages, as the page shows it. */
 export function StepsReadOn({ provider, day }: { provider: ModelProvider; day: string }) {
   return (
     <p>

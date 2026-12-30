@@ -13,8 +13,6 @@ import type { Reply } from '../../test/requests.ts'
 import type { Named } from '../controls/refusalSentence.ts'
 import { ProfilePanel } from './ProfilePanel.tsx'
 
-// Clerk replaced by a stand-in that hands out a session token, so no test
-// reaches Clerk's servers.
 const clerk = vi.hoisted(() => ({
   getToken: vi.fn<() => Promise<string | null>>(),
 }))
@@ -25,7 +23,6 @@ vi.mock('@clerk/react', () => ({
 
 const user = userEvent.setup()
 
-// A part of the panel, found by its heading.
 function part(heading: string) {
   return within(screen.getByRole('region', { name: heading }))
 }
@@ -46,7 +43,6 @@ async function save(heading: string): Promise<void> {
   await user.click(part(heading).getByRole('button', { name: `Save ${heading.toLowerCase()}` }))
 }
 
-// Every item shown in the part, as text, in order.
 function shownIn(heading: string, list: string): string[] {
   return within(part(heading).getByRole('list', { name: list }))
     .getAllByRole('listitem')

@@ -20,13 +20,11 @@ function jobShown({ company, title }: Application): string {
   return `${title} at ${company}`
 }
 
-// One job is the same company with the same title, as the backend folds
-// both; the same company with another title is another job.
+// One job is the same company with the same title, as the backend folds both.
 function sameJob({ company, title }: Application): string {
   return JSON.stringify([repeatKey(company), repeatKey(title)])
 }
 
-/** Companies to watch, and the jobs already applied to. */
 export function CompaniesPart({ stored, reads }: { stored: Companies | null; reads: ProfileReads }) {
   const [watch, setWatch] = useState(stored?.watch ?? [])
   const [applied, setApplied] = useState(stored?.applied ?? [])
@@ -88,8 +86,8 @@ export function CompaniesPart({ stored, reads }: { stored: Companies | null; rea
         second={{ kind: 'text', label: 'Job title' }}
         itemFrom={(company, typedTitle) => {
           const title = composed(typedTitle)
-          // Refused here as the backend would refuse it, so no job is listed
-          // without its title.
+          // Refused as the backend would refuse it, so no job is listed without its
+          // title.
           if (title === '') {
             return { notice: `A job title cannot be blank: ${company}` }
           }
