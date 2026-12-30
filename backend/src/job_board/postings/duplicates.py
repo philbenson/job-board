@@ -264,6 +264,11 @@ async def is_rated_for(session: AsyncSession, person_id: int, posting_id: int) -
     return await session.scalar(rated) is not None
 
 
+def job_key_of(posting_id: int) -> ScalarSelect[str]:
+    """The key of a posting's job, for a statement that starts from the posting's number."""
+    return select(Posting.job_key).where(Posting.id == posting_id).scalar_subquery()
+
+
 def marks_of_job(person_id: int, job_key: _Column[str]) -> Select[int]:
     """The ids of the marks this person has on a job, by its key, correlated to its query."""
     marked = aliased(Posting)

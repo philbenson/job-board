@@ -21,9 +21,9 @@ from sqlalchemy import ColumnElement, Select, and_, delete, func, insert, or_, s
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from job_board.model_runs.asking import A_DAY, Kind, ended_in
-from job_board.models import LeadWriting, Posting
+from job_board.models import LeadWriting
 from job_board.person_row import take_turn
-from job_board.postings.duplicates import writings_of_job
+from job_board.postings.duplicates import job_key_of, writings_of_job
 from job_board.table_codes import RunFailure, WritingKind
 
 
@@ -39,8 +39,7 @@ class Writing(Kind):
 
     def about(self, person_id: int, posting_id: int) -> ColumnElement[bool]:
         """Whether a row is one of the kind, this person's, on the posting's job on any board."""
-        job_key = select(Posting.job_key).where(Posting.id == posting_id).scalar_subquery()
-        on_the_job = writings_of_job(person_id, job_key).correlate(None)
+        on_the_job = writings_of_job(person_id, job_key_of(posting_id)).correlate(None)
         return and_(self.of(person_id), LeadWriting.id.in_(on_the_job))
 
 

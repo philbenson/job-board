@@ -73,8 +73,6 @@ READERS: Readers = {
     ),
     "title_filters": (["Posting"], "the dropped postings are shown, and counted, as they stand"),
     "web": (["Person"], "a person's row is found, or made, as they sign in"),
-    # ``state`` and ``store`` use ``Posting`` for one job at a time, which ``postings`` is to
-    # answer.
     "writings": (["Posting"], "a list of jobs says of each whether something is written"),
 }
 
@@ -85,7 +83,6 @@ STILL_TO_GO: Mapping[str, Collection[str]] = {
     "leads": ["ProfileRow"],
     "questions.tools": ["Posting", "PostingForm"],
     "standing": ["Posting"],
-    "stars": ["Posting"],
 }
 
 
