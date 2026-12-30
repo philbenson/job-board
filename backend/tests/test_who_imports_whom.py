@@ -73,6 +73,7 @@ FEATURES: Parts = [
     "leads",
     "links",
     "marks",
+    "provider_choice",
     "questions",
     "scoring",
     "tailoring",
@@ -86,6 +87,15 @@ TIES: Ties = {
     ("marks", "briefs"): "the list of marked jobs says which have a brief",
     ("marks", "leads"): "a marked job is shown as a lead is",
     ("marks", "tailoring"): "the list of marked jobs says which have a tailored resume",
+    ("provider_choice", "briefs"): "it says about what a brief costs, and how many a day may have",
+    ("provider_choice", "interview"): "it says about what an interview costs",
+    ("provider_choice", "questions"): (
+        "it says about what a question costs, and how many a day may have"
+    ),
+    ("provider_choice", "scoring"): "it says about what ratings cost, and how many a day may have",
+    ("provider_choice", "tailoring"): (
+        "it says about what a tailored resume costs, and how many a day may have"
+    ),
     ("questions", "leads"): "a question is about the person's leads, found as the page finds them",
     ("questions", "marks"): "a question may be about what the person did with a lead",
     ("scoring", "title_filters"): "a batch leaves out what the person's filters drop",
@@ -105,39 +115,6 @@ STARTS: Parts = [
     "scoring.command",
     "unread_answers",
 ]
-
-# What breaks the rule today: a module, and the modules it imports so. A line excuses that module
-# alone, and no other file of its part. When the list is empty it goes, and
-# test_what_is_still_to_go_is_still_there with it.
-STILL_TO_GO: Mapping[str, Collection[str]] = {
-    "model_key.providers_route": [
-        "briefs.limits",
-        "questions.limits",
-        "scoring.daily_limit",
-        "tailoring.limits",
-        "usage.estimates",
-    ],
-    "usage.estimates": [
-        "briefs.draft",
-        "briefs.model",
-        "briefs.prompt",
-        "interview.prompt",
-        "interview.tools",
-        "postings.posting_text",
-        "questions.limits",
-        "questions.model",
-        "questions.prompt",
-        "questions.tools",
-        "resumes.text_rules",
-        "scoring.batch",
-        "scoring.daily_limit",
-        "scoring.model",
-        "scoring.prompt",
-        "tailoring.draft",
-        "tailoring.model",
-        "tailoring.prompt",
-    ],
-}
 
 LISTS = (GROUND, SHARED, FEATURES, TIES, WEB, STARTS)
 
@@ -256,22 +233,8 @@ def test_the_lists_are_true() -> None:
 
 def test_no_import_breaks_the_rule() -> None:
     found = breaches(modules(), LISTS)
-    known = {(here, there) for here, taken in STILL_TO_GO.items() for there in taken}
-    new = sorted(found[key] for key in found.keys() - known)
-    assert not new, "\n".join(
-        [*new, "The rule: Which part may import which, in docs/architecture.md."]
-    )
-
-
-def test_what_is_still_to_go_is_still_there() -> None:
-    found = breaches(modules(), LISTS)
-    gone = [
-        f"{here} no longer breaks the rule with {there}. Delete it from its line of STILL_TO_GO."
-        for here, taken in STILL_TO_GO.items()
-        for there in taken
-        if (here, there) not in found
-    ]
-    assert not gone, "\n".join(gone)
+    page = "The rule: Which part may import which, in docs/architecture.md."
+    assert not found, "\n".join([*sorted(found.values()), page])
 
 
 # A made-up package that keeps the rule, and what one more import in one file of it breaks.

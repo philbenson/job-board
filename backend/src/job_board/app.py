@@ -21,12 +21,12 @@ from job_board.logging_setup import configure_logging
 from job_board.marks import routes as marks_routes
 from job_board.marks import standing
 from job_board.marks import update_routes as mark_update_routes
-from job_board.model_key import providers_route as model_providers_route
 from job_board.model_key import routes as model_key_routes
 from job_board.model_key.check_limits import CheckLimits
 from job_board.model_runs.tasks import ModelRuns
 from job_board.process_memory import close_own_memory
 from job_board.profiles import routes as profile_routes
+from job_board.provider_choice import routes as provider_choice_routes
 from job_board.questions import routes as question_routes
 from job_board.resumes import routes as resume_routes
 from job_board.resumes import text_routes as resume_text_routes
@@ -118,7 +118,7 @@ def create_app(settings: Settings | None = None, *, routes_page: bool = True) ->
     app.include_router(mark_update_routes.router)
     app.include_router(me.router)
     app.include_router(model_key_routes.router)
-    app.include_router(model_providers_route.router)
+    app.include_router(provider_choice_routes.router)
     app.include_router(profile_routes.router)
     app.include_router(question_routes.router)
     app.include_router(resume_routes.router)

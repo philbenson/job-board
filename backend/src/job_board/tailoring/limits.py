@@ -4,7 +4,7 @@ About the most one can cost, for text in English, with the dearest of the provid
 Anthropic, at 2.7 characters a token: 31 cents, so $3.10 for all of a day's. That takes a
 reply of MAX_TOKENS (24 cents), and a resume and a posting that each fill every limit they
 have, some 45,000 characters with the instructions (7 cents). For a resume of two pages,
-it is about 13 cents. ``usage.estimates`` works both out for each provider.
+it is about 13 cents. ``provider_choice/cost_estimates.py`` works both out for each provider.
 """
 
 from datetime import timedelta

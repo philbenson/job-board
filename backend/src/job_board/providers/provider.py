@@ -208,7 +208,8 @@ class Provider:
     prices: Mapping[str, Price]
     prices_page: Page
     prices_read_on: date
-    # For what a key is likely to be billed, before it is used: see ``usage.estimates``.
+    # For what a key is likely to be billed, before it is used: see
+    # ``provider_choice/cost_estimates.py``.
     characters_a_token: Decimal  # of English
     tool_tokens: int  # what the provider adds to a request that shows tools
     # Whether it promises to read back, at its lower price, an opening it was just sent.
