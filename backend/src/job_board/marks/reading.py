@@ -5,17 +5,17 @@ they applied, whether the posting is still open, and what they have had written 
 """
 
 from datetime import datetime
+from typing import Any
 
 from pydantic import BaseModel, Field
-from sqlalchemy import Select, func, select
+from sqlalchemy import RowMapping, Select, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from job_board.briefs.listed import has_brief
+from job_board.leads.listed_writings import has_each_writing
 from job_board.leads.listing import Lead
 from job_board.marks.updates import Update, updates_on
 from job_board.models import LeadMark, Posting
 from job_board.table_codes import MarkKind
-from job_board.tailoring.listed import has_resume
 
 
 class Mark(BaseModel):
@@ -45,38 +45,34 @@ class Marks(BaseModel):
     total: int
 
 
-def _answer(
-    mark: LeadMark, updates: list[Update], *, still_open: bool, has_brief: bool, has_resume: bool
-) -> Mark:
+def _answer(mark: LeadMark, updates: list[Update], today: RowMapping) -> Mark:
+    """The mark as it is read back.
+
+    ``today`` is a row of ``_of_today``, named as the fields are. What else it holds is left out.
+    """
     return Mark.model_validate(
         {
             "posting_id": mark.posting_id,
             "kind": mark.kind,
             "reason": mark.reason,
             "marked_at": mark.marked_at,
-            "still_open": still_open,
-            "has_brief": has_brief,
-            "has_resume": has_resume,
+            **today,
             "lead": mark.lead,
             "updates": updates,
         }
     )
 
 
-def _of_today(person_id: int) -> Select[bool, bool, bool]:
-    """Whether a posting is open, and its job has a brief, and a resume: what no kept lead says."""
-    return select(Posting.closed_at.is_(None), has_brief(person_id), has_resume(person_id))
+def _of_today(person_id: int) -> Select[*tuple[Any, ...]]:
+    """Whether a posting is open, and what is written about its job: what no kept lead says."""
+    return select(Posting.closed_at.is_(None).label("still_open"), *has_each_writing(person_id))
 
 
 async def as_marks_has_it(session: AsyncSession, mark: LeadMark) -> Mark:
     """One mark with its updates and how its job stands today, as ``marks_of`` lists it."""
     updates = await updates_on(session, [mark])
-    still_open, brief, resume = (
-        await session.execute(_of_today(mark.person_id).where(Posting.id == mark.posting_id))
-    ).one()
-    return _answer(
-        mark, updates[mark.id], still_open=still_open, has_brief=brief, has_resume=resume
-    )
+    found = await session.execute(_of_today(mark.person_id).where(Posting.id == mark.posting_id))
+    return _answer(mark, updates[mark.id], found.mappings().one())
 
 
 async def marks_of(
@@ -94,11 +90,8 @@ async def marks_of(
         .offset(offset)
         .limit(limit)
     )
-    rows = found.all()
-    updates = await updates_on(session, [mark for *_, mark in rows])
-    marks = [
-        _answer(mark, updates[mark.id], still_open=still_open, has_brief=brief, has_resume=resume)
-        for still_open, brief, resume, mark in rows
-    ]
+    rows = [(today[LeadMark], today) for today in found.mappings()]
+    updates = await updates_on(session, [mark for mark, _ in rows])
+    marks = [_answer(mark, updates[mark.id], today) for mark, today in rows]
     # Two statements, so a mark made between them could leave the count behind.
     return Marks(marks=marks, total=max(total or 0, offset + len(marks) if marks else 0))

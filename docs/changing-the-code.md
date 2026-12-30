@@ -98,9 +98,9 @@ A brief is one kind, a tailored resume the other.
 
 1. **Its name** in `WritingKind` in `table_codes.py`. The table's check is made from it, so it needs a migration, and the test that compares the tables with the migrations fails until there is one.
 2. **Its package**, with a `Writing` that holds its limits, as `briefs/asking.py` does, its run, and its routes, included in `app.py`.
-3. **Its `listed.py`**, which `leads/listing.py` and `marks/reading.py` ask whether a job has one.
+3. **Whether a job has one**, which the lists of the leads and of the marked jobs say: its line in `STALE_AFTER` in `leads/listed_writings.py`, and its field in `ListedLead` and in `Mark`. A test asks for each.
 4. **[Its purpose of usage](#adding-a-purpose-of-usage)**, with what it is likely to cost.
-5. **Its lines in the test of [who imports whom](#where-a-new-module-goes)**: the package in `FEATURES`, and in `TIES` that `leads`, `marks` and `provider_choice` import it.
+5. **Its lines in the test of [who imports whom](#where-a-new-module-goes)**: the package in `FEATURES`, and in `TIES` that `leads` and `provider_choice` import it.
 6. **The web app**: its requests in `frontend/src/api/`, and its panel in `frontend/src/components/writings/`, where `LeadWritings.tsx` and `useLeadWritings.ts` name each kind.
 7. **What an obeyed posting could do to it**, a row in [that table](design-choices.md#what-an-obeyed-posting-can-do).
 8. **The sentences that name each kind**, in these places:
@@ -108,7 +108,7 @@ A brief is one kind, a tailored resume the other.
    - [personal data](personal-data.md): what is kept, the copies of the resume, and what is sent to a model;
    - [what the job board does](what-it-does.md), [how the parts fit together](architecture.md), the table of packages in [the backend's page](../backend/README.md#the-packages), [the web app's page](../frontend/README.md), [the glossary](glossary.md) and the [front page](../README.md).
 
-Nothing notices when step 3, 6, 7 or 8 is missing.
+Nothing notices when step 6, 7 or 8 is missing.
 
 What was written is kept, and read back with today's model of it. So a new field takes a default, or a migration writes it into every one kept.
 
