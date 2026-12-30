@@ -11,8 +11,8 @@ type Props = {
   entries: Entry[]
   // The answer the backend has taken but not yet read back, shown last.
   sent: string | null
-  // The id of the words of the newest line that is not the person's, for the answer box
-  // to name the question by. That line is a notice when the service, not the
+  // The id of the words of the newest line that is the interviewer's or a notice, for
+  // the answer box to name the question by. It is a notice when the service, not the
   // interviewer, asks for the answer again.
   questionId: string
 }

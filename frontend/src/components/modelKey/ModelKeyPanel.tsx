@@ -60,11 +60,11 @@ type PanelRead = {
  * The signed-in person's own model key, by its last four characters only, with a form
  * to save, replace or remove it. The form asks whose key it is, since the key is sent
  * to that company to be checked and nothing in it says for certain. The key is read
- * from the input only when it is sent, and this page keeps it nowhere: not in state and
- * not in storage. A browser may offer to save it all the same; `new-password` only asks
- * it not to fill the box with a password saved for this site. After a save the form
- * leaves the page, taking the key with it; removing the saved key empties a form that
- * stays.
+ * from the input to be sent, and to be compared with a saved key that a later reading
+ * finds. This page keeps it nowhere else: not in state and not in storage. A browser
+ * may offer to save it all the same; `new-password` only asks it not to fill the box
+ * with a password saved for this site. After a save the form leaves the page, taking
+ * the key with it; removing the saved key empties a form that stays.
  *
  * A save or a removal that had no answer may have been made, so the panel reads the key
  * before it says anything of either.
@@ -77,23 +77,19 @@ type PanelRead = {
  * refused before they began for want of a working one. The key is read again at each
  * new count, each time the page comes back into view, since another window may have
  * changed it, and after the service refuses to remove it, as it does when another has
- * been saved since. Nothing is said while it is read, or if that has no answer, and
- * then it is read again a minute later while the page is in view, unless only signing
- * in or loading the page again can bring one.
- *
- * What it finds changes only what is said of the key: a form in use, a key being typed
- * in it, the steps and focus stay as they are, but for two cases. The form closes when
- * what was typed in it is the key found. And when none is found, focus on anything that
- * goes with the key moves to the form that asks for one.
+ * been saved since. Nothing is said while it is read. A reading without an answer says
+ * nothing either, and is made again a minute later if the page is in view, unless only
+ * signing in or loading the page again can bring an answer.
  *
  * `onChange` hears of each key saved or removed, and of each reading that finds one
  * where none worked, or none where one did, which can change what the interview is
  * missing. `onProvider` hears whose key is saved, and null while none is or it is not
  * known.
  *
- * The status and alert lines stay on the page, so a screen reader hears each change of
- * their words. While a request runs the buttons are held with aria-disabled, since
- * disabled would drop keyboard focus to the page.
+ * The status and alert lines stay on the page, for the reason `StatusLine` gives. While
+ * a request runs the buttons are held. A held control has `aria-disabled`, since
+ * `disabled` would drop keyboard focus. That stops no press, so its handler must do
+ * nothing too.
  */
 export function ModelKeyPanel({
   failures = 0,
@@ -107,7 +103,8 @@ export function ModelKeyPanel({
   const { getToken } = useAuth()
   const replacesId = useId()
   const [saved, setSaved] = useState<Saved>('loading')
-  // Null until it is read, and then never again: the form needs it.
+  // Null until it is read. A later reading that fails leaves it, since the form needs
+  // it.
   const [offered, setOffered] = useState<ModelProvidersBody | null>(null)
   const [chosen, setChosen] = useState<ProviderCode>(FIRST_CHOSEN)
   const [replacing, setReplacing] = useState(false)
@@ -125,7 +122,8 @@ export function ModelKeyPanel({
   // Aborted when the panel goes.
   const lifetime = useRef<AbortController | null>(null)
   const [wanted, setWanted] = useState(0)
-  // How many reasons to read the key again there had been when what is shown was read.
+  // The reasons there have been to read the key again, and how many of them the key
+  // shown was read after.
   const reasons = failures + wanted
   const reasonsRead = useRef(reasons)
   // Why the last removal was not made, and whether the service refused it and the
@@ -204,12 +202,12 @@ export function ModelKeyPanel({
     [],
   )
 
-  // It waits for a save or a removal that is out, and one begun meanwhile gives it up,
-  // so that it never shows a key as it stood before either. Finding no key would take
-  // Cancel, and focus if it is there, out of a form the person is typing in, so that is
-  // left while the form is open and read again after it. Finding a key would take away
-  // a form that is open because there was none, so one in use becomes the form to
-  // replace the key found.
+  // The reading waits for a save or a removal that is out, and is given up when one
+  // begins, so it never shows a key as it stood before either. What it finds changes
+  // only what is said of the key. A form in use, a key being typed in it, the steps and
+  // focus stay as they are, but for two cases. The form closes when what was typed in
+  // it is the key found. And when no key is found, focus on anything that goes with the
+  // key moves to the form that asks for one.
   useEffect(() => {
     if (saved === 'loading' || saved === 'unreadable' || busy !== null) {
       return
@@ -220,6 +218,9 @@ export function ModelKeyPanel({
     const controller = new AbortController()
     let stopWaiting: (() => void) | undefined
     void readModelKey(getToken, controller.signal).then((read) => {
+      // Finding no key would take Cancel, and focus if it is there, out of a form that
+      // the person is typing in. `reasonsRead` is left as it is, so the key is read
+      // again once that form closes.
       if (read === 'aborted' || (read === 'none' && replacing)) {
         return
       }
@@ -256,12 +257,15 @@ export function ModelKeyPanel({
       const input = keyInput.current
       const typed = input?.value ?? ''
       const sent = typed !== '' && isSentKey(now, chosen, typed, saved)
+      // A form in use was open because there was no key, or to replace one. It stays,
+      // as the form to replace the key found.
       if (!sent && (replacing || typed !== '' || focusIn(input?.form ?? null))) {
         setReplacing(true)
         return
       }
-      // Neither a form nor the key shown before stays, and the last problem was of one of
-      // them, unless it is why the key had to be read: that says to look at the one found.
+      // The form closes and another key is shown, so an alert about either goes too.
+      // One stays: why the service has just refused a removal, which tells the person
+      // to look at the key shown now.
       setReplacing(false)
       setProblem((said) => (refusedJustNow && said === ofRemoval ? said : ''))
       setChosen(now.provider)

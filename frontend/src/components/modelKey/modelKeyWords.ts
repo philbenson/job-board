@@ -52,9 +52,10 @@ export function stoppedSentence(
 const UNTIL_A_NEW_ONE = 'Nothing more is asked of a model until you save a new one.'
 
 /**
- * What a key is used for and how much, said before one is given. The number
- * bounds what scoring asks for and may be billed, answered or not, but for a request
- * that the service was stopped in the middle of. It promises no amount of money.
+ * What a key is used for and how much, said before one is given. The number is the most
+ * ratings that scoring asks for, answered or not, and so the most it may be billed for,
+ * but for a request that was out when the service was stopped. The sentence promises no
+ * amount of money.
  */
 export function dailyLimit(ratings: number, { name }: ModelProvider): string {
   return `Scoring rates up to ${ratings} new postings for you in any 24 hours, newest first, and ${name} bills each one to this key, as it does your interview, the questions you ask about your leads, and the briefs and tailored resumes you ask for.`

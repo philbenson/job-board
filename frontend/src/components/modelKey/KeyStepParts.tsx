@@ -6,7 +6,6 @@ import { costText, longestDayText } from './costText.ts'
 
 export type StepsProps = { offered: ModelProvidersBody; provider: ModelProvider }
 
-/** A monthly limit to start with. */
 export const EXAMPLE_LIMIT_USD = 10
 
 /** `model` names whom the key asks, as a person knows it. */
@@ -86,7 +85,10 @@ export function KeyCosts({ offered, provider, stops }: StepsProps & { stops: Rea
   )
 }
 
-/** That a key the provider said nothing clear of may be a good one, so nobody makes another. */
+/**
+ * Says that a key is not wrong for want of a clear answer about it, so that nobody
+ * makes another.
+ */
 export function NotConfirmed({ provider }: { provider: ModelProvider }) {
   return (
     <li>

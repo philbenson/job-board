@@ -40,7 +40,6 @@ export function UsagePanel({ changes = 0 }: { changes?: number }) {
   const [failure, setFailure] = useState<NoAnswer | null>(null)
   // What the person is waiting on; a refresh is not it.
   const [reading, setReading] = useState<'first' | 'retry' | null>('first')
-  // Bumped by Retry, to run the loading effect again.
   const [attempt, setAttempt] = useState(0)
   const heading = useRef<HTMLHeadingElement>(null)
   const retryButton = useRef<HTMLButtonElement>(null)
@@ -126,8 +125,8 @@ function Usage({ usage }: { usage: UsageBody }) {
           </li>
         ))}
       </ul>
-      {/* The backend's providers say how many characters a token of theirs is, 2.7 to 4, of
-          the six or so that an English word takes with its space. */}
+      {/* The backend's provider modules say how many characters a token of theirs is:
+          from 2.7 to 4. An English word takes about six with its space. */}
       <p>
         Read is what was sent to the model, and written is what it answered, with its thinking. A
         token is a piece of a word, in English between half and three quarters of one.
@@ -206,7 +205,7 @@ function costText({ estimated_cents }: UsageLine): string {
   return estimated_cents === null ? 'no price known here' : moneyText(estimated_cents)
 }
 
-// All that was read is one figure in words, however it was priced.
+// What was read is said as one figure, though its three parts are priced apart.
 function countsText(line: UsageLine): string {
   const read = line.input_tokens + line.cache_read_tokens + line.cache_write_tokens
   const requests = `${line.calls.toLocaleString('en-US')} ${line.calls === 1 ? 'request' : 'requests'}`

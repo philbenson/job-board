@@ -18,7 +18,6 @@ export async function savedAfterAll(
   return now !== 'none' && isIt(now.saved) ? now : { refused: NOT_SAVED_YET }
 }
 
-/** What a removal that had no answer came to. */
 export async function removedAfterAll(
   getToken: GetToken,
   signal: AbortSignal,
