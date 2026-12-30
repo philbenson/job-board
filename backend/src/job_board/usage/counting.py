@@ -59,9 +59,9 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from job_board.models import ModelUsage
+from job_board.person_row import says_person_is_gone
 from job_board.providers.provider import Provider, TokenCounts
-from job_board.usage.purposes import Purpose
-from job_board.web.writes_after_deletion import person_is_gone
+from job_board.table_codes import Purpose
 
 logger = logging.getLogger(__name__)
 
@@ -184,7 +184,7 @@ async def _in_time(write: Coroutine[Any, Any, None], person_id: int, purpose: Pu
     finally:
         failure = _failure_of(writing)
         if failure is not None and not (
-            isinstance(failure, IntegrityError) and person_is_gone(failure)
+            isinstance(failure, IntegrityError) and says_person_is_gone(failure)
         ):
             logger.warning(
                 "person %d: what a request for %s came to may be missing from the counts: %s",

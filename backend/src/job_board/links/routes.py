@@ -19,7 +19,6 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from job_board.database import get_session
 from job_board.links.addresses import LONGEST_ADDRESS, AddressRefused, read_address
 from job_board.links.saving import (
     MOST_IN_A_DAY,
@@ -29,8 +28,9 @@ from job_board.links.saving import (
     remove_link,
 )
 from job_board.links.standing import Link, link_from, links_statement
-from job_board.models import PastedLink, Person
+from job_board.models import LARGEST_BIGINT, PastedLink, Person
 from job_board.web.recognized_refusals import NO_SUCH_LINK, LinkNotThere
+from job_board.web.request_state import get_session
 from job_board.web.signed_in_person import SIGN_IN_REQUIRED, Refused, current_person
 from job_board.web.wait_in_words import in_words
 from job_board.web.writes_after_deletion import DATA_DELETED
@@ -80,8 +80,6 @@ REFUSALS: dict[RefusalReason, tuple[int, str]] = {
         "the ones you removed. You can add the next in",  # the wait is named after it
     ),
 }
-
-LARGEST_ID = 2**63 - 1
 
 router = APIRouter()
 
@@ -167,7 +165,7 @@ async def add_pasted_link(
     responses={**SIGN_IN_REQUIRED, 404: {"model": LinkNotThere, "description": "No such link"}},
 )
 async def remove_pasted_link(
-    link_id: Annotated[int, Path(ge=1, le=LARGEST_ID)],
+    link_id: Annotated[int, Path(ge=1, le=LARGEST_BIGINT)],
     person: Annotated[Person, Depends(current_person)],
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> Response:

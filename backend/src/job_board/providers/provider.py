@@ -43,8 +43,7 @@ from langchain_core.messages.ai import UsageMetadata
 from langchain_core.runnables import Runnable
 from pydantic import BaseModel
 
-from job_board.model_key.failure import KeyFailure
-from job_board.table_codes import ProviderCode
+from job_board.table_codes import KeyFailure, ProviderCode
 
 # How a reply ended: before it was whole, by the model declining to go on, or neither.
 # The first is at the token limit, or in a tool call that cannot be read.

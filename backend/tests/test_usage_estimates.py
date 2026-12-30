@@ -20,10 +20,10 @@ from job_board.scoring.model import Rating
 from job_board.scoring.posting_text import MAX_POSTING_TEXT_CHARACTERS, MAX_POSTING_TO_WRITE_FROM
 from job_board.scoring.profile_text import profile_text
 from job_board.scoring.prompt import INSTRUCTIONS as RATING_INSTRUCTIONS
+from job_board.table_codes import PURPOSES, Purpose
 from job_board.tailoring.draft import Draft as ResumeDraft
 from job_board.tailoring.prompt import INSTRUCTIONS as TAILORING_INSTRUCTIONS
 from job_board.usage.estimates import LONGEST_PROFILE_CHARACTERS, Estimates, estimates
-from job_board.usage.purposes import PURPOSES, Purpose
 
 EACH_PROVIDER = pytest.mark.parametrize("provider", PROVIDERS.values(), ids=PROVIDERS)
 

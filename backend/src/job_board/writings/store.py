@@ -21,11 +21,10 @@ from sqlalchemy import ColumnElement, Select, and_, delete, func, insert, or_, s
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from job_board.duplicates import writings_of_job
-from job_board.marks.saving import take_turn
 from job_board.model_runs.asking import A_DAY, Kind, ended_in
-from job_board.model_runs.run_errors import InterviewFailure
 from job_board.models import LeadWriting, Posting
-from job_board.writing_kinds import WritingKind
+from job_board.person_row import take_turn
+from job_board.table_codes import RunFailure, WritingKind
 
 
 @dataclass(frozen=True, eq=False)
@@ -61,7 +60,7 @@ class WritingProgress:
 
     document: Document | None
     running: bool  # whether another is being written
-    failure: InterviewFailure | None  # why the last one asked for was not written
+    failure: RunFailure | None  # why the last one asked for was not written
     last_asked: int | None  # the last one's number, or None when no row says one was asked for
 
 

@@ -1,4 +1,5 @@
-"""The rules a resume's text keeps, whether read from the file or saved by the person.
+"""The rules a resume's text keeps, whether read from the file or saved by the person, and the
+limits on the file itself.
 
 Reading and saving share one cleaning, so a text read from a file always
 passes a save unchanged, and the person can save back what they were shown.
@@ -16,27 +17,27 @@ The cleaning runs in an order that makes a second pass change nothing:
    ends, the profile's trim.
 
 This module is imported by the reading's own process, so besides the standard
-library it imports the profile's rules and the error they raise, from
-``pydantic_core``, and nothing of the web framework, the database or the
-settings.
+library it imports the rules in ``job_board.text``, the error they raise, from
+``pydantic_core``, and the codes of ``job_board.table_codes``, and nothing of
+the web framework, the database or the settings.
 """
 
 import re
 import unicodedata
 from dataclasses import dataclass
-from typing import Literal
 
 from pydantic_core import PydanticCustomError
 
+from job_board.table_codes import ReadState
+from job_board.text.long_text import is_refused_control, unified_line_breaks
 from job_board.text.short_text import DIRECTION_CONTROLS, composed, shows_something, trimmed
 
+MAX_RESUME_BYTES = 5 * 1024 * 1024  # longer than any resume; the table checks the same bound
 MAX_RESUME_TEXT_LENGTH = 15_000  # twice a dense two-page resume; the table checks the same bound
 # A resume has a handful of pages; the cap bounds what a crafted file of
 # thousands costs the reading, since each page costs it some processor time.
 MAX_RESUME_PAGES = 50
 FEWEST_LETTERS = 50  # fewer than a short paragraph: page numbers and stray marks, not a resume
-
-type ReadState = Literal["found", "cut", "none_found", "failed"]
 
 # Tried from the first blank of a run alone. Tried from each, a long run inside a line
 # would take the square of its length, and stop the whole service while it is read.
@@ -50,18 +51,6 @@ class Reading:
 
     state: ReadState
     text: str | None
-
-
-def unified_line_breaks(text: str) -> str:
-    """Rule 1: the text with ``\\r\\n``, then a lone ``\\r``, made ``\\n``."""
-    return text.replace("\r\n", "\n").replace("\r", "\n")
-
-
-def is_refused_control(character: str) -> bool:
-    """True for a control a text of several lines refuses: any but the line break and the tab."""
-    # Category Cc is the C0 and C1 controls and DEL. Line breaks and tabs lay
-    # out a text; the rest break how a line shows.
-    return unicodedata.category(character) == "Cc" and character not in "\n\t"
 
 
 def _is_refused(character: str) -> bool:

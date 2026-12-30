@@ -34,12 +34,12 @@ from dataclasses import dataclass, field
 
 from job_board.resumes.text_rules import (
     FEWEST_LETTERS,
+    MAX_RESUME_BYTES,
     MAX_RESUME_TEXT_LENGTH,
     Reading,
     cleaned,
     letters_shown,
 )
-from job_board.resumes.upload import MAX_RESUME_BYTES
 
 logger = logging.getLogger(__name__)
 

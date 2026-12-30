@@ -89,7 +89,7 @@ The code is of four kinds:
 
 - **Features** stand beside each other, such as `briefs`, `interview` and `scoring`. A feature may import any shared code that is not a web file. It imports another feature only for a reason that the test gives, and never in a circle. Anything else that two features need is shared code.
 - **Shared code** is what several features need, and it imports none of them. Its parts stand in an order, and each imports only parts that stand before it. The order has four groups:
-  1. the ground: settings, the database and its tables, and rules for text
+  1. the ground: settings, the database and its tables, a person's own row, and rules for text
   2. the model providers and each person's key
   3. what the service is about, such as which postings are one job
   4. what asking a model takes, such as counting what was used
@@ -99,7 +99,7 @@ The code is of four kinds:
   - Only a web file or a start imports a web file, and only `app.py` imports one that makes a router.
 - **Starts** are run by themselves: `app.py`, the commands, the scheduled functions, the evaluation and a few modules. Routers aside, they may import anything, and only a start imports one.
 
-Two parts of the shared code, `database` and `profiles`, are web files themselves today. So only a web file or a start may import `database`, and only `app.py` may import `profiles`.
+One part of the shared code, `profiles`, is a web file itself today, with routes of its own. So only `app.py` may import it.
 
 `backend/tests/test_who_imports_whom.py` holds this rule. Its lists name every part and, for each shared one, the parts it imports, so that a new import between two of them is added there on purpose.
 
@@ -109,7 +109,7 @@ Each table has one owner, which answers what others ask about it. That is the pa
 
 Another part asks the owner, by calling one of its functions, or by joining on a condition that it offers. A part whose statement has to join the tables of several owners, as the list of leads does, may read them itself, and the test names it with the reason. One shared part, `duplicates`, reads the tables of several features for all the others, to say which postings a rating, a mark or a writing covers. Never replace one statement with one for each lead in order to keep this rule.
 
-The table of people, `Person`, is the exception. Its owner is `web`, which only a web file or a start may import, so the rest of the code reads that table itself, and the test names what does. Naming `Person` only as the type of the signed-in person does not count as using the table.
+Like the four that the fetcher writes, the table of people, `Person`, is not written by its owner: `web` adds a person's row as they first sign in, and `deletion` removes it. `person_row` answers for it. It holds the row while something of the person's changes, and says whether the row is still there. Naming `Person` only as the type of the signed-in person does not count as using the table.
 
 `backend/tests/test_who_reads_which_table.py` holds this rule, and names each table's owner. It does not tell reading from writing, and it does not see the fetcher.
 

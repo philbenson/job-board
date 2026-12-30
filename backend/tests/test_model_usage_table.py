@@ -5,7 +5,7 @@ from sqlalchemy import Connection, text
 from sqlalchemy.exc import IntegrityError
 from table_rows import new_person
 
-from job_board.usage.purposes import PURPOSES
+from job_board.table_codes import PURPOSES
 
 COUNTS = ("calls", "input_tokens", "cache_read_tokens", "cache_write_tokens", "output_tokens")
 PAST_AN_INTEGER = 2**31  # a year of long prompts can pass what a 32-bit column holds

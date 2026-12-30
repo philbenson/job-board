@@ -2,7 +2,7 @@
 
 Invariant: only a mark of kind ``applied``, and the person's own, has updates.
 Every change takes the person's turn first (``take_turn`` in
-``job_board.marks.saving``), so an application never holds more than
+``job_board.person_row``), so an application never holds more than
 ``MAX_UPDATES`` however many requests arrive at once, and an undo counts the
 updates there are while none can be written.
 """
@@ -17,8 +17,8 @@ from pydantic_core import PydanticCustomError
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from job_board.marks.saving import take_turn
 from job_board.models import ApplicationUpdate, LeadMark
+from job_board.person_row import take_turn
 from job_board.table_codes import Stage
 from job_board.text.length_limits import text_up_to
 

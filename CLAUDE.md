@@ -108,7 +108,7 @@ When you add one of these, read its section before you start. Some of the places
 Other facts have one home each:
 
 - A price is in its provider's module in `job_board/providers/`; the pages hold none.
-- A list that a table's check is made from needs a migration with each change. `tests/test_schema_catalog.py` fails until there is one. The lists that the tables cannot import from their own module are in `table_codes.py`.
+- A list that a table's check is made from needs a migration with each change. `tests/test_schema_catalog.py` fails until there is one. Every such list is in `table_codes.py`.
 - An application's stages are in `table_codes.py` and `frontend/src/api/applicationUpdates.ts`.
 
 ## Rules of the fetcher

@@ -74,10 +74,10 @@ from job_board.logging_setup import LOGGER_NAME
 from job_board.marks import passes
 from job_board.model_key.sealing import seal
 from job_board.model_runs.readiness import readiness
-from job_board.model_runs.run_errors import INTERVIEW_FAILURES
 from job_board.model_runs.tasks import SHUTDOWN_GRACE_SECONDS, ModelRuns
 from job_board.providers.failed_requests import UnreadableReply
 from job_board.providers.named import PROVIDERS
+from job_board.table_codes import RUN_FAILURES
 from job_board.usage.counting import WRITE_SECONDS
 
 REPOSITORY = Path(__file__).resolve().parents[2]
@@ -1972,7 +1972,7 @@ def test_the_description_declares_each_route_and_answer() -> None:
         "stopped",
     ]
     assert properties["missing"]["items"]["enum"] == ["working-key", "checked-resume-text"]
-    assert properties["failure"]["anyOf"][0]["enum"] == list(INTERVIEW_FAILURES)
+    assert properties["failure"]["anyOf"][0]["enum"] == list(RUN_FAILURES)
     assert schemas["Interview"]["required"] == [
         "status",
         "missing",

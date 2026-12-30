@@ -2,8 +2,8 @@
 
 from sqlalchemy import ColumnElement
 
+from job_board.table_codes import WritingKind
 from job_board.tailoring.limits import STALE_AFTER
-from job_board.writing_kinds import WritingKind
 from job_board.writings.listed import has_writing
 
 RESUME: WritingKind = "resume"

@@ -37,13 +37,8 @@ from job_board.model_key.saved_key import SavedKey
 from job_board.model_key.sealing import open_sealed
 from job_board.model_runs.one_run import ChatModelFactory
 from job_board.model_runs.reading_failures import marking_a_failed_key, run_failure
-from job_board.model_runs.run_errors import (
-    EmptyReply,
-    InterviewFailure,
-    LostClaim,
-    ModelDeclined,
-    ReplyCutOff,
-)
+from job_board.model_runs.run_errors import EmptyReply, LostClaim, ModelDeclined, ReplyCutOff
+from job_board.table_codes import RunFailure
 
 logger = logging.getLogger(__name__)
 
@@ -138,7 +133,7 @@ async def _count_unkept(services: InterviewServices, turn: Turn) -> None:
         )
 
 
-async def _run(services: InterviewServices, turn: Turn) -> InterviewFailure | None:
+async def _run(services: InterviewServices, turn: Turn) -> RunFailure | None:
     """Runs the graph. Gives the code of the failure that ended it, logged, or None.
 
     Whatever fails, the claim is asked for before it is called a failure. Every
@@ -189,7 +184,7 @@ async def run_interview(services: InterviewServices, turn: Turn) -> None:
 
     It raises only when cancelled, after recording the run as interrupted.
     """
-    failure: InterviewFailure | None = None
+    failure: RunFailure | None = None
     ended = False  # finished or failed, rather than cut off or stopped by a lost claim
     try:
         failure = await _run(services, turn)

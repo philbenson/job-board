@@ -8,8 +8,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.duplicates import rating_read
 from job_board.model_runs.asking import left_today
-from job_board.model_runs.run_errors import InterviewFailure
 from job_board.models import Posting
+from job_board.table_codes import RunFailure
 from job_board.writings.store import Document, Writing, progress_of
 
 
@@ -21,7 +21,7 @@ class WritingOfJob(BaseModel):
         description="The number of the last one asked for, whatever became of it. A higher one "
         "than before says that another was asked for since."
     )
-    failure: InterviewFailure | None = Field(
+    failure: RunFailure | None = Field(
         description="Why the last one asked for was not written; the one before it stays."
     )
     left: int = Field(description="How many may still be asked for, of those in any 24 hours.")

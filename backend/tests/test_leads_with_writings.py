@@ -16,8 +16,8 @@ from sqlalchemy import event
 from sqlalchemy.engine import Engine
 
 from job_board.briefs.limits import STALE_AFTER as BRIEF_STALE_AFTER
+from job_board.table_codes import WritingKind
 from job_board.tailoring.limits import STALE_AFTER as RESUME_STALE_AFTER
-from job_board.writing_kinds import WritingKind
 
 STALE_AFTER = {"brief": BRIEF_STALE_AFTER, "resume": RESUME_STALE_AFTER}
 A_MINUTE = 60

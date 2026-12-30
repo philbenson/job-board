@@ -15,13 +15,13 @@ from scripted_model import Hold, ScriptedModel, scripted
 from settings_for_tests import make_settings
 
 from job_board.app import create_app
-from job_board.model_runs.run_errors import INTERVIEW_FAILURES
 from job_board.model_runs.tasks import ModelRuns
 from job_board.questions.limits import MAX_QUESTION_LENGTH, QUESTIONS_A_DAY
 from job_board.questions.routes import (
     REFUSALS,
     question_model_factory,
 )
+from job_board.table_codes import RUN_FAILURES
 from job_board.web.recognized_refusals import NO_SUCH_LEAD
 
 QUESTION = "Which of my leads are remote?"
@@ -264,4 +264,4 @@ def test_the_description_declares_each_route_and_answer() -> None:
     assert schemas["Questions"]["required"] == ["last", "left", "a_day", "next_at"]
     last = schemas["LastQuestion"]
     assert last["required"] == ["question", "about", "asked_at", "running", "answer", "failure"]
-    assert last["properties"]["failure"]["anyOf"][0]["enum"] == list(INTERVIEW_FAILURES)
+    assert last["properties"]["failure"]["anyOf"][0]["enum"] == list(RUN_FAILURES)

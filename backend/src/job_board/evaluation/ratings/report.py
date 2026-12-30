@@ -35,6 +35,7 @@ from job_board.evaluation.run_line import run_line
 from job_board.evaluation.settings import MEASURED
 from job_board.scoring.model import EFFORT, MAX_SCORE, MIN_SCORE, Rating
 from job_board.scoring.prompt import INSTRUCTIONS
+from job_board.text.number_with_noun import with_noun
 
 FURTHEST_SHOWN = 10  # enough to see what they share; the count says how many more there are
 _GOOD = f"{GOOD} or {MAX_SCORE}"
@@ -89,8 +90,9 @@ def _compared(plan: Plan, outcomes: Outcomes) -> list[Compared]:
 def _calls(plan: Plan, outcomes: Outcomes) -> list[str]:
     often = "" if plan.times == 1 else f" {plan.times} times"
     lines = [
-        f"{len(plan.labeled.postings)} postings in the file, {len(plan.to_rate)} to rate{often}:"
-        f" {outcomes.calls} calls planned, {len(outcomes.rated)} rated"
+        f"{with_noun(len(plan.labeled.postings), 'posting')} in the file,"
+        f" {len(plan.to_rate)} to rate{often}:"
+        f" {with_noun(outcomes.calls, 'call')} planned, {len(outcomes.rated)} rated"
     ]
     apart = [
         ("no rating in the answer (refusals are here)", outcomes.no_rating["unreadable"], ""),
@@ -106,12 +108,13 @@ def _agreement(ratings: Sequence[Compared]) -> list[str]:
     if distance is None or lean is None:
         return ["Nothing was rated, so there is nothing to compare"]
     found, deserved = good_labels_found(ratings), good_ratings_deserved(ratings)
+    over = f"on average over {with_noun(len(ratings), 'rating')}"
     lines = [
         "How far the ratings agree with the labels",
         f"  equal to the label:  {_beside_a_fixed_answer(ratings, equal)}",
         f"  within one of it:    {_beside_a_fixed_answer(ratings, within_one)}",
-        f"  distance from it:    {distance:.2f} on average over {len(ratings)} ratings",
-        f"  lean:                {_lean(lean)} on average over {len(ratings)} ratings",
+        f"  distance from it:    {distance:.2f} {over}",
+        f"  lean:                {_lean(lean)} {over}",
         f"  labeled {_GOOD} and rated so:  {_share(found)}"
         + ("; the rest are leads missed" if found.count < found.of else ""),
         f"  rated {_GOOD} and labeled so:  {_share(deserved)}"
@@ -145,7 +148,8 @@ def _movement(plan: Plan, ratings: Sequence[Compared]) -> list[str]:
     )
     if again.mean_fit is not None:
         lines.append(
-            f"  fit moved by {again.mean_fit:.1f} on average over {again.with_two_fits} postings,"
+            f"  fit moved by {again.mean_fit:.1f} on average"
+            f" over {with_noun(again.with_two_fits, 'posting')},"
             f" by {again.furthest_fit} at most"
         )
     return lines

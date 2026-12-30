@@ -24,13 +24,13 @@ from pypdf import PdfReader
 from job_board.resumes.text_child import text_of
 from job_board.resumes.text_reading import LONGEST_ANSWER_BYTES, ReadingBusy, ResumeTextReader
 from job_board.resumes.text_rules import (
+    MAX_RESUME_BYTES,
     MAX_RESUME_PAGES,
     MAX_RESUME_TEXT_LENGTH,
     Reading,
     cleaned,
     reading_of,
 )
-from job_board.resumes.upload import MAX_RESUME_BYTES
 
 FAILED = Reading("failed", None)
 OURS = "job_board.resumes.text_reading"

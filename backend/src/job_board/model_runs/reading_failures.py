@@ -15,18 +15,17 @@ from job_board.model_key.key_failures import failure_reason, mark_key_failure
 from job_board.model_key.saved_key import SavedKey
 from job_board.model_key.sealing import SealBroken, SealedUnderAnotherKey
 from job_board.model_runs.run_errors import (
-    INTERVIEW_FAILURES,
     EmptyReply,
-    InterviewFailure,
     KeyGone,
     ModelDeclined,
     ReplyCutOff,
     ReplyTimedOut,
 )
 from job_board.providers.provider import Provider
+from job_board.table_codes import RUN_FAILURES, RunFailure
 
 
-def _stored(reason: str) -> InterviewFailure:
+def _stored(reason: str) -> RunFailure:
     """The stored code for a reason ``failure_reason`` gives, without its details.
 
     A spending limit, one the person set or the monthly one of their usage tier,
@@ -43,15 +42,15 @@ def _stored(reason: str) -> InterviewFailure:
         return "server-error"
     if reason.startswith(("refused-", "blocked-")):
         return "refused"
-    for code in INTERVIEW_FAILURES:
+    for code in RUN_FAILURES:
         if reason == code:
             return code
     return "unexpected"
 
 
-def run_failure(provider: Provider, error: Exception) -> tuple[InterviewFailure, str]:
+def run_failure(provider: Provider, error: Exception) -> tuple[RunFailure, str]:
     """The stored code for what ended a run, and the reason the log gives."""
-    code: InterviewFailure
+    code: RunFailure
     match error:
         case SealedUnderAnotherKey():
             code = "not-sealed-here"

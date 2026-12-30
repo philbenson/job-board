@@ -19,17 +19,17 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from job_board.briefs.asking import BRIEFS, BriefOfJob, brief_of, take_brief
 from job_board.briefs.limits import BRIEFS_A_DAY
 from job_board.briefs.runs import write_brief
-from job_board.database import get_session
-from job_board.marks.routes import LARGEST_ID, PostingId
-from job_board.marks.saving import take_turn
 from job_board.model_runs.checked_resume import NoCheckedResume
 from job_board.model_runs.one_run import ChatModelFactory, RunServices
 from job_board.model_runs.refusals import NOT_A_LEAD, Refusals, refused_as
 from job_board.model_runs.services import services_with
 from job_board.model_runs.tasks import ModelRuns, model_runs
-from job_board.models import Person
+from job_board.models import LARGEST_BIGINT, Person
+from job_board.person_row import take_turn
 from job_board.providers.named import ANY_NAME
+from job_board.web.posting_id import PostingId
 from job_board.web.recognized_refusals import NO_SUCH_LEAD
+from job_board.web.request_state import get_session
 from job_board.web.signed_in_person import SIGN_IN_REQUIRED, Refused, current_person
 from job_board.web.writes_after_deletion import DATA_DELETED
 from job_board.writings.store import throw_away
@@ -115,7 +115,7 @@ async def read_brief(
 )
 async def throw_brief_away(
     posting_id: PostingId,
-    brief: Annotated[int, Query(ge=1, le=LARGEST_ID, description="Which one, by its id.")],
+    brief: Annotated[int, Query(ge=1, le=LARGEST_BIGINT, description="Which one, by its id.")],
     person: Annotated[Person, Depends(current_person)],
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> Response:

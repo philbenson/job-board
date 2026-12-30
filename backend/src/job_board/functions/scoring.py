@@ -25,17 +25,15 @@ import logging
 from typing import Protocol
 
 from pydantic import BaseModel, ConfigDict, PositiveInt, ValidationError
-from sqlalchemy import URL, BigInteger, any_, literal, select
-from sqlalchemy.dialects.postgresql import ARRAY
+from sqlalchemy import URL
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.database import make_sessionmaker
 from job_board.functions.database import one_runs_engine
 from job_board.functions.function_settings import database_address_and_service_key
 from job_board.functions.start import RunFailed, failing_by_kind, start
-from job_board.model_key.saved_key import of_a_provider_known_here
+from job_board.model_key.saved_key import sealed_keys_of
 from job_board.model_key.sealing import sealed_with
-from job_board.models import ModelKey
 from job_board.scoring.batch import NOT_SEALED_HERE, BatchResult, score_person
 from job_board.scoring.model import ModelFactory
 from job_board.scoring.people import eligible_people
@@ -109,13 +107,7 @@ def _fails_the_run(result: BatchResult) -> bool:
 
 
 async def _any_key_is_sealed_here(session: AsyncSession, service_key: bytes) -> bool:
-    eligible = await eligible_people(session)
-    sealed_keys = await session.scalars(
-        select(ModelKey.sealed_key).where(
-            ModelKey.person_id == any_(literal(eligible, ARRAY(BigInteger))),
-            of_a_provider_known_here(),
-        )
-    )
+    sealed_keys = await sealed_keys_of(session, await eligible_people(session))
     return any(sealed_with(sealed, service_key=service_key) for sealed in sealed_keys)
 
 

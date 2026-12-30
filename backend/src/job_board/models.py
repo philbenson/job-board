@@ -35,21 +35,24 @@ from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, column_property, mapped_column
 
 from job_board import company_names
-from job_board.links.addresses import Source
-from job_board.model_key.failure import KeyFailure
-from job_board.model_runs.run_errors import INTERVIEW_FAILURES
-from job_board.resumes.text_rules import ReadState
 from job_board.table_codes import (
+    PURPOSES,
+    RUN_FAILURES,
+    WRITING_KINDS,
     DropKind,
+    KeyFailure,
+    LinkSource,
     MarkKind,
     ProviderCode,
+    ReadState,
     ScoringStop,
     Stage,
     Workplace,
     is_one_of,
 )
-from job_board.usage.purposes import PURPOSES
-from job_board.writing_kinds import WRITING_KINDS
+
+# The largest ``bigint``, the type of every row's id and of PostgreSQL's ``OFFSET``.
+LARGEST_BIGINT = 2**63 - 1
 
 # Constraint names are derived, not left to the database, so a migration can
 # name the constraint it drops and every database gets the same names. A
@@ -301,7 +304,7 @@ class PastedLink(Base):
 
     __tablename__ = "pasted_links"
     __table_args__ = (
-        CheckConstraint(is_one_of("source", get_args(Source)), name="source_is_known"),
+        CheckConstraint(is_one_of("source", get_args(LinkSource)), name="source_is_known"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
@@ -714,7 +717,7 @@ class LeadQuestion(Base):
 
     __tablename__ = "lead_questions"
     __table_args__ = (
-        CheckConstraint(is_one_of("failure", INTERVIEW_FAILURES), name="failure_is_known"),
+        CheckConstraint(is_one_of("failure", RUN_FAILURES), name="failure_is_known"),
         CheckConstraint(
             "num_nonnulls(answer, failure) = 0 "
             "OR (finished_at IS NOT NULL AND num_nonnulls(answer, failure) = 1)",
@@ -736,7 +739,7 @@ class LeadQuestion(Base):
         BigInteger, ForeignKey("postings.id", ondelete="SET NULL")
     )
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    failure: Mapped[str | None] = mapped_column(Text)  # one of model_runs.run_errors' codes
+    failure: Mapped[str | None] = mapped_column(Text)  # one of ``RUN_FAILURES``
 
 
 class LeadWriting(Base):
@@ -756,7 +759,7 @@ class LeadWriting(Base):
     __tablename__ = "lead_writings"
     __table_args__ = (
         CheckConstraint(is_one_of("kind", WRITING_KINDS), name="kind_is_known"),
-        CheckConstraint(is_one_of("failure", INTERVIEW_FAILURES), name="failure_is_known"),
+        CheckConstraint(is_one_of("failure", RUN_FAILURES), name="failure_is_known"),
         CheckConstraint(
             "num_nonnulls(document, failure) = 0 "
             "OR (finished_at IS NOT NULL AND num_nonnulls(document, failure) = 1)",
@@ -768,10 +771,10 @@ class LeadWriting(Base):
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
     person_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("people.id", ondelete="CASCADE"))
     posting_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("postings.id"))
-    kind: Mapped[str] = mapped_column(Text)  # one of writing_kinds'
+    kind: Mapped[str] = mapped_column(Text)  # one of ``WRITING_KINDS``
     asked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    failure: Mapped[str | None] = mapped_column(Text)  # one of model_runs.run_errors' codes
+    failure: Mapped[str | None] = mapped_column(Text)  # one of ``RUN_FAILURES``
     # What was written, in the shape its kind has, once it is finished.
     document: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
 
@@ -788,7 +791,7 @@ class InterviewRow(Base):
     __tablename__ = "interviews"
     __table_args__ = (
         CheckConstraint("(run_id IS NULL) = (running_since IS NULL)", name="claim_whole"),
-        CheckConstraint(is_one_of("failure", INTERVIEW_FAILURES), name="failure_is_known"),
+        CheckConstraint(is_one_of("failure", RUN_FAILURES), name="failure_is_known"),
     )
 
     person_id: Mapped[int] = mapped_column(
@@ -798,7 +801,7 @@ class InterviewRow(Base):
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     run_id: Mapped[str | None] = mapped_column(Text)
     running_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    failure: Mapped[str | None] = mapped_column(Text)  # one of model_runs.run_errors' codes
+    failure: Mapped[str | None] = mapped_column(Text)  # one of ``RUN_FAILURES``
 
 
 # The checkpoint saver's tables, as its own setup would leave them after its
