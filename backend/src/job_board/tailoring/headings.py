@@ -6,7 +6,7 @@ from job_board.model_runs.replies import line_in
 from job_board.text.plain_words import on_one_line, plain
 
 LONGEST_HEADING = 100  # a job, its company and its dates fit on such a line
-INSTEAD = "Other"  # in the place of a heading that is neither
+INSTEAD = "Other"
 # Each says what kind of thing stands under it, and nothing of the person.
 PLAIN_HEADINGS = (
     "Summary",
@@ -29,7 +29,7 @@ def _read(heading: str) -> str:
 
 
 def heading_in(sent: object, own: Sequence[str]) -> str | None:
-    """The heading that was sent, as the person's text or the list writes it, or None."""
+    """The heading sent, as the person's text or the list writes it. None when neither has it."""
     text = line_in(sent, longest=LONGEST_HEADING)
     if text is None:
         return None

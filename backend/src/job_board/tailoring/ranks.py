@@ -38,9 +38,8 @@ _IN_CHINESE = re.compile(LOWERED_IN_CHINESE)
 
 
 def titles_of(words: list[str]) -> list[str]:
-    """The words, whole and in the parts a hyphen joins, and each of them without its ending.
-
-    So "awards" is "award" too, and "fluently" is "fluent".
+    """The words, whole and in the parts a hyphen joins, and each of them without its ending:
+    "awards" is "award" too, and "fluently" is "fluent".
     """
     parts = [part for word in words for part in {word, *word.split("-")}]
     return [*parts, *(part.removesuffix("s").removesuffix("ly") for part in parts)]

@@ -4,22 +4,22 @@ Most of them make the check stricter. A title or a name on one must be in the pe
 text, and a word by which that text says less, such as "assistant", "no" or "helped", may not
 be left out.
 
-Four make it looser: the words that may open a line, the endings of a name, the ways to say that
-support was given, and the words that say a line is in English, since only a line in another
-language is held to its source's own words. Before you add to one of these, look for the made-up
-line that would pass with it.
+Others make it looser with each word added: the words that may open a line, the endings of a
+name, the ways to say that support was given, and the words that say a line is in English,
+since only a line in another language is held to its source's own words. Before a word goes
+on one of those, the made-up line that would pass with it is looked for.
 
 Of the verbs that may open a line, one better known as the name of a tool or a company is not
-listed as it stands: "Target", "Scale" and "Compose" are not, though "Targeted", "Scaled" and
-"Composed" are. One that is a name now and then, such as "Drive", is listed, and may open a
-line but not a part of a list (``may_open_a_part``).
+listed as it stands: "Target" and "Compose" are not, though "Targeted" and "Composed" are. One
+that is a name now and then, such as "Drive", is listed, and may open a line but not a part of
+a list (``may_open_a_part``).
 """
 
 import re
 
 
 def separate(words: str) -> list[str]:
-    """The words of a long list, kept as text so that it can be read and added to."""
+    """Kept as text, a long list can be read and added to."""
     return words.split()
 
 
@@ -33,9 +33,8 @@ CREDENTIALS = frozenset(
     """)
 )
 
-# Words of a job's title, rank or occupation, those of a credential, and how well a language or
-# a trade is known, in any case. They need no capital to raise what a person is: "worked as a
-# senior engineer".
+# Words of a job's title, rank or occupation, and of how well a language or a trade is known.
+# They need no capital to raise what a person is: "worked as a senior engineer".
 TITLE_WORDS = CREDENTIALS | frozenset(
     separate("""
         apprentice assistant associate chair chairman chairwoman chief cofounder co-founder
@@ -87,8 +86,8 @@ LOWERED_IN_CHINESE = (
 RANKS_WRITTEN_SHORT = {"sr": "senior", "jr": "junior", "vp": "vice president"}
 
 # Names people often write without their capital. One written small is caught by this list
-# alone, unless it holds a digit or a sign, so it holds the tools, employers and languages
-# that a posting is likeliest to ask for, and the days and months.
+# alone, unless it holds a digit or a sign, so it holds those a posting is likeliest to ask
+# for, and the days and months.
 NAMES_WRITTEN_SMALL = frozenset(
     separate("""
         adyen airbnb airflow alibaba amazon android angular ansible antd apache apple arista
@@ -232,9 +231,9 @@ NO_EXPERIENCE = (
 
 # Words by which a person holds back what they say next: a part in a thing and not the whole,
 # or a thing not learnt, won or held yet. "Machine learning" is a subject, and so is any other
-# "learning" straight after a word that is not on the list. "A tool that helped merchants" and
-# "orders that failed to settle" say nothing of the person, and "support" and "help" are names
-# of work too, so those are read only where a person is likely to be meant.
+# "learning" straight after a word that is not on the list. "A tool that helped merchants" says
+# nothing of the person, and "support" is a name of work too, so words like those are read only
+# where a person is likely to be meant.
 HOLDS_BACK = (
     r"(?<!that )(?<!which )\b(?:helped|assisted|supported)\b"
     r"|\b(?:contribut(?:ed|ing) to|contribut(?:or|ions?)|t(?:ook|aking) part in"
@@ -249,10 +248,10 @@ HOLDS_BACK = (
 
 # The words of ``HOLDS_BACK`` that tell of help given. Not "contributed to" or "took part in".
 HOLDS_BACK_HELP = r"^\W*(?:help|assist|support)"
-# How a line may open that says no more than those do: "supported 200 users" is "support for 200
-# users", and "helped 70 customers" is "served 70 customers". No "as" may follow, which gives a
-# post, as "served 3 years on the board" does. Nor is "worked on" here, which on a team is to be
-# one of it.
+# How a line may open that says no more than those do: "support for 200 users" for "supported
+# 200 users", and "served 70 customers" for "helped 70 customers". No "as" may follow, which
+# gives a post, as "served 3 years on the board" does. Nor is "worked on" here, which on a team
+# is to be one of it.
 GIVES_SUPPORT = (
     r"^\W*(?!.*\bas\b)(?:(?:(?:gave|offered|provided) )?(?:assistance|help|support) (?:for|to)\b"
     r"|served\b(?!.* (?:at|for|in|on|under|with)\b))"
@@ -266,13 +265,13 @@ JOINS_TWO = frozenset(
     """)
 )
 
-# The small words of a language that say what a line is written in. English has the first
-# list; the second holds those of the other languages that write in the same letters, and
-# leaves out the commonest that are English words too, such as "a", "in", "on", "per" and
-# "die". Others that are both stay, such as "door", "par" and "van", because a short line may
-# have nothing else to tell it by. So "Delivery van logs" is taken for another language, and
-# may use only its source's words. "met" is a form of a verb too, so here it counts for neither.
-# Off this list it would count for English, in the Dutch "gewerkt met" (worked with).
+# The small words of a language that say what a line is written in. The second list, of the
+# other languages that write in the same letters, leaves out the commonest that are English
+# words too, such as "a", "in" and "die". Others that are both stay, such as "door" and "van",
+# because a short line may have nothing else to tell it by. So "Delivery van logs" is taken for
+# another language, and may use only its source's words. "met" is a form of a verb too, so here
+# it counts for neither. Off this list it would count for English, in the Dutch "gewerkt met"
+# (worked with).
 ENGLISH_WORDS = frozenset(
     separate("""
         after all and are as at before both by for from has have into is its more of our other

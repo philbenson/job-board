@@ -9,16 +9,16 @@ and nothing else: not the posting, not their profile, not the rest of the resume
 It refuses a line that holds, and its source does not, a number, amount or date; a name; a
 word of a title, a rank or a degree; or a no. It refuses one whose number means another thing
 than in the source: two things counted change numbers, "by 5%" becomes "to 5%", or "3 of 12"
-becomes 12. And it refuses one that leaves out a word by which the source says less, or moves
-it to another thing: a no, the "assistant" of a title, or the "helped" or "learning" before a
-claim. Last, it refuses a line that has no number and no telling word in common with its source.
+becomes 12. It refuses one that leaves out a word by which the source says less, or moves it
+to another thing: a no, the "assistant" of a title, or the "helped" or "learning" before a
+claim. Last, it refuses one with no number and no telling word in common with its source.
 
 What it cannot read it does not trust. A line of a resume that is not in English may use only
-the words of its source, and a line with a link, an address or a telephone number stands only
-as a whole copy. One with a handle, such as "@tidetools", needs the same handle in its source.
+the words of its source. A line with a link, an address or a telephone number stands only as
+a whole copy, and one with a handle, such as "@tidetools", needs the same handle in its source.
 
-When in doubt it refuses, and the person's own words are shown instead, but for what is let by
-on purpose: the two that ``said_of.py`` tells of, and the fourth kind below.
+When in doubt it refuses, and the person's own words are shown instead, but for what is let
+by on purpose: what ``said_of.py`` tells of and, below, a source's words that are unknown here.
 
 **What it cannot catch.** It compares words and does not understand them. So it lets through:
 
@@ -34,9 +34,8 @@ on purpose: the two that ``said_of.py`` tells of, and the fourth kind below.
 - a "helped" or a "not" that stands in the half of a sentence on a line that is not named;
 - and what else a line leaves out.
 
-Only the person can tell those, which is why the page asks them to read each line against their
-own, and to look for a degree, a title or an employer they never had.
-``tests/invented_rewordings.txt`` holds examples of all of them as its limits.
+Only the person can tell those, so the page asks them to read each line against their own.
+``tests/invented_rewordings.txt`` holds examples of them all, as its limits.
 """
 
 import re
@@ -130,10 +129,7 @@ def added_fact(line: str, source: Source, *, in_english: bool) -> Added | None:
 
 
 class Source:
-    """The person's own text that a line rests on, read once for all that any line is asked.
-
-    ``own`` is the text of those lines, as ``own_lines.text_of`` gives it.
-    """
+    """The person's own lines that a line rests on, as ``own_lines.text_of`` gives them."""
 
     def __init__(self, own: str) -> None:
         self.own = own
@@ -262,7 +258,6 @@ def _opens(word: str, before: str) -> bool:
 def _is_in_another_language(words: list[str], source: Source) -> bool:
     """Whether the small words of the line, or where it has none, of its source, are not English.
 
-    This is for a line of another language in a resume in English. With no such word in either
-    it is held to the rules for English.
+    With no such word in either, the line is held to the rules for English.
     """
     return (english_over_others(words) or english_over_others(source.words)) < 0

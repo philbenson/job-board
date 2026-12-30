@@ -1,8 +1,8 @@
 """What a person does with a tailored resume once it is written: change it, or throw it away.
 
-Invariant: a page changes, and throws away, only what it shows. So it names the resume by
-its id and by how often it had been changed: one written since, or changed since in
-another tab, is left as it is.
+Invariant: a page changes, and throws away, only what it shows. So it names the resume by its
+id and by how often it had been changed: one written since, or changed since in another tab,
+is left as it is.
 
 Invariant: the person's own text stands beside what was written and never in its place, so
 they can go back to it. Nothing checks that text, which is theirs to answer for.
@@ -43,9 +43,9 @@ async def throw_resume_away(
 ) -> None:
     """Throws the one shown away, for good; nothing to do, and no error, when none stands.
 
-    The person's row is taken first. A deletion of their data holds it and comes to the
-    earlier rows of the job before this one, the other way round from here: without that row
-    PostgreSQL would have to end one of the two.
+    The person's row is taken first. A deletion of their data holds it and comes to the job's
+    earlier rows before this one, the other way round from here: without that row PostgreSQL
+    would have to end one of the two.
     """
     await take_turn(session, person_id)
     document = await held(session, RESUMES, person_id, posting_id)

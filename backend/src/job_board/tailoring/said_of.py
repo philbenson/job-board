@@ -5,16 +5,14 @@
 up to the end of its sentence or to the next thing done, may be said again only with one of
 its kind, or not at all. A no has to stand before it. A word that holds a claim back is
 looked for anywhere in the line, so "Built the import service and supported customers" passes
-for "Helped build the import service".
-
-That is let by on purpose. A stricter reading would refuse honest lines too, which was judged
-the worse of the two, since the page asks the person to read each line against their own before
-they send it.
+for "Helped build the import service". That is let by on purpose: a stricter reading would
+refuse honest lines too, which was judged worse, since the page asks the person to read each
+line against their own.
 
 "Support for customers" and "served 70 customers" say no more than "helped 70 customers". They
-hold back less, so they stand for it only in a line that opens so and tells of nothing else.
-``_says_as_little`` has what that asks of a line. A design that was helped with may still become
-"support for the design", which is meant.
+hold back less, so they stand for it only in a line that opens so and tells of nothing else
+(``_says_as_little``). A design that was helped with may still become "support for the design",
+which is meant.
 """
 
 import re
@@ -35,8 +33,8 @@ from job_board.tailoring.wording import shares, stems_of, stretches, words_of
 _NEGATION = re.compile(NEGATION, re.I)
 # "A codebase that had none" says it of what came before, and "none with Rust" of what follows.
 _NO = re.compile(rf"(?!none\b(?! (?:for|in|of|with)\b))(?:{NEGATION})", re.I)
-# "Rust: no experience", "Rust - none": said of what stands before the mark, up to the next. It
-# is looked for from the start of a label alone, since from each character of a long line it
+# "Rust: no experience", "Rust - none": said of what stands before the mark, up to the next.
+# Looked for from the start of a label alone, since from each character of a long line it
 # would take the square of the line's length.
 _NO_AFTER_A_LABEL = re.compile(
     rf"(?<![^,;:|\n])([^,;:|\n]+)(?::| -) *(?:{NO_EXPERIENCE})[^,;|\n]*", re.I
@@ -69,7 +67,7 @@ def says_a_no_otherwise(line: str, own: str) -> bool:
 
 
 def _denied(own: str) -> Iterator[str]:
-    """What the text says no of: Rust in "no experience with Rust", and what is labelled so."""
+    """What the text says no of: Rust in "no experience with Rust" and in "Rust: none"."""
     for stretch in stretches(own):
         yield from _NO_AFTER_A_LABEL.findall(stretch)
         after = _NO.split(_NO_AFTER_A_LABEL.sub("", stretch), maxsplit=1)[1:]
@@ -96,7 +94,7 @@ def says_outright(line: str, own: str) -> bool:
     """Whether the line says what its source holds back, with no word that holds it back.
 
     Any of them stands for another: "Supported" for "Helped". What the source says outright in
-    another place as well is not held back. Nor is what was helped or supported, in a line that
+    another place as well is not held back, nor is what was helped or supported, in a line that
     tells of support given and of nothing else done.
     """
     if _HOLDS_BACK.search(line):

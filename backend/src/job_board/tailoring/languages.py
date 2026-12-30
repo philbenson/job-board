@@ -1,8 +1,7 @@
 """Which language a person's own text is in, as far as the check of a tailored resume asks.
 
-It asks only whether that is English, whose numbers, titles and names the check can read. What
-it cannot tell for English is another language, so that one nobody wrote a list of words for
-is held to its own words like the rest.
+What it cannot tell for English is another language, so that one nobody wrote a list of words
+for is held to its own words like the rest.
 """
 
 from collections.abc import Sequence

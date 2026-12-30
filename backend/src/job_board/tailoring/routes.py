@@ -1,16 +1,15 @@
 """``/leads/{posting_id}/resume``: ask for a resume tailored for a job, read it, change it, or
 throw it away.
 
-Invariant: one is written down only once it may be asked for: with a working key, for a
-job rated for the person, from a resume whose text they checked, with no other of theirs
-still being written, and with one left of the day's. Its run starts once it is committed.
+Invariant: one is written down only once it may be asked for (``take_resume``), and its run
+starts once that is committed.
 
-Invariant: nothing is changed or thrown away, and no change of the person's is replaced,
-on the word of a page that does not show it as it stands. So each request that would names
-the one it shows, and how often that one had been changed.
+Each request that would change one, replace it or throw it away names the one its page shows,
+and how often that one had been changed. A change of the person's is never replaced, and
+nothing is changed or thrown away, by a page that does not show it as it stands.
 
-One is of its job on every board, so whichever posting of it the path names, the answer is
-the same. Nothing here logs a resume, and a refusal quotes nothing of it.
+Whichever posting of the job the path names, the answer is the same. Nothing here logs a
+resume, and a refusal quotes nothing of it.
 """
 
 from typing import Annotated
