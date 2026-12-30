@@ -29,7 +29,7 @@ def _read(heading: str) -> str:
 
 
 def heading_in(sent: object, own: Sequence[str]) -> str | None:
-    """The heading that was sent, as the person's text or the list writes it, or None."""
+    """The heading sent, as the person's text or the list writes it. None when neither has it."""
     text = line_in(sent, longest=LONGEST_HEADING)
     if text is None:
         return None

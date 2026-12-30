@@ -1,8 +1,8 @@
 """The numbers, amounts and dates a text says, each read as one thing however it is written.
 
 "Eight" is 8, "$1.2 million" is $1.2M, "Mar 2019" is 03/2019 and "twice" is 2x. A number is
-read with all that makes it say what it says: its unit, "over" or "up to" before it, and the
-other end of its range. So 35 is not 35%, and 2019 is not 2019 to 2021.
+read with its unit, "over" or "up to" before it, and the other end of its range. So 35 is not
+35%, and 2019 is not 2019 to 2021.
 
 What is not understood is read as something of its own, which only the same words equal.
 """
@@ -21,7 +21,7 @@ NOW = "now"
 
 
 class Quantity(NamedTuple):
-    """One of them. ``first`` is a word where there is no number: "weekly", "hundreds"."""
+    """``first`` is a word where there is no number: "weekly", "hundreds"."""
 
     first: str
     last: str = ""  # the other end of a range, or ``NOW``
@@ -32,9 +32,9 @@ class Quantity(NamedTuple):
     def and_weaker(self) -> Iterator[Quantity]:
         """This one, and what a line may make of it by leaving out a part that only adds to it.
 
-        A month goes from beside its year, and "over", "at least", "early", "mid" and "late"
-        go from beside a number: what is left was said too. "Up to", "about" and "nearly"
-        stay, since without them the line says more.
+        A month goes from beside its year, and an "over" or an "early" from beside a number:
+        what is left was said too. "Up to", "about" and "nearly" stay, since without them the
+        line says more.
         """
         for bound in (self.bound, *_WEAKER_BOUNDS.get(self.bound, ())):
             for first in _less_exact(self.first):
@@ -141,8 +141,7 @@ _SPELLINGS_OF_UNITS = {
 _UNITS = {
     spelling: unit for unit, spellings in _SPELLINGS_OF_UNITS.items() for spelling in spellings
 }
-# Words for a stretch of time or for now, and counts without a number. Each says how often,
-# how long, when or how many, so it is held to the source like a number.
+# Each says how often, how long, when or how many, so it is held to the source like a number.
 _SAID_WITHOUT_A_NUMBER = {
     **{
         spelling: unit
@@ -182,7 +181,8 @@ _BOUNDS = {
     "top": "top",
     "average": "(?:an )?average of|averag(?:e|es|ed|ing)",
     "every": "every|each",
-    "last": "last|past|next",
+    "last": "last|past",
+    "next": "next",
 }
 
 _DATE = re.compile(r"\d{4}m\d\d(?:d\d\d)?")  # how a month of a year, or a day of one, is kept
@@ -214,6 +214,7 @@ _FOLD = re.compile(r"(?<=\d)[- ]?fold\b", re.I)
 _HALF = re.compile(r"\b(?:half|halved|halves|halving)\b(?:(?= an? )(?: an?))?", re.I)
 _A_HALF = "0.5"
 _ONE_OF_A_SIZE = re.compile(r"\ban? (?=(?:dozen|thousand|million|billion|trillion)\b)", re.I)
+# Not "m" alone, which may be metres or minutes. Beside a money sign it is a million.
 _LARGE = re.compile(
     r"(?<![\w.,])(\d(?:[\d,.]*\d)?)(?:(k|K|M|MM|mn|B|bn|T|tn)(?![A-Za-z])"
     r"|[- ]?(?:(?i:(dozen|thousand|million|billion|trillion))\b))"
@@ -245,17 +246,17 @@ _BOUND = re.compile(
 )
 _BOUND_BEFORE = re.compile(rf"(?<!\w)(?:{_BOUND.pattern})[ -]?(?:the )?$", re.I)
 _MINUS_BEFORE = re.compile(r"(?<=[ (])-$")
-_TO = (
-    re.compile(  # with the word for a year between them, and "to", in Chinese, Japanese and Korean
-        r"\s*[\u5e74\ub144]?\s*(?:[-~]|to|through|thru|until|till|\u81f3|\u5230|\u304b\u3089)\s*",
-        re.I,
-    )
+# "To", also in Chinese, Japanese and Korean, where the word for a year may stand before it.
+_TO = re.compile(
+    r"\s*[\u5e74\ub144]?\s*(?:[-~]|to|through|thru|until|till|\u81f3|\u5230|\u304b\u3089)\s*",
+    re.I,
 )
 _UNTIL_NOW = re.compile(
     r"\s*(?:-|to|through|until|till)\s*(?:present|now|current|today|date)\b", re.I
 )
 _SINCE_BEFORE = re.compile(r"\bsince $", re.I)
 _BETWEEN_BEFORE = re.compile(r"\bbetween $", re.I)
+# "In a week" is 1 week, and "a week" only the word.
 _WORD_FOR_TIME = re.compile(
     r"\b(?:(in|within|over|for|after|under|than|about|around|nearly|almost|just|to) (?:an?|the) )?"
     rf"({_any_of(_SAID_WITHOUT_A_NUMBER)})\b",
@@ -269,8 +270,8 @@ _WHOSE = "the|my|our|your|his|her|its|their"
 _OUT_OF = re.compile(rf" \(?(?:out )?of (?:(?:{_WHOSE}|these|those|a total of|a possible) )?", re.I)
 # These read a part of a whole too, but may find two numbers that have nothing to do with each
 # other: "trained 5 in 12 schools", "Java 8 / 11". So the first has to be the smaller, what is
-# after a slash has to be what a grade is out of, and neither form gives a line leave to count
-# anything by the first.
+# after a slash has to be what a grade is out of, and nothing is counted by the first, as the
+# bids of "3 of 12 bids" are.
 _IN = re.compile(rf" in (?:(?:{_WHOSE}) )?", re.I)
 _SLASH = re.compile(r" ?/ ?")
 _BEST_GRADES = {4, 5, 10, 20, 100}
@@ -319,9 +320,9 @@ def quantities(text: str) -> tuple[set[Quantity], str]:
 def counted(text: str, *, parts: bool = True) -> dict[str, set[str]]:
     """Each thing the text counts, by the stem of its word, and every number it is given.
 
-    In "8 senior engineers and 3 designers" the words straight after a number are counted by
-    it, up to a small word or a mark. A year counts nothing, whatever stands after it. In "3 of
-    12 bids" there are 3 bids too, unless parts are not asked for.
+    The words straight after a number are counted by it, up to a small word or a mark, as in
+    "8 senior engineers and 3 designers". A year counts nothing. In "3 of 12 bids" there are 3
+    bids too, unless ``parts`` is False.
     """
     numbers: dict[str, set[str]] = {}
     for stretch in stretches(text):
@@ -417,7 +418,6 @@ def changes_by_or_to(text: str) -> dict[tuple[str, str], set[str]]:
 
 
 def _joined(before: str, between: str) -> bool:
-    """Whether two numbers with this between them are the ends of one range."""
     if _TO.fullmatch(between):
         return True
     return between.strip() == "and" and _BETWEEN_BEFORE.search(before) is not None

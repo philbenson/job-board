@@ -1,32 +1,27 @@
 """Which posting a pasted address names, read from its text alone.
 
-Invariant: nothing here, or anywhere in the service, asks for an address a
-person pasted. The address is matched whole against the forms below, and all
-that is kept of it is which source, which board and which posting. The fetcher
-builds every address it asks for itself, from those and its own fixed hosts.
+Invariant: nothing in the service asks for an address a person pasted. All that is kept of
+it is which source, which board and which posting. The fetcher builds every address it
+asks for itself, from those and its own fixed hosts.
 
-The address is matched whole, by patterns written here: the scheme, a host out
-of a fixed list, and the path that host's source writes. No URL parser takes it
-apart: one drops tabs and line breaks, and different ones disagree about where
-a host ends. Only the query string and the fragment are cut off first, since
-neither says which job it is.
+The address is matched whole, by patterns written here, once the query string and the
+fragment are cut off, since neither says which job it is. No URL parser takes it apart:
+one drops tabs and line breaks, and different ones disagree about where a host ends.
 
-Where each form comes from, read from each source's public boards in December
-2026:
+The forms are as each source's public boards wrote them in December 2026:
 
 - Greenhouse writes ``job-boards.greenhouse.io/<board>/jobs/<number>``, and
-  ``boards.greenhouse.io`` redirects there. Its European boards have the same
-  two hosts under ``eu.greenhouse.io``, and the same one API answers for them.
-- Lever writes ``jobs.lever.co/<site>/<id>``, with ``/apply`` for the form. Its
-  European sites, on ``jobs.eu.lever.co``, are refused by name: the fetcher asks
-  Lever's main API alone, which does not know them, and where it knows the same
-  name it can be another company.
-- Ashby writes ``jobs.ashbyhq.com/<name>/<id>``, with ``/application`` for the
-  form.
+  ``boards.greenhouse.io`` redirects there. Its European boards have the same two hosts
+  under ``eu.greenhouse.io``, and the same one API answers for them.
+- Lever writes ``jobs.lever.co/<site>/<id>``, with ``/apply`` for the form. Its European
+  sites, on ``jobs.eu.lever.co``, are refused by name: the fetcher asks Lever's main API
+  alone, which does not know them, and where it knows the same name it can be another
+  company.
+- Ashby writes ``jobs.ashbyhq.com/<name>/<id>``, with ``/application`` for the form.
 
-Greenhouse and Ashby answer a board's name in any letter case, so it is kept in
-lower case and two spellings are one board. Lever does not: a name or an id in
-another case names nothing there.
+Greenhouse and Ashby answer a board's name in any letter case, so it is kept in lower
+case and two spellings are one board. Lever does not: a name or an id in another case
+names nothing there.
 """
 
 import re
@@ -41,13 +36,12 @@ RefusalReason = Literal["too-long", "employer-page", "european-lever", "not-a-jo
 # Longer than any job's address with the tracking a campaign adds to it.
 LONGEST_ADDRESS = 2048
 
-# A board's name as the fetcher's settings take one, by ``boardName`` in
-# fetcher/internal/settings/settings.go: a test compares them. No name begins with
-# a dot, so none is "." or "..", and it stays one segment of the address the
-# fetcher asks for. The fetcher does not check a link's board again.
+# The names that ``boardName`` in fetcher/internal/settings/settings.go takes: a test
+# compares them, since the fetcher does not check a link's board again. None begins with a
+# dot, so none is "." or "..", and it stays one segment of the address the fetcher asks for.
 BOARD = r"(?P<board>[A-Za-z0-9][A-Za-z0-9._-]{0,99})"
 UUID = r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
-# A Greenhouse number, positive and without leading zeros, so one job has one spelling.
+# Positive and without leading zeros, so one Greenhouse job has one spelling.
 NUMBER = r"[1-9][0-9]{0,18}"
 
 
@@ -61,8 +55,6 @@ class AddressRefused(Exception):
 
 @dataclass(frozen=True)
 class PostingAddress:
-    """One posting on one board of one source, as the postings table names it."""
-
     source: LinkSource
     board: str
     external_id: str
@@ -70,8 +62,6 @@ class PostingAddress:
 
 @dataclass(frozen=True)
 class _Form:
-    """One source's job address: its exact hosts, and the path after them."""
-
     source: LinkSource
     hosts: tuple[str, ...]
     path: re.Pattern[str]
@@ -116,7 +106,6 @@ GREENHOUSE_NUMBER = re.compile(r"[?&]gh_jid=[0-9]")
 
 
 def read_address(pasted: str) -> PostingAddress:
-    """The posting ``pasted`` names, or ``AddressRefused`` saying why it names none."""
     if len(pasted) > LONGEST_ADDRESS:
         raise AddressRefused("too-long")
     text = pasted.strip()

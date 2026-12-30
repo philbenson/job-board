@@ -1,9 +1,8 @@
 """What the interview's routes answer: its status and conversation, read from the saved steps.
 
-Invariant: an answer quotes only what the interviewer and the person said, the
-service's own notices and the names of the sections saved. The opening
-message, the profile sent along with an answer and the tools' answers to the
-model never appear in it.
+Invariant: an answer quotes only what the interviewer and the person said, the service's own
+notices and the names of the sections saved. The opening message, the profile sent along
+with an answer and the tools' answers to the model never appear in it.
 """
 
 from dataclasses import dataclass, field
@@ -84,10 +83,9 @@ async def found_interview(
 ) -> Found | None:
     """The interview's row and its thread's last saved step, or None when there is none.
 
-    The row is read on both sides of the snapshot, so a run that took the claim
-    while the steps were read shows as running rather than its half-made step
-    as the interview's state. A run that both started and ended between the
-    two row reads, a few milliseconds apart, is not seen.
+    The row is read on both sides of the snapshot, so a run that took the claim while the
+    steps were read shows as running, not its half-made step as the interview's state. A run
+    that both started and ended in the few milliseconds between is not seen.
 
     It ends the session's transaction, so a lock taken before it is let go.
     """
@@ -100,8 +98,8 @@ async def found_interview(
     ).one_or_none()
     if before is None:
         return None
-    # The saver has connections of its own. Where they keep this read waiting, one
-    # held here as well would be taken from every other route.
+    # The saver has connections of its own. This session's is given back before the wait for
+    # one of those, so that another route can use it.
     await session.commit()
     snapshot = await interview_graph.aget_state(thread_config(before.thread_id))
     after = (
@@ -127,7 +125,6 @@ async def found_interview(
 
 
 def _waiting_on(snapshot: StateSnapshot) -> str | None:
-    """The question a thread paused at ``ask`` waits on, or None for a thread not paused there."""
     if snapshot.next != ("ask",) or not snapshot.interrupts:
         return None
     question = snapshot.interrupts[0].value
@@ -137,15 +134,12 @@ def _waiting_on(snapshot: StateSnapshot) -> str | None:
 def status_of(found: Found) -> tuple[InterviewStatus, RunFailure | None, str | None]:
     """The interview's status, with its failure when failed and its question when waiting.
 
-    A recorded failure comes before a pause at ``ask``: a run that failed in
-    that node, after its answer arrived, leaves the thread paused there with
-    the answer saved beside the pause, where no read of the steps shows it. A
-    retry goes on with that answer; a second answer would be dropped for it,
-    unseen. A claim nobody let go of may hide the same, from a run that could
-    not record its failure either, so it too is a failure. Where such a run had
-    taken no answer, a retry comes back to the same question and asks the model
-    nothing. A thread neither paused nor ended, with no failure recorded,
-    belongs to a run that stopped without releasing its claim.
+    A recorded failure comes before a pause at ``ask``: a run that failed in that node, after
+    its answer arrived, leaves the thread paused there with the answer saved beside the pause,
+    where no read of the steps shows it. A retry goes on with that answer, while a second
+    answer would be dropped for it, unseen. A claim nobody let go of may hide the same, so it
+    too is a failure. Where such a run had taken no answer, a retry comes back to the same
+    question and asks the model nothing.
     """
     if found.running:
         return "running", None, None
@@ -159,6 +153,8 @@ def status_of(found: Found) -> tuple[InterviewStatus, RunFailure | None, str | N
         return "finished", None, None
     if ended == "stopped":
         return "stopped", None, None
+    # A thread neither paused nor ended, with no failure recorded, belongs to a run that
+    # stopped without releasing its claim.
     return "failed", "interrupted", None
 
 
@@ -182,7 +178,9 @@ def _entries(messages: list[AnyMessage]) -> list[Entry]:
 def interview_answer(
     found: Found | None, missing: list[Missing], *, started: bool = False
 ) -> Interview:
-    """The interview as the routes answer it; ``started`` for a run a route has just started."""
+    """``started`` is for a run a route has just started, after ``found`` was read, and shows
+    the interview as running whatever ``found`` says.
+    """
     values = {} if found is None else found.snapshot.values
     if started:
         status, failure, question = "running", None, None

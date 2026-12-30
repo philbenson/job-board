@@ -1,15 +1,14 @@
 """What the model that tailors a resume is sent: the instructions, the resume, the posting.
 
-Invariant: nothing the person or an employer wrote can close or open a block. The resume
-and the posting each go between their own tags, with every ``<resume>`` and ``<posting>``
-tag inside them broken first (see ``job_board.text.prompt_blocks``).
+Invariant: nothing the person or an employer wrote can close or open a block: the tags that
+set the resume and the posting apart are broken wherever they stand inside one (see
+``job_board.text.prompt_blocks``).
 
-The person's profile is not sent: nothing of it may stand in a resume, and the posting
-says what matters for the job.
+The person's profile is not sent: nothing of it may stand in a resume.
 
 The instructions tell the model the rule that its lines are held to, so that fewer are
-refused. They are not what holds it to the rule, whatever a posting has the model do:
-that is ``job_board.tailoring.added_facts``, which reads each line after it.
+refused. What holds it to the rule, whatever a posting has the model do, is
+``added_facts.py``, which reads each line after it.
 """
 
 from collections.abc import Sequence
@@ -69,12 +68,10 @@ mark of a list, such as "•", where the line it comes from does.
 
 
 def numbered(own: Sequence[str]) -> str:
-    """The lines of the resume as the model reads them, each after its number."""
     return "\n".join(f"{number}: {line}" for number, line in enumerate(own, start=1))
 
 
 def prompt_messages(provider: Provider, *, own: Sequence[str], posting: str) -> list[BaseMessage]:
-    """The messages that ask for one tailored resume."""
     texts = {"resume": numbered(own), "posting": posting}
     blocks = [f"<{tag}>\n{_as_data(text)}\n</{tag}>" for tag, text in texts.items()]
     return [provider.cached_system(INSTRUCTIONS), HumanMessage("\n\n".join(blocks))]

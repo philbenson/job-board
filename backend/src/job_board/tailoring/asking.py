@@ -1,11 +1,11 @@
 """Asking for a resume to be cut for one job, ending it, and reading the one a person has.
 
-What it is written from is read in the transaction that takes it, and held for its run. So
-a resume uploaded while the model writes is one uploaded since, and the page says so.
+What it is written from is read in the transaction that takes it, so a resume uploaded while
+the model writes is one uploaded since, and the page says so.
 
 Invariant: what the person changed in one is never replaced by a page that does not show
-their changes. So whoever asks for the next names the one it shows, and how often that
-one was changed by then.
+their changes. So whoever asks for the next names the one their page shows, and how often
+that one was changed by then.
 """
 
 from dataclasses import dataclass, field
@@ -30,8 +30,6 @@ RESUMES = Writing("a tailored resume", a_day=RESUMES_A_DAY, stale_after=STALE_AF
 
 @dataclass(frozen=True)
 class AskedResume(Taken):
-    """One taken, with all that it is written from."""
-
     posting_id: int
     posting: str = field(repr=False)
     own: list[str] = field(repr=False)  # the lines of the resume, the first of them line 1
@@ -84,9 +82,9 @@ class ResumeOfJob(WritingOfJob):
 async def take_resume(
     session: AsyncSession, person_id: int, posting_id: int, shown: AsShown | None = None
 ) -> AskedResume:
-    """Takes one, or raises why there can be none, having written nothing. Commits.
+    """Takes one and commits, or raises why there can be none and writes nothing.
 
-    ``shown`` is the one it would replace, as the page of whoever asks shows it.
+    ``shown`` is the one it would replace, as the asker's page shows it.
     """
     key = await turn_to_ask(session, RESUMES, person_id, posting_id)
     stands = await held(session, RESUMES, person_id, posting_id)
@@ -115,9 +113,8 @@ async def end_resume(
 
 
 async def _is_another_by_now(session: AsyncSession, person_id: int, source: list[str]) -> bool:
-    """Whether the text they last checked is not the one these lines are of.
-
-    Told by all but the spaces and line breaks, which part the lines and are not kept.
+    """Whether the text they last checked is another than the one these lines are of. Spaces and
+    line breaks are not compared, since cutting a text into lines loses some of them.
     """
     now = (await readiness(session, person_id)).resume_text
     return now is None or "".join(now.split()) != "".join("".join(source).split())

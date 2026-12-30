@@ -1,14 +1,11 @@
 """``/leads/{posting_id}/brief``: ask for a brief about a job, read it, or throw it away.
 
-Invariant: a brief is written down only once it may be asked for: with a working key,
-about a job rated for the person, from a resume whose text they checked, with no other
-of theirs still being written, and with one left of the day's. Its run starts once it
-is committed.
+Invariant: a brief is written down only once it may be asked for (``take_brief``), and its
+run starts once that is committed.
 
-A brief is of its job on every board, so whichever posting of it the path names, the
-answer is the same. It is thrown away by its own number as well, since a page left open
-may show one that was written again since. Nothing here logs a brief, and a refusal
-quotes nothing of it.
+Whichever posting of the job the path names, the answer is the same. A brief is thrown
+away by its own number as well, since a page left open may show one that was written again
+since. Nothing here logs a brief, and a refusal quotes nothing of it.
 """
 
 from typing import Annotated
