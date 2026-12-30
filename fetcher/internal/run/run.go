@@ -89,8 +89,9 @@ type Runner struct {
 //   - It records which boards the settings name, and reads each of them.
 //   - It reads the links from the database, now and not at the start, since a
 //     link may be removed in the minutes the boards take.
-//   - It closes the postings of the boards whose last link went, before it reads
-//     any linked board, so that a run whose time ends among those has done it.
+//   - It closes the postings of the boards that nothing names since their last
+//     link went, before it reads any linked board, so that a run whose time ends
+//     among those has done it.
 //   - It reads the boards that only links people pasted name. Sources must hold
 //     every source a link can name, with no boards if the settings name none on
 //     it.
@@ -233,9 +234,9 @@ func (r *Runner) board(ctx context.Context, source Source, board string, linked 
 	case err != nil:
 		record.Outcome, record.Failure = store.Failed, failure(ctx, err)
 	case record.Counts.Seen == 0:
-		// The source listed nothing and said no other posting is open. That
-		// closes every posting of the board, so the record tells it from a board
-		// that was read.
+		// The source listed nothing and said no other posting is open. From a
+		// feed that lists every open posting that closes them all, so the record
+		// tells it from a board that was read.
 		record.Outcome = store.Empty
 	}
 	record.FinishedAt = time.Now()

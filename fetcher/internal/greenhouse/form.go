@@ -51,9 +51,9 @@ func (c Client) Form(ctx context.Context, board, id string) (*form.Counts, error
 	return countForm(body), nil
 }
 
-// countForm is nil for an answer that is not in the documented shape. One with a
-// question that does not say whether it is required counts as such: taking the
-// question for optional could make the form look shorter than it is.
+// countForm is nil for an answer that is not in the documented shape, and for one
+// with a question that does not say whether it is required: taking that question
+// for optional could make the form look shorter than it is.
 func countForm(body []byte) *form.Counts {
 	var decoded jobForm
 	if json.Unmarshal(body, &decoded) != nil {

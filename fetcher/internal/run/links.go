@@ -55,10 +55,10 @@ func (r *Runner) linkedBoards(ctx context.Context, sources []Source, linked []st
 	return heldUp
 }
 
-// closeLeftBoards closes the open postings of every board whose last link went,
-// since no run reads it again and nothing else ever would. It reports whether
-// every one was closed. Once ctx has ended it tries no other, and one line says
-// how many are left for a later run.
+// closeLeftBoards closes the open postings of every board that the settings do
+// not name and whose last link went, since no run reads it again and nothing else
+// ever would. It reports whether every one was closed. Once ctx has ended it
+// tries no other, and one line says how many are left for a later run.
 //
 // A board that only the settings named, and have lost, keeps its postings, since
 // that may be a mistake. So does one that a link named too, if a reading of it
