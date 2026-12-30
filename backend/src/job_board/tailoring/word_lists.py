@@ -58,6 +58,14 @@ TITLE_WORDS = CREDENTIALS | frozenset(
 DEGREES_WRITTEN_SHORT = frozenset(
     separate("ba bs bsc bba bcom beng bfa ma ms msc mcom meng mfa mphil llb llm md jd edd dphil")
 )
+# An "ms" that is no degree, as in "40 ms", "Ms. Rivera" and "MS Excel". One before "in" is a
+# degree in small letters too, "ms in physics", unless a number stands before it. "MS Project" is
+# left out, since it may open "MS Project Management".
+MS_BUT_NO_DEGREE = (
+    r"(?<=\d[ -])ms\b|\b[Mm]s\b(?! in\b)"
+    r"|\bMS(?=[ -](?i:access|azure|excel|office|outlook|powerpoint|sharepoint|sql|teams|visio"
+    r"|windows|word)\b)"
+)
 
 # Words that lower the title beside them, so that a line which leaves one out raises the person:
 # "assistant manager", "assistant to the president", "engineer intern", "PhD candidate".

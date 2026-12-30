@@ -13,6 +13,7 @@ from job_board.tailoring.word_lists import (
     DEGREES_WRITTEN_SHORT,
     LOWERED_IN_CHINESE,
     LOWERS_A_TITLE,
+    MS_BUT_NO_DEGREE,
     NOT_HELD_YET,
     OF_SOMEBODY_ELSE,
     SAID_ANYWHERE,
@@ -20,7 +21,7 @@ from job_board.tailoring.word_lists import (
 )
 from job_board.tailoring.wording import stretches, words_of
 
-# Each title of a text, without its "s", and what lowers it: a set of words for each place it
+# Each title of a text, in the singular, and what lowers it: a set of words for each place it
 # stands in, with the same one kept once.
 type Lowered = dict[str, set[frozenset[str]]]
 
@@ -29,6 +30,7 @@ _SOMEBODY_ELSES = "somebody else's"
 _TITLES = TITLE_WORDS | DEGREES_WRITTEN_SHORT
 _HELD_LATER = CREDENTIALS | DEGREES_WRITTEN_SHORT
 _TOKEN = re.compile(r"\w+|[^\w\s]")
+_MS_BUT_NO_DEGREE = re.compile(MS_BUT_NO_DEGREE)
 _NOT_HELD_YET = re.compile(NOT_HELD_YET)
 _OF_SOMEBODY_ELSE = re.compile(
     rf"{OF_SOMEBODY_ELSE}.*?(?=\b(?:as|at|for|in|on|to|that|where|which|while|who)\b|[^\w\s-]|$)"
@@ -62,8 +64,13 @@ def lowered_titles(own: str) -> Lowered:
     """Each title of the person's own text, with the words that lower it wherever it stands."""
     lowered: Lowered = {}
     for title, by in _titles_in_place(own):
-        lowered.setdefault(title.removesuffix("s"), set()).add(by)
+        lowered.setdefault(_in_the_singular(title), set()).add(by)
     return lowered
+
+
+def _in_the_singular(word: str) -> str:
+    """The word without the "s" of a plural. The one of "MS" and "BS" is their own."""
+    return word if word in _TITLES else word.removesuffix("s")
 
 
 def _lowering_words(line: str) -> set[str]:
@@ -75,7 +82,7 @@ def _lowering_words(line: str) -> set[str]:
 
 def _titles_in_place(text: str) -> Iterator[tuple[str, frozenset[str]]]:
     """Each word of a title, and the words that lower it where it stands."""
-    for stretch in stretches(text):
+    for stretch in stretches(_MS_BUT_NO_DEGREE.sub("", text)):
         stretch = re.sub(r"'s?\b|(?<=\w)-(?=\w)", " ", " ".join(stretch.casefold().split()))
         yield from ((title, frozenset({by} - {""})) for by, title in _IN_CHINESE.findall(stretch))
         found = list(_TOKEN.finditer(stretch))
@@ -86,7 +93,7 @@ def _titles_in_place(text: str) -> Iterator[tuple[str, frozenset[str]]]:
             at for span in _OF_SOMEBODY_ELSE.finditer(stretch) for at in range(*span.span())
         }
         for at, token in enumerate(tokens):
-            title = token if token in _TITLES else token.removesuffix("s")
+            title = _in_the_singular(token)
             if title not in _TITLES:
                 continue
             by = before[at] | after[at]

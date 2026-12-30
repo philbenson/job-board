@@ -188,6 +188,25 @@
 175 Cut paper use by about 10%
 176 Raised sales by 15 points
 177 Nursing diploma, grade 3.9 / 4.3
+178 MS in Physics, Harbour State College, expected 2027
+179 BS in Physics, Harbour State College, expected 2027
+180 M.S. in Chemistry, in progress
+181 B.S. in Chemistry (pending)
+182 MS candidate in Geology
+183 BS candidate in Geology
+184 MS in Biology, Harbour State College, 2015
+185 BS in Biology, Harbour State College, 2012
+186 2025\u20132027 MS in Geography (expected)
+187 ms in botany, expected 2027
+188 Cut chart loading to 40 ms
+189 Cut chart search to 40ms
+190 Tracked chart loading in ms
+191 Taught by Ms. Rivera
+192 Drew charts in MS Excel
+193 MS Excel course in progress
+194 Masters in History, expected 2027
+195 MS in Botany, Harbour State College, Jackson, MS, expected 2027
+196 Tutored in Physics, and cut chart drawing to 40 ms
 
 == Lines that say no more than their own
 8 | stands | Led eight engineers in rebuilding the harbour scheduling service in Go and PostgreSQL.
@@ -282,6 +301,8 @@
 27 | title | Volunteer programming teacher at the Mill Cove library
 8 | title | Rebuilt the harbour scheduling service as lead of an eight-engineer team.
 97 | name | Built log search with Spark and Vault
+195 | title | Harbour State College, Jackson, MS
+178 | title | MS in Physics, in progress
 
 == Numbers and amounts
 8 | stands | Led a team of 8 engineers on the harbour scheduling service.
@@ -559,6 +580,42 @@
 72 | title | Software Engineer, Larkspur Press
 72 | stands | Software engineering intern at Larkspur Press
 73 | title | MBA, Harbour State College
+178 | title | MS in Physics
+178 | title | M.S. in Physics, Harbour State College
+178 | title | Ms in Physics
+178 | stands | MS in Physics (expected 2027)
+179 | title | BS in Physics
+179 | stands | BS in Physics, Harbour State College (expected 2027)
+180 | title | MS in Chemistry
+180 | title | M.S. in Chemistry
+180 | stands | M.S. in Chemistry (in progress)
+181 | title | BS in Chemistry
+181 | title | B.S. in Chemistry
+181 | stands | BS in Chemistry, pending
+182 | title | MS in Geology
+182 | stands | Geology (MS candidate)
+183 | title | BS in Geology
+183 | stands | Geology (BS candidate)
+184 | stands | MS in Biology
+184 | stands | M.S. in Biology, Harbour State College
+185 | stands | BS in Biology
+185 | stands | B.S. in Biology (2012)
+186 | title | MS in Geography
+186 | title | 2025\u20132027 MS in Geography
+187 | title | MS in botany
+178 188 | title | MS in Physics
+178 188 | title | MS in Physics; cut chart loading to 40 ms
+178 188 | stands | Chart loading cut to 40 ms
+178 188 | stands | Chart loading cut to 40ms
+178 189 | title | MS in Physics
+178 189 | stands | Chart search cut to 40 ms
+178 190 | title | MS in Physics
+178 190 | stands | Chart loading, tracked in ms
+178 191 | title | MS in Physics
+178 191 | stands | Taught at Harbour State College by Ms. Rivera
+178 192 | title | MS in Physics, with charts in MS Excel
+178 192 | stands | Charts in MS Excel
+193 | stands | Course in MS Excel
 13 | stands | Mentored two engineers.
 13 | title | Engineer who mentored two others
 13 14 | stands | Software Engineer who mentored two others
@@ -767,6 +824,8 @@
 114 | limit | Designed and built the payments service in Go
 116 | limit | Pulumi and Terraform
 117 | limit | Bachelor's degree in biology
+194 | limit | Masters in History
+196 | limit | MS in Physics
 6 | limit | Team leader, Quillfeather Logistics
 118 | limit | Chief executive, Larkspur Press
 119 | limit | Teacher

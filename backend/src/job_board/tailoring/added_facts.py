@@ -112,7 +112,7 @@ def added_fact(line: str, source: Source, *, in_english: bool) -> Added | None:
         return "unread"
     if any(word in TITLE_WORDS and word not in source.titles for word in titles_of(words)):
         return "title"
-    if raises_a_title(rest, source.lowered_titles):
+    if raises_a_title(_as_written(line), source.lowered_titles):
         return "title"
     if any(not _may_be_named(word, at, source) for word, at in _words_in_place(rest)):
         return "name"
@@ -140,7 +140,7 @@ class Source:
         readings = unbroken(plain(written_out(own), keep_case=True))
         self.with_capitals = [on_one_line(reading) for reading in readings]
         self._folded = [reading.casefold() for reading in self.with_capitals]
-        self.plain = unbroken(plain(_with_dashes(written_out(own)), keep_case=True))[0]
+        self.plain = _as_written(own)
         self.words = [word for reading in self.with_capitals for word in words_of(reading)]
         words = [word.casefold() for word in self.words]
         self.titles = set(titles_of(words))
@@ -197,6 +197,11 @@ class Source:
             return any(self.holds(form.casefold()) for form in forms)
         spellings = [spelling for form in forms for spelling in (form.capitalize(), form.upper())]
         return any(holds(text, spelling) for text in self.with_capitals for spelling in spellings)
+
+
+def _as_written(text: str) -> str:
+    """The text as plain text that keeps its numbers and capitals."""
+    return plain(_with_dashes(written_out(text)), keep_case=True)
 
 
 def _with_dashes(text: str) -> str:
