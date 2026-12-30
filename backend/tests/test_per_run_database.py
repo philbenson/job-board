@@ -17,6 +17,20 @@ NAME = re.compile(r"job_board_test_\d{14}_[0-9a-f]+")
 SWEPT = "job_board_sweep_test_"
 
 
+@pytest.fixture
+def nobody_else_sweeps() -> Iterator[None]:
+    """Waits for the other runs of the tests that plant databases under the one prefix.
+
+    Each would drop what another has planted. The server ends the lock with its
+    session, so a run that is killed holds up none.
+    """
+    admin = create_engine(server_url())
+    with admin.connect() as connection:
+        connection.execute(text("SELECT pg_advisory_lock(hashtext(:name))"), {"name": SWEPT})
+        yield
+    admin.dispose()
+
+
 @contextmanager
 def databases(server: URL, names: list[str]) -> Iterator[None]:
     """Create databases by name for a test, and drop whatever is left of them after."""
@@ -67,6 +81,7 @@ def connected(server: URL, name: str) -> Iterator[Connection]:
         engine.dispose()
 
 
+@pytest.mark.usefixtures("nobody_else_sweeps")
 def test_drops_databases_older_than_a_day_that_nothing_is_connected_to() -> None:
     server = server_url()
     old = STALE_AFTER + timedelta(hours=1)
@@ -81,6 +96,7 @@ def test_drops_databases_older_than_a_day_that_nothing_is_connected_to() -> None
         assert session.execute(text("SELECT 1")).scalar_one() == 1
 
 
+@pytest.mark.usefixtures("nobody_else_sweeps")
 def test_a_session_that_connects_as_its_old_database_is_dropped_keeps_it() -> None:
     """PostgreSQL then refuses the drop, after waiting some seconds, and the run goes on."""
     server = server_url()
