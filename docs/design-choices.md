@@ -72,10 +72,10 @@ This page is for someone who reads the code and asks why it is that way. Each ch
 
 **A tailored resume refused when in doubt.** One made-up line can cost a person the job, so plain code has the last word on each line, and a wrong refusal costs little, since the person's own line stands there instead. A second model could judge meaning too, but it could be wrong in the same way, and the person would pay for it. This gives up some good lines:
 
-- About one in six of the honest rewordings written to try it are refused, most over a number or a name put another way, such as "Golang" for "Go" or the later of two years given alone.
+- Some of the honest rewordings written to try it are refused, most over a number or a title put another way, such as the later of two years given alone, or "lead of an eight-engineer team" for "led a team of eight engineers".
 - In a resume that is not in English, each line can only be cut and moved.
 
-There are three exceptions, where a wrong refusal was judged the worse of the two. A line may leave out a word such as "helped" if it has another word like it, such as "supported", even when that one is about something else. A line may turn "helped 70 customers" into "support for 70 customers" or "served 70 customers", which hold back less, if it tells of nothing else. And the check knows only some of the ways to write that a degree, a title or an employer is not the person's, so the page asks them to look for those. [Tailored resumes](what-it-does.md#tailored-resumes) has examples of all three.
+It lets three kinds of line through on purpose, where a wrong refusal was judged the worse of the two: [Tailored resumes](what-it-does.md#tailored-resumes) has them, with examples.
 
 ### What an obeyed posting can do
 
