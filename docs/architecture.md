@@ -1,6 +1,6 @@
 # How the parts fit together
 
-This page is for someone about to read the code. It says what each part of the job board is, what it hands to the next one, and what starts it. Then it says how the parts of the backend's own code [may use each other](#inside-the-backend).
+This page is for someone about to read the code. [The glossary](glossary.md) has the words that mean something of their own here, such as lead, board and writing. The page says what each part of the job board is, what it hands to the next one, and what starts it. Then it says how the parts of the backend's own code [may use each other](#inside-the-backend).
 
 ```
                     Clerk, which keeps the accounts
@@ -94,7 +94,7 @@ The code is of four kinds:
   3. what the service is about, such as which postings are one job
   4. what asking a model takes, such as counting what was used
 - **Web files** answer requests. They are kept apart so that what a part does can be used without a request, as the scheduled functions use `scoring`.
-  - A web file is one that imports FastAPI, or any file of `web`, which holds what every route relies on, such as who is signed in.
+  - A web file is one that imports FastAPI, or any file of `web`, which holds what the routes of several features share, such as who is signed in.
   - The files of `web` import only the ground and each other. Any other web file belongs to a feature or to shared code, and imports what that may, and `web` as well.
   - Only a web file or a start imports a web file, and only `app.py` imports one that makes a router.
 - **Starts** are run by themselves: `app.py`, the commands, the scheduled functions, the evaluation and a few modules. Routers aside, they may import anything, and only a start imports one.
@@ -109,13 +109,12 @@ Each table has one owner, which answers what others ask about it. That is the pa
 
 Another part asks the owner, by calling one of its functions, or by joining on a condition that it offers. A part whose statement has to join the tables of several owners, as the list of leads does, may read them itself, and the test names it with the reason. One shared part, `duplicates`, reads the tables of several features for all the others, to say which postings a rating, a mark or a writing covers. Never replace one statement with one for each lead in order to keep this rule.
 
-Naming `Person` only as the type of the signed-in person does not count as using the table.
+The table of people, `Person`, is the exception. Its owner is `web`, which only a web file or a start may import, so the rest of the code reads that table itself, and the test names what does. Naming `Person` only as the type of the signed-in person does not count as using the table.
 
 `backend/tests/test_who_reads_which_table.py` holds this rule, and names each table's owner. It does not tell reading from writing, and it does not see the fetcher.
 
 ## Where to read next
 
-- [The glossary](glossary.md) has the words that mean something of their own here, such as lead, board and writing.
 - [The backend](../backend/README.md), [the fetcher](../fetcher/README.md), [the web app](../frontend/README.md) and [the scheduled functions](../infra/README.md) each have a page of their own.
 - [Design choices](design-choices.md) says why the parts are as they are.
 - [Changing the code](changing-the-code.md) gives the rules each package of the backend holds to, and every place to touch when you add something.

@@ -33,7 +33,7 @@ Each package holds to a few rules, and some have no test behind them.
 It goes in the part whose job it does. [Inside the backend](architecture.md#inside-the-backend) says how the parts may use each other, and two tests hold it.
 
 - **What answers a request** goes in a file of its own, such as `routes.py`, and what the request does in another. Then other code can import the second.
-- **What every route relies on** goes in `web`, and what reads or measures plain text goes in `text`. The `__init__.py` of each says what belongs there.
+- **What the routes of several features share** goes in `web`, and what reads or measures plain text goes in `text`. The `__init__.py` of each says what belongs there.
 - **What two features need** goes in shared code. If one feature really builds on another, add the two to `TIES` in `tests/test_who_imports_whom.py`: first the one that imports, then the one it imports, with a reason that explains it to a newcomer.
 - **A new package, or a new module directly under `job_board/`**, goes in a list of that test, which fails until it does:
   - `FEATURES` for a feature
@@ -92,7 +92,7 @@ A brief is one kind, a tailored resume the other.
 8. **The sentences that name each kind**, in these places:
    - in `frontend/src/components/`: `WhatALimitStops` in `KeyStepParts.tsx`, `dailyLimit` in `ModelKeyPanel.tsx`, and what `DeleteMyDataPanel.tsx` and `ResumePanel.tsx` say is kept;
    - [personal data](personal-data.md): what is kept, the copies of the resume, and what is sent to a model;
-   - [what the job board does](what-it-does.md), [how the parts fit together](architecture.md), the table of packages in [the backend's page](../backend/README.md#the-packages), [the web app's page](../frontend/README.md) and the [front page](../README.md).
+   - [what the job board does](what-it-does.md), [how the parts fit together](architecture.md), the table of packages in [the backend's page](../backend/README.md#the-packages), [the web app's page](../frontend/README.md), [the glossary](glossary.md) and the [front page](../README.md).
 
 Nothing notices when step 3, 6, 7 or 8 is missing.
 
@@ -152,6 +152,7 @@ A stored profile is read through today's rules, and one value they refuse makes 
 | `infra/app/tests/app.tftest.hcl` | its setting, in the values and the map of `every_list_reaches_the_fetcher`, and in the text of `ALL_LISTS` that `jobicy_alone_is_enough_for_the_fetcher_to_read` expects | those two tests fail |
 | the messages beside `ALL_LISTS` and `every_list`, which say what to set when nothing is | its setting | nothing notices |
 | the [front page](../README.md), [getting started](getting-started.md), [the fetcher's page](../fetcher/README.md) and the table of variables in [the scheduled functions](../infra/README.md#5-github) | the sentences that name every source or its setting; the fetcher's page also says what each source gives and the order of a run | nothing notices |
+| *Source* and *Board* in [the glossary](glossary.md) | its name, and what one board of it is | nothing notices |
 | [what the job board does](what-it-does.md), and `changed_since_rated` in `leads.py` | the sentences saying that Greenhouse alone publishes its forms, and alone dates a posting's change, if this source does either | nothing notices |
 
 If a person can paste a link to it, there is more:
