@@ -15,8 +15,7 @@ import (
 // characters. The whole of them is in the description.
 const maxPayWords = 300
 
-// job is the part of one posting in the API's list that the fetcher reads;
-// every other field is ignored.
+// job is the part of one posting that the fetcher reads.
 type job struct {
 	ID         string `json:"id"`
 	Text       string `json:"text"` // the title
@@ -43,8 +42,8 @@ type job struct {
 	SalaryDescriptionPlain string `json:"salaryDescriptionPlain"` // the same without its tags
 }
 
-// Decode reads a board's feed and checks every posting in it. An empty list is
-// a board with no open postings, not an error.
+// Decode reads a board's feed and checks every posting in it. An empty list is a
+// board with no open postings, not an error.
 func Decode(body []byte) ([]posting.Posting, error) {
 	jobs := feed.List[job]{Check: job.posting}
 	if err := json.Unmarshal(body, &jobs); err != nil {
@@ -53,13 +52,11 @@ func Decode(body []byte) ([]posting.Posting, error) {
 	return jobs.Postings()
 }
 
-// posting is the check feed.List makes of each job: the id must have the
-// shape of one, the title not be empty, the hostedUrl be an absolute http or
-// https URL, and any createdAt be a time the backend can read back.
+// posting is the check feed.List makes of each job.
 //
-// createdAt is when the posting was made, which the API gives and no time of
-// publishing: a posting drafted long before it was published looks that much
-// older than it is. Nothing says when it last changed, nor the company's name.
+// createdAt is when the posting was made. The API gives no time of publishing, so
+// a posting drafted long before it was published looks that much older than it
+// is. Nothing says when it last changed, nor the company's name.
 func (j job) posting() (posting.Posting, string) {
 	if !feed.IsTextID(j.ID) {
 		return posting.Posting{}, "id"
@@ -89,8 +86,8 @@ func (j job) posting() (posting.Posting, string) {
 	return checked, ""
 }
 
-// content is the description's parts as one HTML string, in the order Lever's
-// own page shows them. It is still untrusted.
+// content is the description's parts as one HTML string, in the order Lever's own
+// page shows them. It is still untrusted.
 func (j job) content() string {
 	var whole strings.Builder
 	whole.WriteString(j.Description)
@@ -102,9 +99,9 @@ func (j job) content() string {
 	return whole.String()
 }
 
-// pay is the range in words. With no bound it is the start of the company's
-// own words on pay, on one line: they also close the description, where a
-// reader of a long one may never come to them.
+// pay is the range in words. With no bound it is the start of the company's own
+// words on pay, which otherwise only close the description, where a reader of a
+// long one may never come to them.
 func (j job) pay() string {
 	// The interval reads "per-year-salary" or "per-hour-wage".
 	interval := strings.TrimSuffix(strings.TrimSuffix(j.SalaryRange.Interval, "-salary"), "-wage")
@@ -117,8 +114,8 @@ func (j job) pay() string {
 }
 
 // workplace reads both spellings of on-site: the API's documentation gives
-// on-site (read on 2026-12-24) and its answers say onsite. "unspecified", and a
-// word not known here, are a workplace the source did not say.
+// on-site (read on 2026-12-24) and its answers say onsite. Any other word is a
+// workplace the source did not say, as "unspecified" is.
 func workplace(said string) posting.Workplace {
 	switch strings.ToLower(said) {
 	case "remote":

@@ -12,8 +12,8 @@ import (
 	"github.com/philbenson/job-board/fetcher/internal/store"
 )
 
-// Clients is one client for each source. One given no address asks nobody, so
-// a test that forgets one fails instead of asking the source itself.
+// Clients is one client for each source. One given no address asks nobody, so a
+// test that forgets one fails instead of asking the source itself.
 type Clients struct {
 	Greenhouse greenhouse.Client
 	Lever      lever.Client
@@ -21,8 +21,7 @@ type Clients struct {
 	Jobicy     jobicy.Client
 }
 
-// Public is the clients that ask the sources themselves, for the programs and
-// never for a test.
+// Public is the clients that ask the sources themselves, never for a test.
 func Public() Clients {
 	return Clients{
 		Greenhouse: greenhouse.Client{BaseURL: greenhouse.PublicURL},
@@ -32,10 +31,10 @@ func Public() Clients {
 	}
 }
 
-// Configured is every source with the boards config names on it, in the fixed
-// order a run reads them. A source with no boards is still here, since a pasted
-// link may name one on any of them but Jobicy. Jobicy has one board, whichever
-// places config names, and none when it names no place.
+// Configured is every source with the boards config names on it, in the order a
+// run reads them. A source with no boards is still here, since a pasted link may
+// name one on any of them but Jobicy. Jobicy has one board, whichever places
+// config names, and none when it names no place.
 func (c Clients) Configured(config settings.Settings) []run.Source {
 	ofPlaces := c.Jobicy
 	ofPlaces.Places = config.JobicyPlaces

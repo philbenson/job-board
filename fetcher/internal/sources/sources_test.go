@@ -15,8 +15,8 @@ import (
 	"github.com/philbenson/job-board/fetcher/internal/testdb"
 )
 
-// No other source documents a public address for a job's application form (read on
-// 2026-12-24).
+// No other source documents a public address for a job's application form (read
+// on 2026-12-24).
 func TestAsksOnlyGreenhouseForApplicationForms(t *testing.T) {
 	var readers []string
 	for _, source := range (Clients{}).Configured(settings.Settings{}) {
@@ -61,7 +61,7 @@ func TestEverySourceALinkMayNameIsOneTheFetcherReads(t *testing.T) {
 
 // A test that forgot an address would otherwise ask the source itself. The
 // context has already ended, so that nothing is asked even where the check is
-// missing, which then shows as the context's own error.
+// missing.
 func TestAClientGivenNoAddressRefusesBeforeItAsksAnyone(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()

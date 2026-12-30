@@ -10,8 +10,7 @@ import (
 	"github.com/philbenson/job-board/fetcher/internal/posting"
 )
 
-// board is the part of the Job Board API's list of jobs that the fetcher reads;
-// every other field is ignored.
+// board is the part of the API's list of jobs that the fetcher reads.
 type board struct {
 	Jobs feed.List[job] `json:"jobs"`
 }
@@ -39,9 +38,7 @@ func Decode(body []byte) ([]posting.Posting, error) {
 	return decoded.Jobs.Postings()
 }
 
-// posting is the check feed.List makes of each job: the id must be
-// positive, the title not empty, the absolute_url an absolute http or https
-// URL, and updated_at and any first_published RFC 3339 times.
+// posting is the check feed.List makes of each job.
 func (j job) posting() (posting.Posting, string) {
 	if j.ID <= 0 {
 		return posting.Posting{}, "id"
@@ -76,7 +73,7 @@ func (j job) posting() (posting.Posting, string) {
 		checked.Location = feed.PlacesInOneText(j.Location.Name)
 	}
 	if j.Content != nil {
-		// The feed escapes its HTML once; unescaping once gives the HTML itself,
+		// The feed escapes its HTML, so unescaping it once gives the HTML itself,
 		// which is still untrusted.
 		checked.ContentHTML = feed.WithoutNUL(html.UnescapeString(*j.Content))
 	}
