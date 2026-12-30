@@ -40,7 +40,7 @@ from job_board.evaluation.data_set import update_data_set
 from job_board.evaluation.experiment import Measured, run_experiment
 from job_board.evaluation.interview import as_row, interviews, marked
 from job_board.evaluation.langsmith_client import langsmith_client, refused_langsmith_settings
-from job_board.evaluation.people import PEOPLE
+from job_board.evaluation.people.everyone import PEOPLE
 from job_board.evaluation.player import Chooser
 from job_board.evaluation.ratings.command import CannotStart, add_arguments, measure, planned
 from job_board.evaluation.report import Case, report

@@ -12,7 +12,7 @@ from scripted_model import Hold, ScriptedModel, calling, scripted
 from sqlalchemy import func, select
 
 from job_board.evaluation.interview import Interviewed, Interviews, interviews, marked
-from job_board.evaluation.people import PEOPLE
+from job_board.evaluation.people.everyone import PEOPLE
 from job_board.evaluation.person import Answer, MadeUpPerson
 from job_board.evaluation.player import Chooser, NoChoice
 from job_board.evaluation.report import Case

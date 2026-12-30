@@ -24,7 +24,7 @@ from with_anthropic import anthropic_model, prompt_messages
 
 from job_board.environment_refusal import TRACING_VARIABLES
 from job_board.evaluation.command import EXIT_FINISHED, EXIT_REFUSED, EXIT_STOPPED, main
-from job_board.evaluation.people import PEOPLE
+from job_board.evaluation.people.everyone import PEOPLE
 from job_board.evaluation.ratings.labeled_set import INVENTED, read_labeled_set
 from job_board.postings.reading import text_to_rate
 from job_board.profiles.profile_text import profile_text

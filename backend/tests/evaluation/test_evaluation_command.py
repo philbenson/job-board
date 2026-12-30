@@ -39,7 +39,7 @@ from job_board.evaluation.command import (
     main,
 )
 from job_board.evaluation.data_set import update_data_set
-from job_board.evaluation.people import PEOPLE
+from job_board.evaluation.people.everyone import PEOPLE
 from job_board.evaluation.person import Answer
 from job_board.evaluation.player import Chooser
 from job_board.evaluation.run_database import run_database

@@ -5,7 +5,8 @@ A part is a package or a module directly under ``job_board``. A web file is one 
 FastAPI or Starlette, wherever it stands, and each module of the parts in ``WEB``.
 
 A chain through a third part is not followed, since each import that makes it is judged by itself.
-That importing a module also runs its package's ``__init__.py`` is not counted, and a router made
+Importing a module also runs its package's ``__init__.py``, so that file imports nothing: what it
+loaded would come with every module of the package, and no list here would say so. A router made
 with Starlette's ``Router`` counts as any other web file.
 """
 
@@ -16,7 +17,7 @@ from graphlib import CycleError, TopologicalSorter
 from pathlib import Path
 
 import pytest
-from module_imports import imports_of, modules, names_of, part_of, tree_of
+from module_imports import SOURCE, imports_of, modules, names_of, part_of, tree_of
 
 type Modules = Mapping[str, ast.Module]
 type Parts = Collection[str]
@@ -216,6 +217,11 @@ def faults_of(there_are: Modules, lists: Lists) -> list[str]:
         f"{part} no longer imports {other}. Delete it from SHARED or TIES."
         for part, other in {*lines, *ties} - imported
     ]
+    faults += [
+        f"{part} imports {other}, and TIES gives no reason. Give it."
+        for (part, other), reason in ties.items()
+        if not reason.strip()
+    ]
     try:
         TopologicalSorter({one: [b for a, b in ties if a == one] for one, _ in ties}).prepare()
     except CycleError as error:
@@ -234,6 +240,15 @@ def test_no_import_breaks_the_rule() -> None:
     found = breaches(modules(), LISTS)
     page = "The rule: Which part may import which, in docs/architecture.md."
     assert not found, "\n".join([*sorted(found), page])
+
+
+def test_no_package_loads_anything_as_it_is_opened() -> None:
+    loads = [
+        f"{path.relative_to(SOURCE)} imports {', '.join(names)}. Import each where it is used."
+        for path in sorted(SOURCE.rglob("__init__.py"))
+        if (names := [*imports_of(tree_of(path))])
+    ]
+    assert not loads, "\n".join(loads)
 
 
 # A made-up package that keeps the rule, and what one more import in one file of it breaks.
@@ -312,13 +327,14 @@ def test_lists_that_are_not_true() -> None:
         ground,
         {**shared, "key": ["runs", "words"], "gone": []},
         ["briefs", "marks", "people"],
-        {**ties, ("briefs", "links"): "a reason", ("links", "marks"): "a reason"},
+        {**ties, ("briefs", "links"): " ", ("links", "marks"): "a reason"},
         web,
         starts,
     )
     files = _made_up({"briefs": "import job_board.links", "links": "import job_board.marks.saving"})
     assert faults_of(files, wrong) == [
         "TIES makes a circle: marks imports briefs imports links imports marks. End one of them.",
+        "briefs imports links, and TIES gives no reason. Give it.",
         "gone is listed and is not there. Delete it.",
         "key imports runs, which does not stand before it in SHARED. Move one of the two.",
         "key no longer imports runs. Delete it from SHARED or TIES.",
