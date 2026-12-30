@@ -1,5 +1,3 @@
-"""What drops a posting by its title: the person's own words, its level, its languages."""
-
 import time
 from typing import Any, get_args
 

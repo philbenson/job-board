@@ -1,7 +1,6 @@
-"""Counting what a request on a person's key came to: which replies count, as what, and no harm.
+"""What ``counted`` promises whoever wraps a request in it.
 
-What each use counts of its own requests is in that use's tests; here is what
-``counted`` promises whoever wraps a request in it.
+What each use counts of its own requests is in that use's tests.
 """
 
 import asyncio
@@ -218,9 +217,6 @@ async def test_the_day_is_utcs_whatever_the_databases_own_clock_says(
     assert row.today
 
 
-# What counting never costs
-
-
 async def test_a_count_that_cannot_be_written_is_one_warning_by_kind_and_the_work_goes_on(
     migrated_database_url: str, closed_port: int, caplog: pytest.LogCaptureFixture
 ) -> None:
@@ -320,8 +316,6 @@ async def test_a_caller_cancelled_as_the_count_is_written_is_cancelled_once_it_i
 
     assert counted_for(migrated_database_url, person) == {("scoring", MODEL): of_calls(2)}
 
-
-# Who counts
 
 # Every module that sends a model anything, with the one that counts what came of it.
 COUNTED_BY = {

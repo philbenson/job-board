@@ -1,5 +1,3 @@
-"""The table of what each day's requests on a person's key came to."""
-
 import pytest
 from sqlalchemy import Connection, text
 from sqlalchemy.exc import IntegrityError

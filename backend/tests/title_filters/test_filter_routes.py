@@ -29,15 +29,11 @@ NOTHING = {"postings": [], "total": 0}
 
 @dataclass(frozen=True)
 class Reader:
-    """A person already in the table, and the session token that names them."""
-
     id: int
     headers: dict[str, str]
 
 
 class Service:
-    """The app over this module's database, and the rows a test plants in it."""
-
     def __init__(self, engine: AsyncEngine, client: httpx.AsyncClient) -> None:
         self.engine = engine
         self.client = client
@@ -83,10 +79,7 @@ class Service:
         board: str = "example-board",
         named: bool = True,
     ) -> int:
-        """A posting published this many days after the start, last seen this many days ago.
-
-        ``named`` says whether the settings name its board.
-        """
+        """Published ``day`` days after the start; ``named``: the settings name its board."""
         rows = await self.run(
             "WITH named AS (INSERT INTO settings_boards (source, board) "
             "SELECT :source, :board WHERE :named ON CONFLICT DO NOTHING) "

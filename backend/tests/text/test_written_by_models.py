@@ -1,5 +1,3 @@
-"""What is kept of the words a model wrote."""
-
 import pytest
 
 from job_board.text.unseen_characters import UNSEEN
