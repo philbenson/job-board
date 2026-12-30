@@ -2,10 +2,10 @@ import { useEffect, useId, useRef } from 'react'
 import { focusHere } from './focusHere.ts'
 
 /**
- * Asks before something that cannot be taken back, in place of the button that
- * would do it, with focus on "Keep it" unless the person has moved on. `about`
- * says what the question is of, for a screen reader's list of buttons. A
- * question that changes is asked again from the start when given another key.
+ * Asks before something that cannot be taken back, in place of the button that would do
+ * it, with focus on "Keep it" unless the person has moved on. `about` says what the
+ * question is of, for a screen reader's list of buttons. Give a question that changes
+ * another key, so that it is asked again from the start.
  */
 export function Confirm({
   question,

@@ -5,8 +5,8 @@ import { type StatusWords, useStatusLine } from './useStatusLine.ts'
 /** What the editors beside one Save tell the part they stand in. */
 type Unadded = {
   /**
-   * What each says of text typed in it and not yet in its list, or null for
-   * none, in the order the editors stand on the page.
+   * Text typed in each and not yet in its list, or null for none, in the order the
+   * editors stand on the page.
    */
   boxes: Map<string, UnaddedText | null>
   /** Called when a box takes its first text or loses its last. */
@@ -20,9 +20,9 @@ type UnaddedText = { box: string; missing?: string }
 export const UnaddedContext = createContext<Unadded | null>(null)
 
 /**
- * Tells the part this editor stands in which of its boxes holds text not
- * added, or null for none. While one does, the browser asks before the page is
- * left, since the text is nowhere else.
+ * Tells the part this editor stands in which of its boxes holds text not added, or null
+ * for none. While one does, the browser asks before the page is left, since the text is
+ * nowhere else.
  */
 export function useUnadded(box: string | null, missing?: string): void {
   const unadded = useContext(UnaddedContext)
@@ -43,11 +43,10 @@ export function useUnadded(box: string | null, missing?: string): void {
 }
 
 /**
- * Text typed beside one Save and not added, which stops it: `unadded` is the
- * value for the context its editors stand in, and `refuses` whether the text
- * stops a save or a check, in which case `refusal` says why, for the line under
- * the button. The refusal goes as soon as a box fills or empties, since it speaks
- * of what the boxes held.
+ * Text typed beside one Save and not added, which stops it. `unadded` is the value for
+ * the context its editors stand in. `refuses` says whether the text stops a save or a
+ * check, and if so has `refusal` say why, for the line under the button. The refusal
+ * goes as soon as a box fills or empties, since it speaks of what the boxes held.
  */
 export function useUnaddedRefusal(): {
   unadded: Unadded

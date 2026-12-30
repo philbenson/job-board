@@ -1,16 +1,14 @@
 import { useEffect, useRef, type RefCallback, type RefObject } from 'react'
 
 /**
- * Keeps a keyboard where it was working in a list whose items each have a
- * Remove button, as the button that has focus goes with its item. After a
- * Remove, focus goes to the button of the item `removing` was told, or to the
- * input when that is null. When the list is replaced from outside, by a save
- * made elsewhere, it goes to the input. Otherwise the browser would drop it to the
- * top of the page.
+ * Keeps a keyboard where it was working in a list whose items each have a Remove
+ * button, which goes with its item: the browser would drop focus to the top of the
+ * page. After a Remove, focus goes to the button of the item `removing` was told, or to
+ * the input when that is null. When the list is replaced from outside, by a save made
+ * elsewhere, it goes to the input.
  */
 export function useRemoveFocus(items: readonly unknown[]): {
   input: RefObject<HTMLInputElement | null>
-  /** The ref of the Remove button of the item with this key. */
   removeButton: (key: string) => RefCallback<HTMLButtonElement>
   /** Says, before the list changes, whose button takes focus once it has redrawn. */
   removing: (next: string | null) => void

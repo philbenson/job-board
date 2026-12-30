@@ -13,15 +13,15 @@ const MESSAGES: Record<Shown, string> = {
 }
 
 /**
- * Sends the signed-in person's session token to the backend on mount, and again
- * each time the page comes back into view, and says what the backend made of it.
- * Only an answer changes that: a check without one, as when a computer wakes before
- * its network, says nothing of the sign-in, and ServiceStatus says whether the
- * service answers. Before the first answer the line says that there was none.
- * Either way it asks again a minute later while the page is in view. It says
- * "Signed in" only when the backend recognised the person: Clerk's own word is
- * not enough. `ref` is its line, the first of the signed-in page, for focus when
- * the person starts again.
+ * Sends the signed-in person's session token to the backend on mount and each time the
+ * page comes back into view, and says what the backend made of it. A check without an
+ * answer, as when a computer wakes before its network, is made again a minute later
+ * while the page is in view. It changes nothing shown, unless none has had an answer
+ * yet, which the line then says: whether the service answers is for ServiceStatus.
+ * "Signed in" is said only when the backend recognised the person: Clerk's own word is
+ * not enough.
+ *
+ * `ref` is its line, for focus when the person starts again.
  */
 export function AccountPanel({ ref }: { ref?: Ref<HTMLParagraphElement> }) {
   const { getToken } = useAuth()

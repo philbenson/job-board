@@ -6,7 +6,6 @@ import { useEffect } from 'react'
  */
 export type OnUnsent = () => () => void
 
-/** Tells `onUnsent` for as long as `unsent` says that words were typed and not sent. */
 export function useUnsent(unsent: boolean, onUnsent: OnUnsent): void {
   useEffect(() => (unsent ? onUnsent() : undefined), [unsent, onUnsent])
 }

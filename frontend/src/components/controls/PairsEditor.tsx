@@ -12,7 +12,6 @@ function rowKey(item: unknown): string {
   return JSON.stringify(item)
 }
 
-/** The second input: typed text, a typed whole number, or a choice. */
 export type SecondInput =
   | { kind: 'text'; label: string }
   | { kind: 'number'; label: string }
@@ -25,7 +24,6 @@ type PairsEditorProps<Item> = {
   legend: string
   listLabel: string
   items: readonly Item[]
-  /** The list after an Add or a Remove; never called while held. */
   onChange: (next: Item[]) => void
   /**
    * What an Add came to, for the part's notice line: why it was refused or, after
@@ -35,33 +33,25 @@ type PairsEditorProps<Item> = {
   held: boolean
   firstLabel: string
   second: SecondInput
-  /** One item as its Add names it, after the word: "office". */
+  /** As its Add names it: "office". */
   itemNoun: string
-  /**
-   * The item made from the first part, trimmed, composed and never blank,
-   * and the second as typed or chosen.
-   */
+  /** `first` comes trimmed, composed and never blank, and `second` as typed or chosen. */
   itemFrom: (first: string, second: string) => Made<Item>
-  /** The key two items share when they are one, as the backend's; for refusing a repeat. */
+  /** The same for two items that the backend takes as one, to refuse a repeat. */
   keyOf: (item: Item) => string
-  /** The item in a few words, for its Remove and for notices. */
+  /** For its Remove and for notices. */
   nameOf: (item: Item) => string
-  /** The item as listed. */
   shownAs: (item: Item) => string
   cap: number
-  /** Many items, as a sentence goes on: "offices". */
+  /** As a sentence goes on: "offices". */
   pluralNoun: string
 }
 
 /**
- * A list of pairs, such as a city and days a week: two labelled inputs and
- * Add, then each item shown as text with a Remove named for it. An Add is
- * refused, with a notice, for a blank first part, what `itemFrom` refuses, a
- * repeat by `keyOf`, or a list at its cap. One that works says so, as in the
- * list of texts.
- *
- * While held, every control keeps focus but changes nothing, as in the list
- * of texts.
+ * A list of pairs, such as a city and days a week: two labelled inputs and Add, then
+ * each item with a Remove named for it. An Add is refused, with a notice, for a blank
+ * first part, what `itemFrom` refuses, a repeat by `keyOf`, or a list at its cap. What
+ * it says of one that works, and how it is held, are as in TextListEditor.
  */
 export function PairsEditor<Item>({
   legend,
@@ -211,7 +201,7 @@ export function PairsEditor<Item>({
             }}
           />
         )}{' '}
-        {/* Named for its item, after the word it shows, as each part's Save. */}
+        {/* Named for its item, after the word it shows. */}
         <button type="submit" aria-disabled={held}>
           Add{' '}
           <span className="visually-hidden">{itemNoun}</span>

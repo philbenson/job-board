@@ -11,7 +11,6 @@ const UNAVAILABLE = {
   database: 'unreachable',
 } satisfies HealthBody
 
-// Typed against the generated contract, so the bodies change with the backend's.
 function answer(status: number, body: HealthBody): Response {
   return new Response(JSON.stringify(body), {
     status,
@@ -19,7 +18,7 @@ function answer(status: number, body: HealthBody): Response {
   })
 }
 
-// A reply the test sends when it chooses, after reading the page meanwhile.
+// A reply the test sends when it chooses.
 function laterAnswer(): {
   reply: Promise<Response>
   send: (response: Response) => void

@@ -1,8 +1,7 @@
 /**
- * Why a press on Save or Send does nothing for what a box holds, or '' when it
- * does: the box is empty, or its text is longer than the `most` characters that
- * the service takes. The button stays in place either way, so without this a
- * press on it would be dropped without a word.
+ * Why a press on Save or Send does nothing for what a box holds, or '' when it does.
+ * The button stays in place either way, so without this a press on it would be dropped
+ * without a word.
  */
 export function whyNothingHappens(does: 'save' | 'send', length: number, most: number): string {
   const nothing = `Nothing was ${does === 'save' ? 'saved' : 'sent'}: `
