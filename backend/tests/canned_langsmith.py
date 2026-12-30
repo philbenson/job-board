@@ -182,7 +182,9 @@ def canned_langsmith() -> Iterator[CannedLangSmith]:
     server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     server.daemon_threads = True
     canned.url = f"http://127.0.0.1:{server.server_address[1]}"
-    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    # Its own wait is half a second, which each test would then spend on stopping it.
+    waits = {"poll_interval": 0.01}
+    thread = threading.Thread(target=server.serve_forever, kwargs=waits, daemon=True)
     thread.start()
     try:
         yield canned

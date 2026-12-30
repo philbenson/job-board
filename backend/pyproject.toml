@@ -38,6 +38,7 @@ dev = [
     "mypy>=2.4.1",
     "pytest>=9.2.0",
     "pytest-asyncio>=1.4.1.post1",
+    "pytest-xdist>=3.9.0",
     "ruff>=0.17.4",
     "types-boto3[sqs,ssm]>=1.43.126",
 ]
@@ -59,9 +60,19 @@ plugins = ["pydantic.mypy"]
 
 [tool.pytest]
 testpaths = ["tests"]
-# LangSmith's plugin reports test runs to LangSmith; no test may reach it.
-addopts = ["-p", "no:langsmith_plugin"]
+addopts = [
+    # LangSmith's plugin reports test runs to LangSmith; no test may reach it.
+    "-p", "no:langsmith_plugin",
+    # Three processes. More were no faster on a computer with ten processors, and each
+    # takes about half a gigabyte.
+    "-n", "3",
+    # A file's tests stay in one process: many share a database of the file's own, and
+    # those of what a provider is sent write one file in turn when told to write it.
+    "--dist", "loadfile",
+]
 strict = true
+# In seconds. It names a test that hangs, where several processes print only dots.
+faulthandler_timeout = 120
 filterwarnings = [
     "error",
     # LangSmith's client, which LangChain imports, calls an asyncio function

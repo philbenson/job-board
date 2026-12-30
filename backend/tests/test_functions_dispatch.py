@@ -265,7 +265,8 @@ def a_queue_refusing(person: int) -> Iterator[tuple[str, list[list[str]]]]:
             """Nothing: the tests' output is theirs."""
 
     server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-    thread = threading.Thread(target=server.serve_forever)
+    # Its own wait is half a second, which each test would then spend on stopping it.
+    thread = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01})
     thread.start()
     try:
         yield f"http://127.0.0.1:{server.server_port}", requests
