@@ -162,7 +162,7 @@ STILL_TO_GO: Mapping[str, Collection[str]] = {
     "questions.tools": ["leads", "profiles", "scoring.batch", "scoring.selection"],
     "scoring.people": ["profiles"],
     "scoring.profile_text": ["profiles"],
-    "scoring.selection": ["links.postings", "profiles"],
+    "scoring.selection": ["profiles"],
     "tailoring.asking": ["scoring.batch", "scoring.selection"],
     "tailoring.prompt": ["scoring.posting_text"],
     "title_filters.checks": ["profiles"],

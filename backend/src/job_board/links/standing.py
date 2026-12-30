@@ -27,9 +27,9 @@ from pydantic import BaseModel, Field
 from sqlalchemy import Select, and_, case, func, select
 from sqlalchemy.orm import aliased
 
-from job_board.links.postings import NAMED_BY_LINK
 from job_board.models import FetchRun, LeadMark, PastedLink, Posting, Score
 from job_board.postings.duplicates import mark_to_answer_with, marks_of_job, rating_read
+from job_board.postings.pasted import NAMED_BY_LINK
 from job_board.table_codes import LinkSource, MarkKind
 
 LinkState = Literal["waiting", "open", "closed", "not_listed", "not_reached"]
