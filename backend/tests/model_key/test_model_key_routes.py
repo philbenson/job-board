@@ -306,7 +306,7 @@ async def test_a_key_of_any_provider_replaces_the_one_saved_whichever_it_was_of(
 
 
 @asynccontextmanager
-async def a_save_held_at_its_write(
+async def held_save(
     service: Service, database_url: str, person: dict[str, str], body: dict[str, Any]
 ) -> AsyncIterator[asyncio.Task[httpx.Response]]:
     """A save whose key is accepted, waiting for another of the same person's to be written."""
@@ -337,9 +337,7 @@ async def test_a_save_takes_the_place_of_a_key_of_any_provider_saved_at_the_same
     """
     person = new_person()
     key = fake_key()
-    async with a_save_held_at_its_write(
-        service, migrated_database_url, person, save(key, provider)
-    ) as saving:
+    async with held_save(service, migrated_database_url, person, save(key, provider)) as saving:
         pass
 
     assert (await saving).status_code == 200
@@ -352,9 +350,7 @@ async def test_refuses_a_second_save_until_the_first_is_written(
 ) -> None:
     """Or the first, being slow, could be written after the second and take its place."""
     person = new_person()
-    async with a_save_held_at_its_write(
-        service, migrated_database_url, person, save(fake_key())
-    ) as first:
+    async with held_save(service, migrated_database_url, person, save(fake_key())) as first:
         second_sent = asyncio.create_task(
             service.client.put("/model-key", headers=person, json=save(fake_key()))
         )

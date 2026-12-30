@@ -107,13 +107,13 @@ async def test_two_sent_at_once_start_one_run_and_ask_the_model_once(
             await both_have_read.wait()
         return await reading(session, person_id)
 
-    async def run_after_both_are_told(*arguments: Any) -> None:
+    async def held_run(*arguments: Any) -> None:
         # Until a run saves a step, each of the two has seen the last one there is.
         await both_are_told.wait()
         await runs.run_interview(*arguments)
 
     monkeypatch.setattr("job_board.interview.routes.readiness", held_readiness)
-    monkeypatch.setattr("job_board.interview.routes.run_interview", run_after_both_are_told)
+    monkeypatch.setattr("job_board.interview.routes.run_interview", held_run)
     asked = len(service.model.requests)
     service.script(AIMessage(NEXT_QUESTION))
     told = await asyncio.gather(*sent)

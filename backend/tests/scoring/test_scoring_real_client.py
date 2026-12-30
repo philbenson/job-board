@@ -111,7 +111,7 @@ async def test_sends_every_posting_in_a_batch_the_same_system_block_holding_the_
     new_rule = "A rule saved while the batch was running."
     changed = {**WHOLE_PROFILE, "own_rules": {"rules": [new_rule]}}
 
-    def changing_the_profile_after_the_first_posting(url: str) -> ModelFactory:
+    def saving_new_profile(url: str) -> ModelFactory:
         """The real model, and the person saving a new profile once it has answered."""
 
         @asynccontextmanager
@@ -134,7 +134,7 @@ async def test_sends_every_posting_in_a_batch_the_same_system_block_holding_the_
         return factory
 
     with canned_anthropic(rating(3, "A partial match.")) as server:
-        result = await run(engine, person, changing_the_profile_after_the_first_posting(server.url))
+        result = await run(engine, person, saving_new_profile(server.url))
 
     assert result.rated == 3
     blocks = [json.dumps(request.body["system"]) for request in server.received]
