@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from job_board.models import ResumeRow
 
 
-async def checked_text(session: AsyncSession, person_id: int) -> str | None:
+async def text_they_checked(session: AsyncSession, person_id: int) -> str | None:
     """The resume's text once the person checked it, or None when they have none or have not."""
     return await session.scalar(
         select(ResumeRow.text).where(

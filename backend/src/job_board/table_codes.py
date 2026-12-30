@@ -61,7 +61,7 @@ RUN_FAILURES: tuple[RunFailure, ...] = get_args(RunFailure)
 type ReadState = Literal["found", "cut", "none_found", "failed"]
 
 # The sources whose jobs a person may add by a link.
-Source = Literal["greenhouse", "lever", "ashby"]
+LinkSource = Literal["greenhouse", "lever", "ashby"]
 
 # Where the work is done. A plain alias, not a type statement, which would put a
 # reference in the schema that the scoring model is given.

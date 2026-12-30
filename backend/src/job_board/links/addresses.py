@@ -34,7 +34,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Literal
 
-from job_board.table_codes import Source
+from job_board.table_codes import LinkSource
 
 RefusalReason = Literal["too-long", "employer-page", "european-lever", "not-a-job-address"]
 
@@ -61,7 +61,7 @@ class AddressRefused(Exception):
 class PostingAddress:
     """One posting on one board of one source, as the postings table names it."""
 
-    source: Source
+    source: LinkSource
     board: str
     external_id: str
 
@@ -70,7 +70,7 @@ class PostingAddress:
 class _Form:
     """One source's job address: its exact hosts, and the path after them."""
 
-    source: Source
+    source: LinkSource
     hosts: tuple[str, ...]
     path: re.Pattern[str]
     fold: Callable[[str], str]

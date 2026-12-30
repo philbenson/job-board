@@ -30,7 +30,7 @@ from sqlalchemy.orm import aliased
 from job_board.duplicates import mark_to_answer_with, marks_of_job, rating_read
 from job_board.links.postings import NAMED_BY_LINK
 from job_board.models import FetchRun, LeadMark, PastedLink, Posting, Score
-from job_board.table_codes import MarkKind, Source
+from job_board.table_codes import LinkSource, MarkKind
 
 LinkState = Literal["waiting", "open", "closed", "not_listed", "not_reached"]
 # "scored" when the posting has a rating, or reads the one its twin on another board
@@ -63,7 +63,7 @@ class Link(BaseModel):
     """One link: the posting it names, when it was pasted, and how it stands."""
 
     id: int
-    source: Source
+    source: LinkSource
     board: str
     external_id: str
     pasted_at: datetime

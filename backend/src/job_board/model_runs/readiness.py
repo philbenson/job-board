@@ -6,7 +6,7 @@ from typing import Literal
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.model_key.saved_key import SavedKey, working_key
-from job_board.resumes.checked_text import checked_text
+from job_board.resumes.checked_text import text_they_checked
 
 # What a start still needs: a key its provider has not refused, and the resume's
 # text as the person checked it.
@@ -31,5 +31,5 @@ class Readiness:
 
 
 async def readiness(session: AsyncSession, person_id: int) -> Readiness:
-    resume_text = await checked_text(session, person_id)
+    resume_text = await text_they_checked(session, person_id)
     return Readiness(await working_key(session, person_id), resume_text)

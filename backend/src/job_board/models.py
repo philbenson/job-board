@@ -41,11 +41,11 @@ from job_board.table_codes import (
     WRITING_KINDS,
     DropKind,
     KeyFailure,
+    LinkSource,
     MarkKind,
     ProviderCode,
     ReadState,
     ScoringStop,
-    Source,
     Stage,
     Workplace,
     is_one_of,
@@ -304,7 +304,7 @@ class PastedLink(Base):
 
     __tablename__ = "pasted_links"
     __table_args__ = (
-        CheckConstraint(is_one_of("source", get_args(Source)), name="source_is_known"),
+        CheckConstraint(is_one_of("source", get_args(LinkSource)), name="source_is_known"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
