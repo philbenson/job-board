@@ -24,6 +24,7 @@ from job_board.profile_sections import (
     TitleRange,
 )
 from job_board.profiles import Profile
+from job_board.text.number_with_noun import with_noun
 
 
 def _items(items: Sequence[str]) -> list[str]:
@@ -39,15 +40,11 @@ def _fine(ok: bool) -> str:
     return "is fine" if ok else "is not wanted"
 
 
-def _counted(count: int, unit: str) -> str:
-    return f"{count} {unit}" if count == 1 else f"{count} {unit}s"
-
-
 def _office(office: Office) -> str:
     days = (
         "on site"
         if office.days_a_week == DAYS_ON_SITE
-        else f"{_counted(office.days_a_week, 'day')} a week"
+        else f"{with_noun(office.days_a_week, 'day')} a week"
     )
     return f"{office.city}, {days}"
 
@@ -87,7 +84,7 @@ def _pay(section: Pay) -> list[str]:
 def _skills(section: Skills) -> list[str]:
     return _items(
         [
-            f"{skill.name}, {_counted(skill.years, 'year') if skill.years else 'under a year'}"
+            f"{skill.name}, {with_noun(skill.years, 'year') if skill.years else 'under a year'}"
             for skill in section.skills
         ]
     )

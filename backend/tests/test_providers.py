@@ -9,7 +9,7 @@ from job_board.interview.tools import TOOLS
 from job_board.providers.anthropic import ANTHROPIC
 from job_board.providers.named import PROVIDERS
 from job_board.providers.provider import ChatLimits
-from job_board.table_codes import ProviderCode
+from job_board.table_codes import RUN_FAILURES, KeyFailure, ProviderCode
 
 LIMITS = ChatLimits(max_tokens=100, effort="low", timeout_seconds=5.0)
 
@@ -17,6 +17,11 @@ LIMITS = ChatLimits(max_tokens=100, effort="low", timeout_seconds=5.0)
 def test_the_lookup_knows_exactly_the_providers_a_key_can_be_for() -> None:
     assert set(get_args(ProviderCode)) == set(PROVIDERS)
     assert all(provider.code == code for code, provider in PROVIDERS.items())
+
+
+def test_a_run_can_end_in_each_failure_that_stops_a_key() -> None:
+    # A run keeps one that is missing as "unexpected", which tells the person nothing of the key.
+    assert {*get_args(KeyFailure)} <= {*RUN_FAILURES}
 
 
 async def test_a_request_can_show_the_tools_and_allow_none_of_them() -> None:

@@ -21,9 +21,9 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from job_board.database import get_session
 from job_board.models import Person
 from job_board.settings import Settings
+from job_board.web.request_state import get_session, get_settings
 from job_board.web.session_tokens import TokenRefused, verify_session_token
 
 logger = logging.getLogger(__name__)
@@ -46,11 +46,6 @@ BEARER = HTTPBearer(auto_error=False, description="A Clerk session token.")
 # Twice, since a deletion can take the row before it is read back. Nobody asks for
 # two in that moment.
 ADDED_AT_MOST = 2
-
-
-def get_settings(request: Request) -> Settings:
-    settings: Settings = request.app.state.settings
-    return settings
 
 
 def signed_in_user_id(

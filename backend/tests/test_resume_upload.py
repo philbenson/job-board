@@ -3,7 +3,8 @@ import tracemalloc
 from starlette.requests import Request
 from starlette.types import Message
 
-from job_board.resumes.upload import MAX_RESUME_BYTES, PDF_SIGNATURE, read_pdf
+from job_board.resumes.text_rules import MAX_RESUME_BYTES
+from job_board.resumes.upload import PDF_SIGNATURE, read_pdf
 
 CHUNK = 64 * 1024
 

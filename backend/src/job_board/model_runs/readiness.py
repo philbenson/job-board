@@ -3,11 +3,10 @@
 from dataclasses import dataclass, field
 from typing import Literal
 
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from job_board.model_key.saved_key import SavedKey, of_a_provider_known_here, saved_key
-from job_board.models import ModelKey, ResumeRow
+from job_board.model_key.saved_key import SavedKey, working_key
+from job_board.resumes.checked_text import text_they_checked
 
 # What a start still needs: a key its provider has not refused, and the resume's
 # text as the person checked it.
@@ -31,23 +30,6 @@ class Readiness:
         return missing
 
 
-async def working_key(session: AsyncSession, person_id: int) -> SavedKey | None:
-    """The person's key, or None when they have none or its provider refused it."""
-    keys = await session.execute(
-        select(ModelKey.provider, ModelKey.sealed_key, ModelKey.checked_at).where(
-            ModelKey.person_id == person_id,
-            of_a_provider_known_here(),
-            ModelKey.failure.is_(None),
-        )
-    )
-    key = keys.first()
-    return None if key is None else saved_key(*key)
-
-
 async def readiness(session: AsyncSession, person_id: int) -> Readiness:
-    resume_text = await session.scalar(
-        select(ResumeRow.text).where(
-            ResumeRow.person_id == person_id, ResumeRow.text_checked_at.is_not(None)
-        )
-    )
+    resume_text = await text_they_checked(session, person_id)
     return Readiness(await working_key(session, person_id), resume_text)

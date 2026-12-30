@@ -77,7 +77,8 @@ from job_board.model_key.key_failures import failed_requests, failure_reason, ma
 from job_board.model_key.saved_key import SavedKey, still_saved_row
 from job_board.model_key.scoring_stop import keep_scoring_stop, scoring_stop
 from job_board.model_key.sealing import SealBroken, SealedUnderAnotherKey, open_sealed, sealed_with
-from job_board.models import Person, Score
+from job_board.models import Score
+from job_board.person_row import person_is_gone
 from job_board.profile_sections import Pay
 from job_board.providers.provider import Provider, ReplyFailed
 from job_board.scoring.daily_limit import ratings_left
@@ -535,7 +536,7 @@ async def _is_gone(sessionmaker: async_sessionmaker[AsyncSession], person_id: in
     """Whether the person's data is known to be deleted; False when the database will not say."""
     try:
         async with sessionmaker() as session:
-            return not await session.scalar(select(exists().where(Person.id == person_id)))
+            return await person_is_gone(session, person_id)
     except Exception:
         return False  # what ended the batch is still what there is to report
 

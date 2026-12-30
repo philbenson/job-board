@@ -39,7 +39,7 @@ OWNERS: Owners = {
     "ApplicationUpdate": "marks",
     "LeadMark": "marks",
     "ModelKey": "model_key",
-    "Person": "web",
+    "Person": "person_row",
     "ProfileRow": "profiles",
     "LeadQuestion": "questions",
     "ResumeRow": "resumes",
@@ -68,9 +68,10 @@ READERS: Readers = {
     "model_runs": (["LeadQuestion", "LeadWriting"], "whether a run is over is told of both alike"),
     "scoring": (
         ["ModelKey", "Person", "ProfileRow"],
-        "who is scored is read with their key and profile, and whether they are still there",
+        "who is scored is read with their key and profile",
     ),
     "title_filters": (["Posting"], "the dropped postings are shown, and counted, as they stand"),
+    "web": (["Person"], "a person's row is found, or made, as they sign in"),
     # ``state`` and ``store`` use ``Posting`` for one job at a time, which ``duplicates`` is to
     # answer.
     "writings": (["Posting"], "a list of jobs says of each whether something is written"),
@@ -80,12 +81,8 @@ READERS: Readers = {
 # and no other file of its part. A use leaves the list when the owner is asked instead, or when
 # READERS gives the reason for it. When the list is empty it goes, with what reads it.
 STILL_TO_GO: Mapping[str, Collection[str]] = {
-    "functions.scoring": ["ModelKey"],
     "leads": ["ProfileRow"],
-    "links.saving": ["Person"],
-    "marks.saving": ["Person"],
     "model_runs.asking": ["Posting"],
-    "model_runs.readiness": ["ModelKey", "ResumeRow"],
     "questions.tools": ["Posting", "PostingForm"],
     "scoring.people": ["Posting"],
     "scoring.selection": ["DroppedPosting", "Posting"],

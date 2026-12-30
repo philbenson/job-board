@@ -13,12 +13,11 @@ rated anew. A job they applied for comes with what has happened since, which
 
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Query, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from fastapi.responses import JSONResponse
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from job_board.database import get_session
 from job_board.marks.reading import Mark, Marks, as_marks_has_it, marks_of
 from job_board.marks.saving import (
     MarkedOtherwise,
@@ -27,14 +26,16 @@ from job_board.marks.saving import (
     mark_lead,
     take_back,
 )
-from job_board.models import Person
+from job_board.models import LARGEST_BIGINT, Person
 from job_board.table_codes import MarkKind
 from job_board.text.length_limits import text_up_to
+from job_board.text.number_with_noun import with_noun
+from job_board.web.posting_id import PostingId
 from job_board.web.recognized_refusals import NO_SUCH_LEAD, NO_SUCH_MARK, LeadNotThere, MarkNotThere
+from job_board.web.request_state import get_session
 from job_board.web.signed_in_person import SIGN_IN_REQUIRED, current_person
 
 MAX_MARKS = 100  # a page, as of the leads
-LARGEST_ID = 2**63 - 1
 MAX_REASON_LENGTH = 200  # a sentence, which is what the interviewer reads
 
 OTHER_MARK: dict[MarkKind, str] = {
@@ -48,7 +49,6 @@ NEWER_MARK: dict[MarkKind, str] = {
     "passed": "This job has a newer mark than the one shown: you passed on it. Nothing was undone.",
 }
 
-PostingId = Annotated[int, Path(ge=1, le=LARGEST_ID)]
 Reason = Annotated[str, text_up_to("a reason", MAX_REASON_LENGTH)]
 
 router = APIRouter()
@@ -88,8 +88,8 @@ def _would_lose(updates: int) -> str:
     ``frontend/src/components/job/useLeadChanges.ts``, to be reworded with this.
     """
     return (
-        f"This application has {updates} update{'' if updates == 1 else 's'}, which would go "
-        "with it. To undo it all the same, use its Undo among the jobs you applied to."
+        f"This application has {with_noun(updates, 'update')}, which would go with it. "
+        "To undo it all the same, use its Undo among the jobs you applied to."
     )
 
 
@@ -98,7 +98,7 @@ async def read_marks(
     kind: MarkKind,
     person: Annotated[Person, Depends(current_person)],
     session: Annotated[AsyncSession, Depends(get_session)],
-    offset: Annotated[int, Query(ge=0, le=LARGEST_ID)] = 0,
+    offset: Annotated[int, Query(ge=0, le=LARGEST_BIGINT)] = 0,
 ) -> Marks:
     """The signed-in person's marks of one kind, newest first, from the ``offset``-th on."""
     return await marks_of(session, person.id, kind, offset=offset, limit=MAX_MARKS)

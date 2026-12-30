@@ -30,32 +30,42 @@ type Lists = tuple[Order, Order, Parts, Ties, Parts, Parts]
 GROUND: Order = {
     "__init__": [],
     "table_codes": [],
-    "writing_kinds": [],
     "text": [],
     "company_names": [],
     "settings": [],
     "logging_setup": [],
     "process_memory": [],
     "database": [],
-    "models": ["company_names", "table_codes", "writing_kinds"],
+    "models": ["company_names", "table_codes"],
+    "person_row": ["models"],
 }
 SHARED: Order = {
     **GROUND,
     # The model providers and the key.
     "providers": ["table_codes"],
     "environment_refusal": ["providers"],
-    "model_key": ["database", "models", "providers", "settings", "table_codes"],
+    "model_key": ["models", "providers", "settings", "table_codes"],
     # What the service is about.
     "titles": ["text"],
     "duplicates": ["models"],
     "profile_sections": ["text"],
-    "profiles": ["database", "models", "profile_sections"],
-    "resumes": ["database", "models", "text"],
+    "profiles": ["models", "profile_sections"],
+    "resumes": ["models", "table_codes", "text"],
     "searches": ["company_names", "profile_sections", "profiles", "text", "titles"],
     # Asking a model.
-    "model_runs": ["duplicates", "model_key", "models", "providers", "settings", "text"],
-    "usage": ["database", "models", "providers"],
-    "writings": ["duplicates", "models", "model_runs", "writing_kinds"],
+    "model_runs": [
+        "duplicates",
+        "model_key",
+        "models",
+        "person_row",
+        "providers",
+        "resumes",
+        "settings",
+        "table_codes",
+        "text",
+    ],
+    "usage": ["models", "person_row", "providers", "table_codes"],
+    "writings": ["duplicates", "models", "model_runs", "person_row", "table_codes"],
 }
 FEATURES: Parts = [
     "briefs",
@@ -123,7 +133,6 @@ STILL_TO_GO: Mapping[str, Collection[str]] = {
     ],
     "briefs.copied_words": ["profiles", "scoring.profile_text"],
     "briefs.prompt": ["scoring.posting_text"],
-    "briefs.routes": ["marks.routes", "marks.saving"],
     "duplicates": ["scoring.unrated_requests"],
     "evaluation.interview": ["profiles"],
     "evaluation.people.back_end_engineer": ["profiles"],
@@ -133,14 +142,12 @@ STILL_TO_GO: Mapping[str, Collection[str]] = {
     "evaluation.profile_fields": ["profiles"],
     "evaluation.ratings.labeled_set": ["profiles"],
     "interview.graph": ["profiles"],
-    "interview.routes": ["profiles", "resumes.text_routes"],
-    "interview.saver": ["database"],
+    "interview.routes": ["profiles"],
     "interview.tools": ["profiles"],
     "lead_rank": ["lead_weights"],
     "leads": ["lead_weights", "profiles"],
     "marks.reading": ["leads"],
     "marks.saving": ["leads"],
-    "marks.update_routes": ["marks.routes"],
     "model_key.providers_route": [
         "briefs.limits",
         "questions.limits",
@@ -148,40 +155,20 @@ STILL_TO_GO: Mapping[str, Collection[str]] = {
         "tailoring.limits",
         "usage.estimates",
     ],
-    "model_runs.asking": ["marks.saving"],
-    "models": [
-        "links.addresses",
-        "model_key.failure",
-        "model_runs.run_errors",
-        "resumes.text_rules",
-        "usage.purposes",
-    ],
-    "providers.anthropic": ["model_key.failure"],
-    "providers.google": ["model_key.failure"],
-    "providers.openai": ["model_key.failure"],
-    "providers.provider": ["model_key.failure"],
     "questions.answer": ["leads"],
     "questions.asking": ["leads"],
     "questions.prompt": ["scoring.posting_text"],
-    "questions.routes": ["interview.answer_text", "resumes.text_routes"],
     "questions.tools": ["leads", "profiles", "scoring.batch", "scoring.selection"],
-    "resumes.text_reading": ["resumes.upload"],
     "scoring.people": ["profiles"],
     "scoring.profile_text": ["profiles"],
     "scoring.selection": ["links.postings", "profiles"],
     "searches.search": ["profiles"],
     "searches.title_families": ["title_filters.languages"],
     "searches.title_matching": ["title_filters.levels"],
-    "standing": ["marks.routes"],
-    "stars": ["marks.routes"],
     "tailoring.asking": ["scoring.batch", "scoring.selection"],
-    "tailoring.editing": ["marks.saving"],
     "tailoring.prompt": ["scoring.posting_text"],
-    "tailoring.routes": ["marks.routes", "resumes.text_routes"],
-    "text.written_by_models": ["resumes.text_rules"],
     "title_filters.checks": ["profiles"],
     "title_filters.routes": ["profiles", "scoring.selection"],
-    "usage.counting": ["web.writes_after_deletion"],
     "usage.estimates": [
         "briefs.draft",
         "briefs.model",
@@ -202,7 +189,6 @@ STILL_TO_GO: Mapping[str, Collection[str]] = {
         "tailoring.model",
         "tailoring.prompt",
     ],
-    "writings.store": ["marks.saving"],
 }
 
 LISTS = (GROUND, SHARED, FEATURES, TIES, WEB, STARTS)
@@ -263,7 +249,8 @@ def breaches(there_are: Modules, lists: Lists) -> dict[tuple[str, str], str]:
             elif mine in web:
                 why = (
                     "The web files that every route shares import only the ground and each "
-                    "other: move what both need to the ground"
+                    "other: move what needs it to the shared part it is about, or what both need "
+                    "to the ground"
                 )
             else:
                 why = (
@@ -281,7 +268,7 @@ def faults_of(there_are: Modules, lists: Lists) -> list[str]:
     listed = Counter([*shared, *features, *web, *starts])
     faults = [
         f"{part} is in no list. Put it in FEATURES, SHARED or STARTS, or in the package web if "
-        "routes of several features share it."
+        "routes of several features share it and it needs only the ground."
         for part in parts - {*listed}
     ]
     faults += [f"{part} is in two lists. Keep one." for part in listed if listed[part] > 1]
@@ -341,8 +328,8 @@ def test_what_is_still_to_go_is_still_there() -> None:
 
 # A made-up package that keeps the rule, and what one more import in one file of it breaks.
 MADE_UP_LISTS: Lists = (
-    {"words": [], "sessions": []},
-    {"words": [], "sessions": [], "key": ["words"], "jobs": ["words"], "runs": ["jobs", "words"]},
+    {"words": []},
+    {"words": [], "key": ["words"], "jobs": ["words"], "runs": ["jobs", "words"]},
     ["briefs", "links", "marks"],
     {("marks", "briefs"): "a marked job says whether it has a brief"},
     ["people"],
@@ -359,9 +346,8 @@ KEEPS_THE_RULE = {
     "marks.command": "from job_board.marks.saving import save",
     "marks.routes": "from fastapi import APIRouter\nfrom job_board.marks import answers, saving",
     "marks.saving": "from job_board.briefs import has_brief",
-    "people": "from fastapi import Request\nfrom job_board.sessions import session",
+    "people": "from fastapi import Request\nfrom job_board.words import plain",
     "runs": "from job_board import jobs, words",
-    "sessions": "from fastapi import Request",
     "words": "",
 }
 
@@ -382,10 +368,14 @@ def test_a_package_that_keeps_the_rule() -> None:
         ("runs", "key", "Shared code imports only what its line"),  # before it, but not named
         ("jobs", "briefs", "Shared code imports only shared code"),
         ("key.routes", "briefs", "Shared code imports only shared code"),  # its routes too
-        ("sessions", "people", "Shared code imports only shared code"),  # the ground's too
         ("links", "briefs", "A feature imports another only"),
         ("briefs", "marks.saving", "A feature imports another only"),  # a tie goes one way
-        ("people", "jobs", "The web files that every route shares import only"),
+        (
+            "people",
+            "jobs",
+            "The web files that every route shares import only the ground and each other: "
+            "move what needs it to the shared part it is about, or what both need to the ground.",
+        ),
         ("jobs", "people", "Only a web file imports"),
         ("marks.saving", "marks.answers", "Only a web file imports"),  # within one part too
         ("marks.routes", "key.routes", "Only app.py imports"),
@@ -424,6 +414,6 @@ def test_lists_that_are_not_true() -> None:
         "key imports runs, which does not stand before it in SHARED. Move one of the two.",
         "key no longer imports runs. Delete it from SHARED or TIES.",
         "links is in no list. Put it in FEATURES, SHARED or STARTS, or in the package web if "
-        "routes of several features share it.",
+        "routes of several features share it and it needs only the ground.",
         "people is in two lists. Keep one.",
     ]

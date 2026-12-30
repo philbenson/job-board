@@ -23,8 +23,7 @@ from starlette.types import Message
 from job_board.app import create_app
 from job_board.resumes import upload
 from job_board.resumes.text_reading import ResumeTextReader
-from job_board.resumes.text_rules import MAX_RESUME_PAGES, Reading
-from job_board.resumes.upload import MAX_RESUME_BYTES
+from job_board.resumes.text_rules import MAX_RESUME_BYTES, MAX_RESUME_PAGES, Reading
 
 LARGEST = 5 * 1024 * 1024
 CHUNK = 64 * 1024

@@ -30,7 +30,6 @@ from job_board.app import create_app
 from job_board.briefs.draft import Draft
 from job_board.database import make_engine, make_sessionmaker
 from job_board.model_key.check import CheckOutcome, get_key_checker
-from job_board.model_key.failure import KeyFailure
 from job_board.model_key.sealing import seal
 from job_board.model_runs.readiness import readiness
 from job_board.model_runs.tasks import ModelRuns
@@ -41,7 +40,7 @@ from job_board.providers.provider import ChatLimits, TokenCounts
 from job_board.scoring.batch import BatchResult, score_person
 from job_board.scoring.model import Rating
 from job_board.scoring.people import candidate, eligible_people
-from job_board.table_codes import ProviderCode
+from job_board.table_codes import KeyFailure, ProviderCode
 
 SERVICE_KEY = base64.urlsafe_b64decode(MODEL_KEY_ENCRYPTION_KEY)
 CODE = "other"

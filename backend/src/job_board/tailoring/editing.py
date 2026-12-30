@@ -12,7 +12,7 @@ Whoever calls commits.
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from job_board.marks.saving import take_turn
+from job_board.person_row import take_turn
 from job_board.tailoring.asking import RESUMES, AsShown
 from job_board.writings.store import held, progress_of, rewrite, throw_away
 

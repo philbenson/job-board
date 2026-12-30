@@ -15,9 +15,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, HTTPException, Path, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from job_board.database import get_session
 from job_board.marks import updates
-from job_board.marks.routes import LARGEST_ID, PostingId
 from job_board.marks.updates import (
     MAX_UPDATES,
     NoSuchMark,
@@ -26,20 +24,22 @@ from job_board.marks.updates import (
     Update,
     UpdateToWrite,
 )
-from job_board.models import Person
+from job_board.models import LARGEST_BIGINT, Person
+from job_board.web.posting_id import PostingId
 from job_board.web.recognized_refusals import (
     NO_SUCH_MARK,
     NO_SUCH_UPDATE,
     MarkNotThere,
     MarkOrUpdateNotThere,
 )
+from job_board.web.request_state import get_session
 from job_board.web.signed_in_person import SIGN_IN_REQUIRED, Refused, current_person
 
 TOO_MANY = (
     f"This application has {MAX_UPDATES} updates, the most it can hold. Remove one to add another."
 )
 
-UpdateId = Annotated[int, Path(ge=1, le=LARGEST_ID)]
+UpdateId = Annotated[int, Path(ge=1, le=LARGEST_BIGINT)]
 
 NOT_THERE: dict[int | str, dict[str, Any]] = {
     404: {"model": MarkOrUpdateNotThere, "description": "No such mark, or no such update on it"}

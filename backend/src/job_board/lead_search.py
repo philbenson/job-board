@@ -29,13 +29,12 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import ARRAY
 
 from job_board.lead_rank import TOP_PAY, WORKPLACE
-from job_board.models import Posting, Score
+from job_board.models import LARGEST_BIGINT, Posting, Score
 from job_board.searches.place_names import folded
 from job_board.searches.places import FoundPlaces
 from job_board.table_codes import Workplace
 from job_board.text.length_limits import text_up_to
 
-LARGEST_OFFSET = 2**63 - 1  # PostgreSQL's own
 MAX_PLACE_LENGTH = 100
 MAX_COMPANY_LENGTH = 100
 MAX_DAYS = 365
@@ -51,7 +50,7 @@ class LeadFilters(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    offset: int = Field(default=0, ge=0, le=LARGEST_OFFSET)
+    offset: int = Field(default=0, ge=0, le=LARGEST_BIGINT)
     workplaces: list[Workplace] = Field(
         default=[], max_length=3, description="Any of these; none asks for every one."
     )

@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from table_rows import run
 
 from job_board.app import create_app
-from job_board.database import get_session
+from job_board.web.request_state import get_session
 
 A_PDF = pdf(resume_lines())
 A_PDF_TEXT = "\n".join(resume_lines())

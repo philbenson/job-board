@@ -14,7 +14,8 @@ import asyncio
 from fastapi import HTTPException, Request, status
 from starlette.requests import ClientDisconnect
 
-MAX_RESUME_BYTES = 5 * 1024 * 1024  # longer than any resume; the table checks the same bound
+from job_board.resumes.text_rules import MAX_RESUME_BYTES
+
 # How long the whole file may take: the largest one at 0.6 megabits a second. An
 # upload has one of a few places while it arrives, so a slow one must end.
 LONGEST_ARRIVAL_SECONDS = 69.0

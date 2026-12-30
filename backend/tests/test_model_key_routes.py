@@ -20,7 +20,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from waiting_sessions import another_connection, until_waiting
 
 from job_board.app import create_app
-from job_board.database import get_session
 from job_board.logging_setup import LOGGER_NAME
 from job_board.model_key.check import CheckOutcome, get_key_checker
 from job_board.model_key.check_limits import CHECKS_PER_HOUR, CheckLimits
@@ -28,6 +27,7 @@ from job_board.model_key.sealing import open_sealed, seal
 from job_board.providers.anthropic import MODEL as CHECK_MODEL
 from job_board.providers.named import provider_named
 from job_board.table_codes import ProviderCode
+from job_board.web.request_state import get_session
 
 SERVICE_KEY = base64.urlsafe_b64decode(MODEL_KEY_ENCRYPTION_KEY)
 

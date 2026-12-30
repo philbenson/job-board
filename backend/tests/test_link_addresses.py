@@ -5,9 +5,9 @@ from job_board.links.addresses import (
     AddressRefused,
     PostingAddress,
     RefusalReason,
-    Source,
     read_address,
 )
+from job_board.table_codes import LinkSource
 
 LEVER_ID = "0f8fad5b-d9cb-469f-a165-70867728950e"
 ASHBY_ID = "7c9e6679-7425-40de-944b-e07fc1f90ae7"
@@ -90,7 +90,7 @@ def refusal(pasted: str) -> RefusalReason:
     ],
 )
 def test_reads_the_source_board_and_posting_from_a_job_s_address(
-    pasted: str, source: Source, board: str, external_id: str
+    pasted: str, source: LinkSource, board: str, external_id: str
 ) -> None:
     assert read_address(pasted) == PostingAddress(source, board, external_id)
 

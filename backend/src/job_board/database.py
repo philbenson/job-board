@@ -1,4 +1,4 @@
-"""The database engine, and its sessions, one per request.
+"""The database engine, and what makes its sessions.
 
 The service's engine and its session maker live on the application's state,
 made and disposed of by the lifespan in ``app.py``.
@@ -12,9 +12,6 @@ The pool of the interview's steps, in ``interview/saver.py``, is the driver's
 own, and so are its errors: whoever logs one gives no more than its type.
 """
 
-from collections.abc import AsyncIterator
-
-from fastapi import Request
 from psycopg import Error
 from sqlalchemy import URL, event
 from sqlalchemy.engine import ExceptionContext
@@ -80,15 +77,3 @@ def make_engine(address: str | URL) -> AsyncEngine:
 def make_sessionmaker(engine: AsyncEngine) -> async_sessionmaker[AsyncSession]:
     # Rows read before a commit stay readable after it, without another query.
     return async_sessionmaker(engine, expire_on_commit=False)
-
-
-async def get_session(request: Request) -> AsyncIterator[AsyncSession]:
-    """A session for one request, closed when the request ends.
-
-    Nothing is committed here: what writes commits its own work, so a request
-    that only reads writes nothing. It may still lock a row, as the read of how
-    a lead stands does, and the lock goes with the session.
-    """
-    sessionmaker: async_sessionmaker[AsyncSession] = request.app.state.sessionmaker
-    async with sessionmaker() as session:
-        yield session

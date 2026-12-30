@@ -18,10 +18,9 @@ from typing import Any
 
 from fastapi import FastAPI, Request, status
 from fastapi.responses import JSONResponse
-from psycopg.errors import ForeignKeyViolation
 from sqlalchemy.exc import IntegrityError
 
-from job_board.models import Base, Person
+from job_board.person_row import says_person_is_gone
 from job_board.web.signed_in_person import Refused
 
 NOT_SAVED = "Your data was deleted while this was on its way, so nothing was saved."
@@ -36,25 +35,9 @@ SAVE_NOTHING_NEW = {
 }
 
 
-def person_is_gone(error: IntegrityError) -> bool:
-    """Whether the write was refused because its person is no longer there.
-
-    Read from what the constraint refers to, so a new table of a person's data
-    is covered with nothing added here.
-    """
-    if not isinstance(error.orig, ForeignKeyViolation):
-        return False
-    refusal = error.orig.diag
-    table = Base.metadata.tables.get(refusal.table_name or "")
-    return table is not None and any(
-        key.name == refusal.constraint_name and key.referred_table is Person.__table__
-        for key in table.foreign_key_constraints
-    )
-
-
 async def answer_write_after_deletion(request: Request, error: Exception) -> JSONResponse:
     assert isinstance(error, IntegrityError)  # registered for this class only
-    if not person_is_gone(error):
+    if not says_person_is_gone(error):
         raise error
     return JSONResponse(status_code=status.HTTP_409_CONFLICT, content={"detail": NOT_SAVED})
 

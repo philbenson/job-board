@@ -35,13 +35,15 @@ This is about the backend. For the web app, read [where a component goes](../fro
 It goes in the part whose job it does. [Inside the backend](architecture.md#inside-the-backend) says how the parts may use each other, and two tests hold it.
 
 - **What answers a request** goes in a file of its own, such as `routes.py`, and what the request does in another. Then other code can import the second.
-- **What the routes of several features share** goes in `web`, and what reads or measures plain text goes in `text`. The `__init__.py` of each says what belongs there.
+- **What the routes of several features share** goes in `web`, if it needs only [the ground](architecture.md#which-part-may-import-which). What knows more, such as how a run is refused, goes in a file of its own in the shared part it is about, as `model_runs/refusals.py` does.
+- **What works on plain text**, whatever it is about, goes in `text`. Its `__init__.py`, and that of `web`, say what belongs there.
 - **What two features need** goes in shared code. If one feature really builds on another, add the two to `TIES` in `tests/test_who_imports_whom.py`: first the one that imports, then the one it imports, with a reason that explains it to a newcomer.
 - **A new package, or a new module directly under `job_board/`**, goes in a list of that test, which fails until it does:
   - `FEATURES` for a feature
   - `SHARED` for shared code, after every part that it imports
   - `STARTS` for what is run by itself
 - **A new table** gets an owner in `OWNERS` in `tests/test_who_reads_which_table.py`, which fails until it has one.
+- **A list of codes that a table's check is made from** goes in `table_codes.py`, since the tables import it, and each change to it needs a migration.
 
 When one of the two tests fails, its message names the file, what it uses, and what to do. Move the code before you think of adding to a list. When the message says that a line is out of date, delete it in the same commit.
 
@@ -63,12 +65,14 @@ Two kinds of docstring are read outside the code. That of a route, or of the bod
 
 A person's provider is read from their key's own row, never from a constant. The rest of the service holds a `Provider` and asks it, so a new one is written in these places:
 
-1. **Its module**, `providers/<name>.py`: client, address, model, prices, failures and refused settings. Import its library inside the functions that need it, never at the top, since every process imports every module and pays for it in memory. What cannot be written without the library goes in a second module, as `anthropic_chat.py` does. Every provider's module takes `KeyFailure` from `model_key/failure.py`, against the rules today, so the new one gets a line like theirs on `STILL_TO_GO` in `tests/test_who_imports_whom.py`. If its model is dearer than the others, read again the reasons in `limits.py` of `briefs/`, `questions/` and `tailoring/`, which argue each daily limit from what the dearest costs.
+1. **Its module**, `providers/<name>.py`: client, address, model, prices, failures and refused settings. Import its library inside the functions that need it, never at the top, since every process imports every module and pays for it in memory. What cannot be written without the library goes in a second module, as `anthropic_chat.py` does. If its model is dearer than the others, read again the reasons in `limits.py` of `briefs/`, `questions/` and `tailoring/`, which argue each daily limit from what the dearest costs.
 2. **Its name**: a line in `providers/named.py`, and its code in `ProviderCode` in `table_codes.py`, with a migration, since the table's check is made from it. `tests/test_providers.py` compares the two lists.
 3. **Its library's name** in `CLIENTS` in `tests/test_provider_seam.py`, which fails until it is there. The same file fails when a module outside `providers/` imports a provider's library, or one provider's own module, which only `evaluation/settings.py` may.
 4. **Its canned answers**: a module like `tests/canned_openai.py`, named in `tests/canned_providers.py`. That puts it through every test the others pass.
 5. **Its requests on record**, in `tests/what_<code>_is_sent.json`. `WRITE_WHAT_IS_SENT=1 uv run pytest -n 0 tests/test_what_a_provider_is_sent.py` writes the file, to be read in the diff.
-6. **A failure no other provider has**, if there is one: in `model_runs/run_errors.py`, with a migration, since each table's check is made from it, and in the web app's sentences in `frontend/src/components/wording/modelFailures.ts`, which the type check asks for. If it stops the scoring and the key's owner can put it right, in `model_key/scoring_stop.py` as well, which nothing notices.
+6. **A failure no other provider has**, if there is one: in `RunFailure` in `table_codes.py`, with a migration, since three tables' checks are made from it, and in the web app's sentences in `frontend/src/components/wording/modelFailures.ts`, which the type check asks for. Two more lists in `table_codes.py` are about the key, and the table of keys has a check made from each, which the migration then changes too. A failure in either has its code in `frontend/src/api/modelKey.ts`, which the type check asks for, and a sentence in `frontend/src/components/modelKey/`. Nothing notices a failure that belongs in one of them and was left out:
+   - `KeyFailure`, if the key itself no longer works. The provider's module returns it beside the reason, and nothing more is asked on that key. Its sentence is in `ModelKeyPanel.tsx`, and the type check asks for that too.
+   - `ScoringStop`, if the key still works, but the failure stops the scoring and the key's owner can put it right. The reason goes in the docstring of `model_key/scoring_stop.py`, and the sentence in `ScoringStopped.tsx`, where nothing notices when it is missing.
 7. **The web app**: its code in `frontend/src/api/modelProviders.ts`, and its steps for getting a key in a file beside `frontend/src/components/modelKey/KeySetup.tsx`. The type check asks for both. Its name, addresses and costs come from the service.
 8. **The pages that name the companies**: `docs/personal-data.md` first, since it says where a person's words go. `git grep -i openai -- '*.md' render.yaml` finds the rest, with the memory figures in `render.yaml`, which are measured with every client loaded. It does not find [Design choices](design-choices.md#models-and-keys), which says how many companies there are and names none. Nothing notices when one is missing.
 
@@ -84,7 +88,7 @@ These rules hold for every provider:
 
 A brief is one kind, a tailored resume the other.
 
-1. **Its name** in `WritingKind` in `writing_kinds.py`. The table's check is made from it, so it needs a migration, and the test that compares the tables with the migrations fails until there is one.
+1. **Its name** in `WritingKind` in `table_codes.py`. The table's check is made from it, so it needs a migration, and the test that compares the tables with the migrations fails until there is one.
 2. **Its package**, with a `Writing` that holds its limits, as `briefs/asking.py` does, its run, and its routes, included in `app.py`.
 3. **Its `listed.py`**, which `leads.py` and `marks/reading.py` ask whether a job has one.
 4. **Its lines in the test of [who imports whom](#where-a-new-module-goes)**: the package in `FEATURES`, and in `TIES` that `leads` and `marks` import it. Some of what `briefs` imports breaks the rules today. So do `usage/estimates.py`, which adds up what every feature costs, and `model_key/providers_route.py`, which gives their daily limits. The lines of the new kind go beside those of `briefs` on that test's `STILL_TO_GO`.
@@ -161,8 +165,8 @@ If a person can paste a link to it, there is more:
 
 | Where | What | If you forget |
 | --- | --- | --- |
-| `Source` in `links/addresses.py` | its name, and [its form of address](#adding-a-form-of-address) | its links are refused |
-| a migration in `backend/migrations/versions/` | its name in the check on `pasted_links`, which is made from `Source` | `tests/test_schema_catalog.py` fails. Once it is there, a test of the fetcher fails until the fetcher has that source |
+| `LinkSource` in `table_codes.py` | its name, and [its form of address](#adding-a-form-of-address) | its links are refused |
+| a migration in `backend/migrations/versions/` | its name in the check on `pasted_links`, which is made from `LinkSource` | `tests/test_schema_catalog.py` fails. Once it is there, a test of the fetcher fails until the fetcher has that source |
 | `frontend/src/api/links.ts` and `frontend/src/components/links/LinksPanel.tsx` | its name, in two lists | the type check fails |
 | `LinksPanel.tsx`, `links/routes.py`, [what the job board does](what-it-does.md) and the [front page](../README.md) | the sentences that name such sources | nothing notices |
 
@@ -176,7 +180,7 @@ Title families, the titles that count as near one another, are in `searches/titl
 
 ## Adding a purpose of usage
 
-1. **Its name** in `Purpose` in `usage/purposes.py`, with a migration, since the table's check is made from it.
+1. **Its name** in `Purpose` in `table_codes.py`, with a migration, since the table's check is made from it.
 2. **The request** goes inside `counted(...)`, before anything reads its reply.
 3. **The module that asks**, in `COUNTED_BY` in `tests/test_usage_counting.py`, with the one that counts it. The test fails until it is there, but it looks at whole files. A second, uncounted request in a module already named passes it.
 4. **The web app's words for it**, in `frontend/src/api/usage.ts` and `frontend/src/components/modelKey/UsagePanel.tsx`. The type check asks for them.
