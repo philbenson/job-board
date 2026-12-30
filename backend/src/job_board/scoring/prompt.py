@@ -17,6 +17,7 @@ byte for byte.
 
 from langchain_core.messages import BaseMessage, HumanMessage
 
+from job_board.postings.posting_text import UNREAD_PART
 from job_board.providers.provider import Provider
 from job_board.scoring.model import (
     MAX_FIT,
@@ -26,7 +27,6 @@ from job_board.scoring.model import (
     MAX_SCORE,
     MIN_SCORE,
 )
-from job_board.scoring.posting_text import UNREAD_PART
 from job_board.text.prompt_blocks import tag_breaker
 
 INSTRUCTIONS = (

@@ -122,7 +122,7 @@ from job_board.models import (
     Score,
     SettingsBoard,
 )
-from job_board.scoring.unrated_requests import waits_a_day
+from job_board.postings.unrated_requests import waits_a_day
 
 # What two boards say within this of each other counts as said at one time: a
 # run of the fetcher can be late, or miss a board, without the job changing.

@@ -1,7 +1,7 @@
 """The text of one posting as a model reads it.
 
 A posting's description arrives as HTML. The model gets only the words a reader
-sees (see ``shown_words.py``), with whitespace collapsed to single spaces.
+sees (see ``visible_text.py``), with whitespace collapsed to single spaces.
 Characters that are drawn as nothing go from every field, since they can spell
 words that a model reads and a person does not see. Every field is cut, the
 description at its own length and the rest at a shorter one, so one long posting
@@ -29,7 +29,7 @@ line says so, because that name is often the company's run together, and at
 times not the company's at all.
 """
 
-from job_board.scoring.shown_words import shown_words
+from job_board.postings.visible_text import shown_words
 from job_board.text.unseen_characters import as_seen
 
 # What is kept of a long description: its substance, at a bounded cost.

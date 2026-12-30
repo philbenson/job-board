@@ -48,6 +48,7 @@ from with_anthropic import anthropic_model
 from job_board.database import make_sessionmaker
 from job_board.logging_setup import LOGGER_NAME
 from job_board.model_key.sealing import seal
+from job_board.postings.unrated_requests import WINDOW
 from job_board.providers.anthropic import ANTHROPIC
 from job_board.providers.anthropic import MODEL as CHECK_MODEL
 from job_board.providers.anthropic import MODEL as SCORING_MODEL
@@ -62,7 +63,7 @@ from job_board.scoring.batch import (
     score_person,
     time_for_one_rating,
 )
-from job_board.scoring.daily_limit import DAILY_LIMIT, WINDOW
+from job_board.scoring.daily_limit import DAILY_LIMIT
 from job_board.scoring.model import ModelFactory, Rating, RatingModel
 from job_board.scoring.people import candidate, eligible_people
 from job_board.scoring.selection import ChosenPosting

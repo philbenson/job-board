@@ -624,7 +624,7 @@ class UnratedRequest(Base):
     both are counted, unless the connection was lost as the rating was written. One
     refused before the model started on it has neither.
 
-    Invariant: ``job_board.scoring.unrated_requests`` alone writes here, and deletes
+    Invariant: ``job_board.postings.unrated_requests`` alone writes here, and deletes
     what is more than a day old.
     """
 

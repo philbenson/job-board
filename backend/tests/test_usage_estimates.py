@@ -11,13 +11,13 @@ from job_board.briefs.draft import Draft
 from job_board.briefs.prompt import INSTRUCTIONS as BRIEF_INSTRUCTIONS
 from job_board.interview.prompt import INSTRUCTIONS as INTERVIEW_INSTRUCTIONS
 from job_board.interview.tools import TOOLS as INTERVIEW_TOOLS
+from job_board.postings.posting_text import MAX_POSTING_TEXT_CHARACTERS, MAX_POSTING_TO_WRITE_FROM
 from job_board.profiles import Profile
 from job_board.providers.named import PROVIDERS
 from job_board.providers.provider import Provider
 from job_board.questions.prompt import INSTRUCTIONS as QUESTION_INSTRUCTIONS
 from job_board.questions.tools import TOOLS as QUESTION_TOOLS
 from job_board.scoring.model import Rating
-from job_board.scoring.posting_text import MAX_POSTING_TEXT_CHARACTERS, MAX_POSTING_TO_WRITE_FROM
 from job_board.scoring.profile_text import profile_text
 from job_board.scoring.prompt import INSTRUCTIONS as RATING_INSTRUCTIONS
 from job_board.table_codes import PURPOSES, Purpose

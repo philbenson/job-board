@@ -3,8 +3,7 @@ import time
 import pytest
 
 from job_board.briefs.prompt import INSTRUCTIONS as brief_prompt
-from job_board.questions.prompt import INSTRUCTIONS as question_prompt
-from job_board.scoring.posting_text import (
+from job_board.postings.posting_text import (
     LEFT_OUT,
     MAX_DESCRIPTION_CHARACTERS,
     MAX_DESCRIPTION_TO_WRITE_FROM,
@@ -14,6 +13,7 @@ from job_board.scoring.posting_text import (
     plain_text,
     posting_text,
 )
+from job_board.questions.prompt import INSTRUCTIONS as question_prompt
 from job_board.scoring.prompt import INSTRUCTIONS as scoring_prompt
 from job_board.tailoring.prompt import INSTRUCTIONS as tailoring_prompt
 

@@ -80,6 +80,12 @@ from job_board.model_key.scoring_stop import keep_scoring_stop, scoring_stop
 from job_board.model_key.sealing import SealBroken, SealedUnderAnotherKey, open_sealed, sealed_with
 from job_board.models import Score
 from job_board.person_row import person_is_gone
+from job_board.postings.posting_text import (
+    MAX_DESCRIPTION_CHARACTERS,
+    MAX_DESCRIPTION_TO_WRITE_FROM,
+    posting_text,
+)
+from job_board.postings.unrated_requests import forget_older, keep_unrated
 from job_board.profile_sections import Pay
 from job_board.providers.provider import Provider, ReplyFailed
 from job_board.scoring.daily_limit import ratings_left
@@ -92,14 +98,8 @@ from job_board.scoring.model import (
     reply_seconds,
 )
 from job_board.scoring.people import Candidate, candidate, eligible_people
-from job_board.scoring.posting_text import (
-    MAX_DESCRIPTION_CHARACTERS,
-    MAX_DESCRIPTION_TO_WRITE_FROM,
-    posting_text,
-)
 from job_board.scoring.profile_text import profile_text
 from job_board.scoring.selection import ChosenPosting, select_batch
-from job_board.scoring.unrated_requests import forget_older, keep_unrated
 from job_board.usage.counting import counted
 
 # Postings rated per person per run. It bounds one run; daily_limit bounds a day of them.
