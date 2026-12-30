@@ -72,7 +72,7 @@ from job_board.job_search.place_names import (
     Place,
     folded,
 )
-from job_board.profile_sections import Places
+from job_board.profiles.sections import Places
 
 type Meanings = tuple[Place, ...]
 

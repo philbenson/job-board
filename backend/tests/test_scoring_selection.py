@@ -14,7 +14,7 @@ from sqlalchemy import Row, text
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from job_board.database import make_sessionmaker
-from job_board.profiles import Profile, stored_profile
+from job_board.profiles.profile import Profile, stored_profile
 from job_board.scoring.selection import select_batch
 
 START = datetime(2026, 9, 1, 12, tzinfo=UTC)

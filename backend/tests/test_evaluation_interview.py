@@ -19,8 +19,8 @@ from job_board.evaluation.report import Case
 from job_board.interview.graph import ANSWER_MODEL_CALLS, INTERVIEW_MODEL_CALLS
 from job_board.model_runs.run_errors import LostClaim
 from job_board.models import Checkpoint, InterviewRow, Person, ProfileRow
-from job_board.profile_sections import Pay
-from job_board.profiles import Profile
+from job_board.profiles.profile import Profile
+from job_board.profiles.sections import Pay
 
 ENGINEER, COORDINATOR, CLIENT_SERVICES = PEOPLE
 each_person = pytest.mark.parametrize("person", PEOPLE, ids=lambda person: person.slug)

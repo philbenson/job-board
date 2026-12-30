@@ -27,7 +27,7 @@ from dataclasses import dataclass
 
 from job_board.job_search.search import Outside, search_for
 from job_board.postings.head import PostingHead
-from job_board.profiles import Profile
+from job_board.profiles.profile import Profile
 from job_board.title_filters.checks import Check, Drop, Seeker, by_language, by_level, by_own_words
 
 # Every check, in the order they are asked; the first to drop a posting names why.

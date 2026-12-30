@@ -8,7 +8,7 @@ import pytest
 
 from job_board.job_search.search import search_for
 from job_board.postings.head import PostingHead
-from job_board.profiles import Profile
+from job_board.profiles.profile import Profile
 from job_board.table_codes import DropKind
 from job_board.title_filters.checks import Drop, Seeker
 from job_board.title_filters.search_and_checks import drops_among

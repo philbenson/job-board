@@ -44,7 +44,7 @@ from job_board.model_runs.one_run import ChatModelFactory
 from job_board.model_runs.readiness import readiness
 from job_board.model_runs.tasks import ModelRuns, model_runs
 from job_board.models import InterviewRow, Person
-from job_board.profiles import profile_of
+from job_board.profiles.profile import profile_of
 from job_board.providers.named import ANY_NAME
 from job_board.settings import Settings
 from job_board.text.length_limits import LONGEST_TAKEN, Published

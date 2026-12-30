@@ -12,7 +12,7 @@ from typing import Literal
 
 from job_board.job_search.places import WantedPlaces, wanted_places
 from job_board.job_search.title_matching import TitleSearch, title_search
-from job_board.profiles import Profile
+from job_board.profiles.profile import Profile
 
 # What put a posting outside a search: its title, or else its place.
 type Outside = Literal["title", "place"]

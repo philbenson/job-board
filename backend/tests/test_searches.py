@@ -10,7 +10,7 @@ from search_examples import EXAMPLES, Example, Posting
 from job_board.job_search.search import Outside, search_for
 from job_board.job_search.title_families import FAMILIES
 from job_board.postings.head import PostingHead
-from job_board.profiles import Profile, stored_profile
+from job_board.profiles.profile import Profile, stored_profile
 from job_board.title_filters.search_and_checks import judged
 from job_board.titles.languages import FRAMEWORKS, SPELLINGS
 from job_board.titles.typed_titles import read_typed

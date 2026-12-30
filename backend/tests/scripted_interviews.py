@@ -11,7 +11,7 @@ from scripted_model import calling
 
 from job_board.evaluation.person import Answer, MadeUpPerson
 from job_board.interview.tools import FINISH
-from job_board.profiles import Profile
+from job_board.profiles.profile import Profile
 
 type Reply = AIMessage | BaseException
 

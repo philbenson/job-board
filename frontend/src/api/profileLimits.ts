@@ -1,5 +1,5 @@
 // The profile's caps, longest lengths and largest numbers, each the same as
-// the backend's constant named beside it in profile_sections.py, to which
+// the backend's constant named beside it in profiles/sections.py, to which
 // numberLimits.test.ts holds it through the API description. The backend
 // refuses past them anyway; checking here too lets the person hear it at once,
 // in the page's own words, as they add or save. Lengths are in characters of

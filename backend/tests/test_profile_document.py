@@ -3,8 +3,8 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
-from job_board.profile_sections import MAX_SENT_TITLES, MAX_TARGET_TITLES, TargetTitles
-from job_board.profiles import Profile
+from job_board.profiles.profile import Profile
+from job_board.profiles.sections import MAX_SENT_TITLES, MAX_TARGET_TITLES, TargetTitles
 
 
 def titles_of(sent: list[Any]) -> list[str]:

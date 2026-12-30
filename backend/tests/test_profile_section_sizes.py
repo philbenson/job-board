@@ -15,7 +15,8 @@ from typing import Any
 import pytest
 from profile_requests import Someone, client_for
 
-from job_board.profile_sections import (
+from job_board.profiles.profile import Profile
+from job_board.profiles.sections import (
     COMPANY_SIZES,
     DAYS_ON_SITE,
     MAX_APPLIED,
@@ -38,7 +39,6 @@ from job_board.profile_sections import (
     MAX_YEARS,
     US_STATES,
 )
-from job_board.profiles import Profile
 from job_board.web.body_limit import LARGEST_BODY_BYTES
 
 # The first of a run of letters each four bytes in UTF-8, unchanged by folding

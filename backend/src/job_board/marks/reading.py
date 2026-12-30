@@ -11,7 +11,7 @@ from sqlalchemy import Select, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.briefs.listed import has_brief
-from job_board.leads import Lead
+from job_board.leads.listing import Lead
 from job_board.marks.updates import Update, updates_on
 from job_board.models import LeadMark, Posting
 from job_board.table_codes import MarkKind

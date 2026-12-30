@@ -27,10 +27,10 @@ from job_board.evaluation.command import EXIT_FINISHED, EXIT_REFUSED, EXIT_STOPP
 from job_board.evaluation.people import PEOPLE
 from job_board.evaluation.ratings.labeled_set import INVENTED, read_labeled_set
 from job_board.postings.reading import text_to_rate
+from job_board.profiles.profile_text import profile_text
 from job_board.providers import anthropic_chat
 from job_board.scoring import graph
 from job_board.scoring.model import Rating, RatingModel
-from job_board.scoring.profile_text import profile_text
 
 KEY = f"sk-ant-api03-{secrets.token_urlsafe(48)}"
 # The two postings of the invented set the service's own search leaves out.

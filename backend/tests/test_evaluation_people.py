@@ -9,7 +9,7 @@ from job_board.evaluation.people import PEOPLE
 from job_board.evaluation.person import Answer, MadeUpPerson
 from job_board.evaluation.profile_fields import FREE_TEXT, expected_fields, found_fields
 from job_board.interview.answer_text import checked_answer
-from job_board.profiles import Profile, stored_profile
+from job_board.profiles.profile import Profile, stored_profile
 from job_board.resumes.text_rules import checked_resume_text
 from job_board.text.short_text import fold
 

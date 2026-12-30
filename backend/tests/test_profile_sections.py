@@ -7,8 +7,9 @@ from typing import Any
 import pytest
 from pydantic import BaseModel, ValidationError
 
-from job_board import profile_sections
-from job_board.profile_sections import (
+from job_board.profiles import sections
+from job_board.profiles.profile import Profile
+from job_board.profiles.sections import (
     Application,
     Companies,
     DealBreakers,
@@ -22,7 +23,6 @@ from job_board.profile_sections import (
     TargetTitles,
     TitleRange,
 )
-from job_board.profiles import Profile
 
 TITLE_RANGE = {"nearby_titles": ["Designer"], "lower_level_ok": False}
 PLACES = {
@@ -525,7 +525,7 @@ def test_places_publishes_the_state_codes_it_takes_in_its_schema() -> None:
 
 def test_places_takes_exactly_the_fifty_states_and_dc_in_any_case() -> None:
     assert len(US_STATES) == 51
-    assert set(US_STATES) == profile_sections.US_STATES
+    assert set(US_STATES) == sections.US_STATES
     lower = [code.lower() for code in US_STATES]
 
     assert saved(Places, {**PLACES, "states": lower})["states"] == US_STATES

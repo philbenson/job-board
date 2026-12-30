@@ -9,7 +9,7 @@ asked for, whatever value it holds and whatever the person says later.
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 
-from job_board.profiles import Profile
+from job_board.profiles.profile import Profile
 
 
 @dataclass(frozen=True)
