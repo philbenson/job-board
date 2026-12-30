@@ -24,6 +24,7 @@ from job_board.marks import update_routes as mark_update_routes
 from job_board.model_key import routes as model_key_routes
 from job_board.model_key.check_limits import CheckLimits
 from job_board.model_runs.tasks import ModelRuns
+from job_board.own_jobs import routes as own_job_routes
 from job_board.process_memory import close_own_memory
 from job_board.profiles import routes as profile_routes
 from job_board.provider_choice import routes as provider_choice_routes
@@ -106,6 +107,7 @@ def create_app(settings: Settings | None = None, *, routes_page: bool = True) ->
     app.include_router(mark_update_routes.router)
     app.include_router(me.router)
     app.include_router(model_key_routes.router)
+    app.include_router(own_job_routes.router)
     app.include_router(provider_choice_routes.router)
     app.include_router(profile_routes.router)
     app.include_router(question_routes.router)

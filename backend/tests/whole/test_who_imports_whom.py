@@ -47,7 +47,7 @@ SHARED: Order = {
     "model_key": ["models", "providers", "settings", "table_codes"],
     # What the service is about.
     "titles": ["text"],
-    "postings": ["models", "text", "titles"],
+    "postings": ["models", "table_codes", "text", "titles"],
     "profiles": ["models", "text"],
     "resumes": ["models", "table_codes", "text"],
     "job_search": ["company_names", "profiles", "text", "titles"],
@@ -73,6 +73,7 @@ FEATURES: Parts = [
     "leads",
     "links",
     "marks",
+    "own_jobs",
     "provider_choice",
     "questions",
     "scoring",
@@ -85,6 +86,7 @@ TIES: Ties = {
     ("leads", "scoring"): "the lowest score, since a job rated so comes last",
     ("leads", "tailoring"): "the list says which leads have a tailored resume",
     ("marks", "leads"): "a marked job is shown as a lead is, with what is written about it",
+    ("own_jobs", "marks"): "a job goes once the person knows how many updates go with it",
     # What a use costs is added up from the instructions, the form and the limits that its
     # feature sends.
     ("provider_choice", "briefs"): "it says about what a brief costs, and how many a day may have",

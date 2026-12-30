@@ -8,6 +8,9 @@ import httpx
 import pytest
 from planted_leads import LATER, Planted, Reader, client_for
 from sqlalchemy import text
+from waiting_sessions import another_connection, until_waiting
+
+from job_board.web.recognized_refusals import NO_SUCH_LEAD
 
 REFUSED_BODY = b'{"detail":"sign-in required"}'
 
@@ -261,3 +264,20 @@ async def test_both_routes_ask_for_a_sign_in(planted: Planted) -> None:
         ]
 
     assert {said(answer) for answer in answers} == {(401, REFUSED_BODY)}
+
+
+async def test_a_star_on_a_job_that_its_person_is_removing_finds_none(planted: Planted) -> None:
+    reader = planted.person()
+    posting = planted.posting(owner=reader)
+    async with client_for(planted.database_url) as client:
+        with another_connection(planted.database_url) as removing:
+            for held in (
+                "SELECT 1 FROM people WHERE id = :person FOR NO KEY UPDATE",
+                "DELETE FROM postings WHERE person_id = :person",
+            ):
+                removing.execute(text(held), {"person": reader.id})
+            starring = asyncio.create_task(star(client, reader, posting))
+            await until_waiting(planted.database_url, removing)
+            removing.commit()
+            answer = await starring
+    assert (answer.status_code, answer.json()) == (404, {"detail": NO_SUCH_LEAD})

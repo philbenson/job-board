@@ -8,9 +8,9 @@ whose text could not be made has a row too, though nothing was sent, so that it 
 A request refused before the model started on it, for the key or for a limit, has no
 row. Every other has one, even when its rating came after the batch had lost the right to
 record it, or could not be written. A request goes uncounted when the process is killed or
-cancelled (Ctrl-C of the scoring command) before the rating or the row is committed, and
-when the database takes neither. A rating that was written just as the connection was lost
-may be counted twice.
+cancelled (Ctrl-C of the scoring command) before the rating or the row is committed, when
+the database takes neither, and when the person removed the job, which takes its rows with
+it. A rating that was written just as the connection was lost may be counted twice.
 """
 
 from datetime import timedelta
@@ -20,6 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import InstrumentedAttribute
 
 from job_board.models import UnratedRequest
+from job_board.postings.reading import is_there_to_stay
 
 WINDOW = timedelta(hours=24)  # rolling, not a calendar day
 
@@ -32,7 +33,10 @@ async def keep_unrated(
     *,
     posting_waits: bool,
 ) -> None:
+    """Keeps nothing of a posting that is there no longer."""
     async with sessionmaker() as session, session.begin():
+        if not await is_there_to_stay(session, posting_id):
+            return
         await session.execute(
             insert(UnratedRequest).values(
                 person_id=person_id,

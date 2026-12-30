@@ -81,7 +81,7 @@ async def preview_filter_words(
     """What saving this list would drop and let back, of the open postings still to be rated.
 
     Only postings inside the person's search count: the rest are never scored.
-    Those they pasted do not: no list keeps them out.
+    Those they asked for, by a link or by adding the job, do not: no list keeps them out.
     """
     profile = await profile_of(session, person.id)
     now = Seeker(profile, await stored_words(session, person.id))

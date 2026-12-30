@@ -8,23 +8,21 @@ the updates there are while none can be written.
 
 from collections import defaultdict
 from collections.abc import Sequence
-from datetime import UTC, date, datetime, timedelta, timezone
+from datetime import date, datetime
 from typing import Annotated
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field
-from pydantic_core import PydanticCustomError
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.models import ApplicationUpdate, LeadMark
 from job_board.person_row import take_turn
 from job_board.table_codes import Stage
+from job_board.text.days import day_up_to_today
 from job_board.text.length_limits import text_up_to
 
 MAX_NOTE_LENGTH = 500
 MAX_UPDATES = 50  # far past any hiring process, and a page of marks carries them all
-EARLIEST_DAY = date(2000, 1, 1)  # an earlier one is a year typed short
-FIRST_TO_START_A_DAY = timezone(timedelta(hours=14))  # no place on Earth is further ahead
 
 # The order updates are shown in, and the first is the application's latest stage.
 LATEST_FIRST = (
@@ -46,21 +44,7 @@ class TooManyUpdates(Exception):
     """The application holds all the updates it can, so nothing was added."""
 
 
-def today_somewhere(now: datetime) -> date:
-    """The latest date it is anywhere: the service is not told where a person is."""
-    return now.astimezone(FIRST_TO_START_A_DAY).date()
-
-
-def _day_that_can_be(day: date) -> date:
-    if day < EARLIEST_DAY:
-        raise PydanticCustomError(
-            "day_too_early", "The day cannot be before January 1, 2000: type the year in full"
-        )
-    if day > today_somewhere(datetime.now(UTC)):
-        raise PydanticCustomError(
-            "day_to_come", "The day cannot be after today: add an update once it has happened"
-        )
-    return day
+HAPPENED = day_up_to_today(": add an update once it has happened")
 
 
 class UpdateToWrite(BaseModel):
@@ -68,7 +52,7 @@ class UpdateToWrite(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    happened_on: Annotated[date, AfterValidator(_day_that_can_be)]
+    happened_on: Annotated[date, AfterValidator(HAPPENED)]
     stage: Stage
     note: Annotated[str, text_up_to("a note", MAX_NOTE_LENGTH)] | None = None
 
@@ -169,3 +153,16 @@ async def remove_update(
     if removed is None:
         raise NoSuchUpdate
     await session.commit()
+
+
+async def count_updates_on(session: AsyncSession, person_id: int, posting_id: int) -> int:
+    """How many the person has on a mark that they made on this posting, and not on a twin of it."""
+    counted: int = (
+        await session.execute(
+            select(func.count())
+            .select_from(ApplicationUpdate)
+            .join(LeadMark, LeadMark.id == ApplicationUpdate.mark_id)
+            .where(LeadMark.person_id == person_id, LeadMark.posting_id == posting_id)
+        )
+    ).scalar_one()
+    return counted

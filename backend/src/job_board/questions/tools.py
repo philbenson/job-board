@@ -214,9 +214,9 @@ async def _find_leads(session: AsyncSession, person_id: int, asked: FindLeads) -
 
 async def _lead_whole(session: AsyncSession, person_id: int, posting_id: int) -> _Found | None:
     lead = await lead_now(session, person_id, posting_id)
-    if lead is None:
+    posting = (await whole_postings(session, [posting_id])).get(posting_id)
+    if lead is None or posting is None:  # they can remove a job of their own between the two
         return None
-    posting = (await whole_postings(session, [posting_id]))[posting_id]
     whole = {
         **_said_of(lead),
         "still_open": await is_open(session, posting_id),

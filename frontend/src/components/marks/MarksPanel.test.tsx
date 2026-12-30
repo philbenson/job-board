@@ -93,6 +93,16 @@ describe('MarksPanel', () => {
     expect(within(list).getByText('Eight years of Go')).toBeInTheDocument()
   })
 
+  it('says of a job that the person added that they closed it, since no board lists it', async () => {
+    service([markWith({ lead: leadWith({ source: 'own' }), still_open: false })])
+
+    render(<MarksPanel kind="applied" />)
+
+    const list = await screen.findByRole('list', { name: /^Jobs you applied to/ })
+    expect(list).toHaveTextContent('· You closed this job')
+    expect(list).not.toHaveTextContent('No longer listed')
+  })
+
   it('never says how a job was rated that had no rating when it was marked', async () => {
     service([
       markWith({ lead: leadWith({ posting_id: 1, title: 'Rated' }) }),

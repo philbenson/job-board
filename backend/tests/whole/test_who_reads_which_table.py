@@ -66,7 +66,8 @@ READERS: Readers = {
     "model_runs": (["LeadQuestion", "LeadWriting"], "whether a run is over is told of both alike"),
     "postings": (
         ["LeadMark", "LeadStar", "LeadWriting", "PastedLink", "Score"],
-        "it says which postings a score, a mark, a star or a writing covers, and for whom",
+        "it says which postings a score, a mark, a star or a writing covers, and for whom, and "
+        "takes what is on a person's own job away with it",
     ),
     "scoring": (
         ["ModelKey", "Person", "ProfileRow", "UnratedRequest"],
@@ -87,6 +88,7 @@ USES_POSTINGS = {
     "marks.reading",
     "postings.duplicates",
     "postings.left_to_rate",
+    "postings.own",
     "postings.pasted",
     "postings.reading",
     "title_filters.preview",

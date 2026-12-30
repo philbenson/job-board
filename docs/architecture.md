@@ -48,7 +48,7 @@ When the job board is deployed, the service hands out the built web app too, fro
 ## The path of a posting
 
 1. The fetcher reads a board whole and stores it in one transaction, so a board is never half stored. A posting that is gone from its board is closed, and never deleted.
-2. Scoring takes the open postings a person has no score for, on the boards the fetcher's settings name and those the person has a link to. Those they pasted a link to go first. The rest must fit their search, which reads titles and places, and pass their title filters.
+2. Scoring takes the open postings a person has no score for, on the boards the fetcher's settings name and those the person has a link to, and the jobs that they added. Those they asked for, by a link or by adding them, go first. The rest must fit their search, which reads titles and places, and pass their title filters.
 3. A job listed on several boards is taken from one of them. The other copies then read its score.
 4. The model is asked about one posting at a time. Its reply becomes a row in `scores`, and what the reply cost is counted.
 5. The service reads the scores as leads. It works out a rank from how well the job fits, how new it is, its pay and its place, in the database, each time the list is asked for. A change to the weights therefore needs no new score.

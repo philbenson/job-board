@@ -9,6 +9,7 @@ from typing import Any
 import anthropic
 import httpx2
 import pytest
+import table_rows
 from canned_anthropic import canned_anthropic, message, rating
 from langchain_core.exceptions import ModelRefusalError
 from langchain_core.language_models import LanguageModelInput
@@ -713,3 +714,59 @@ async def test_writes_down_each_answer_before_it_asks_for_the_next(engine: Async
         ([refusal], [good, bad]),
         ([refusal, silence], [good, bad]),
     ]
+
+
+def remove_posting(database_url: str, posting: int) -> None:
+    table_rows.run(database_url, "DELETE FROM postings WHERE id = :id", id=posting)
+
+
+async def test_a_job_removed_or_corrected_before_its_turn_is_not_sent_or_is_sent_as_it_reads_now(
+    engine: AsyncEngine, module_database_url: str
+) -> None:
+    person = await add_person(engine)
+    first, removed, corrected, last = [
+        await add_posting(engine, seen=START - timedelta(n), company=f"Company {n}")
+        for n in range(4)
+    ]
+    sent: list[str] = []
+
+    def factory(key: str) -> nullcontext[RatingModel]:
+        async def answer(messages: LanguageModelInput) -> Rating:
+            if not sent:
+                remove_posting(module_database_url, removed)
+                table_rows.run(
+                    module_database_url,
+                    "UPDATE postings SET company_name = 'Quillfeather' WHERE id = :id",
+                    id=corrected,
+                )
+            sent.append(str(messages))
+            return GOOD
+
+        return nullcontext(RunnableLambda(answer))
+
+    result = await run(engine, person, factory)
+    assert (result.end, result.rated) == ("finished", 3)
+    assert await scores_of(engine, person) == [
+        (posting, "scored", 4) for posting in (first, corrected, last)
+    ]
+    companies = ("Company 0", "Company 1", "Company 2", "Quillfeather", "Company 3")
+    assert [[name for name in companies if name in text] for text in sent] == [
+        ["Company 0"],
+        ["Quillfeather"],
+        ["Company 3"],
+    ]
+
+
+@pytest.mark.parametrize(
+    "reply", [GOOD, UNREADABLE, rating_error(500)], ids=["rated", "unreadable", "no answer"]
+)
+async def test_a_job_removed_while_its_rating_was_asked_keeps_no_other_from_being_rated(
+    engine: AsyncEngine, module_database_url: str, reply: object
+) -> None:
+    person = await add_person(engine)
+    removed, last = [await add_posting(engine, seen=START - timedelta(n)) for n in range(2)]
+    fake = Fake(reply, GOOD, meanwhile=lambda: remove_posting(module_database_url, removed))
+    result = await run(engine, person, fake)
+    assert (result.end, fake.calls) == ("finished", 2)
+    assert await scores_of(engine, person) == [(last, "scored", 4)]
+    assert await unrated_of(engine, person) == []

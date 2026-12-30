@@ -98,8 +98,11 @@ def _changed(now: str, digest: str) -> bool:
     return digest != _digest(now) and digest != _digest(cut_to_rate(now))
 
 
-async def _as_shown(session: AsyncSession, document: Document) -> WrittenBrief:
-    posting = (await whole_postings(session, [document.posting_id]))[document.posting_id]
+async def _as_shown(session: AsyncSession, document: Document) -> WrittenBrief | None:
+    """None when the person has just removed the job, which was their own, and the brief with it."""
+    posting = (await whole_postings(session, [document.posting_id])).get(document.posting_id)
+    if posting is None:
+        return None
     now = await read_apart(text_to_write_from, posting)
     return WrittenBrief.model_validate(
         {

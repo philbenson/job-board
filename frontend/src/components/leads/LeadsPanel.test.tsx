@@ -36,7 +36,7 @@ const NOT_REFRESHED = 'Could not refresh your leads.'
 const NONE_TO_SHOW =
   'No leads to show. Leads appear once your model key and at least one target title are saved and your profile has gone half an hour without a change, when scoring next runs. They leave when you say you applied or pass. Only postings that match your titles and places are scored. If no new ones appear, see whether the line on your saved model key, above, says that scoring stopped. If it does not, try a shorter or more common title.'
 const PROFILE_AS_IT_WAS =
-  'Each lead was rated against your profile and its posting as they were when the lead was scored. A change to your profile applies to postings rated after it. A posting that its employer rewords is not rated again. The posted pay is what the model read in the posting, so check it there.'
+  'Each lead was rated against your profile and its posting as they were when the lead was scored. A change to your profile applies to postings rated after it. A posting that is reworded later is not rated again. The posted pay is what the model read in the posting, so check it there.'
 const NEWER_FIRST =
   'Newer postings are rated first; older ones follow on later runs while there is room.'
 const ORDERED_BY =
@@ -207,6 +207,19 @@ describe('LeadsPanel', () => {
     const [changed, other] = await shownLeads()
     expect(changed).toHaveTextContent(CHANGED_SINCE)
     expect(other).not.toHaveTextContent(CHANGED_SINCE)
+  })
+
+  it('says of a job that the person added that they changed it, since no board did', async () => {
+    service(() => leads({ ...PLATFORM_LEAD, source: 'own', url: '', changed_since_rated: true }))
+
+    render(<LeadsPanel />)
+
+    const [added] = await shownLeads()
+    expect(added).toHaveTextContent(
+      'You changed this job after it was rated. The rating was made from what it said before.',
+    )
+    expect(added).not.toHaveTextContent(/job board/)
+    expect(within(added!).queryByRole('link', { name: PLATFORM_LEAD.title })).not.toBeInTheDocument()
   })
 
   describe('while the service works out a long list', () => {

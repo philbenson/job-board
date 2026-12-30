@@ -3,8 +3,10 @@
 import time
 
 import pytest
+from marked_leads import KEPT_LEAD
 
-from job_board.questions.answer import AnswerPart, LeadPart, NamedLead, answer_parts
+from job_board.leads.listing import Lead
+from job_board.questions.answer import AnswerPart, LeadPart, NamedLead, answer_parts, named_lead
 
 
 def lead(posting_id: int) -> NamedLead:
@@ -96,3 +98,10 @@ def test_an_address_the_model_writes_stays_words() -> None:
 def test_what_the_table_cannot_keep_or_a_page_would_misshow_is_left_out() -> None:
     said = "It\x00 pays\x1b \ud800well\u202e, by [lead 12]\r\nand so on."
     assert shown(answer_parts(said, GIVEN)) == ["It pays well, by ", 12, "\nand so on."]
+
+
+def test_an_answer_keeps_a_boards_address_and_none_that_a_person_gave() -> None:
+    """An answer outlives a job that its person removes, or whose address they take back."""
+    listed = Lead.model_validate({**KEPT_LEAD, "posting_id": 12, "url": "https://example.com/12"})
+    added = listed.model_copy(update={"source": "own"})
+    assert [named_lead(lead).url for lead in (listed, added)] == ["https://example.com/12", ""]

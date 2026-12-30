@@ -80,7 +80,7 @@ uv run python -m job_board.scoring
 
 It rates postings for each person who has a working model key and at least one target title, on that person's own key, and exits. Each person gets at most 25 ratings a run, and 100 in any 24 hours, where a request that brought no rating counts as one if it may have been billed. They come in this order:
 
-1. the postings whose links they pasted, whatever their title, place or title filters say;
+1. the postings that they asked for, by pasting a link or by adding the job with its text, whatever their title, place or title filters say;
 2. the newest of the others that are inside [their search](../docs/what-it-does.md#searches) and pass [their title filters](../docs/what-it-does.md#title-filters).
 
 It logs one line for each person, and says how many postings their search left out by title and by place. Those are counted in the log alone and recorded nowhere. With nobody ready, it prints nothing and exits 0.
@@ -190,7 +190,8 @@ Under `src/job_board/`, the larger parts are packages and the smaller ones are m
 | `marks` | the jobs a person applied to or passed on, the dated updates on an application, and how one lead stands now, marked or starred |
 | `model_key` | tries a person's model key, seals it, and never shows it again; keeps why it failed, or why scoring last stopped on it |
 | `model_runs` | what everything a person asks a model for shares: one at a time, the day's limit, how a run goes on after its route has answered, and how it ends |
-| `postings` | which postings count for a person, which are one job listed on several boards, which are left to rate, which a rating, a mark, a star or a writing covers, and the text of one as a model reads it |
+| `own_jobs` | the jobs that a person adds themselves: adding one, correcting it, closing it, and removing it with all that is on it |
+| `postings` | which postings count for a person, which are one job listed on several boards, which are left to rate, which a rating, a mark, a star or a writing covers, what a job that a person added holds, and the text of one as a model reads it |
 | `profiles` | what a person says of their work and of the job they want: what each section may hold, the one document that keeps them all, and its text as a model reads it |
 | `provider_choice` | what a person is shown when they choose a model provider: whose keys they can save, about what each use of one would cost, and how many ratings, questions, briefs and tailored resumes a day may have |
 | `providers` | everything the service knows of each model provider: client, model, prices, failures, refused settings |

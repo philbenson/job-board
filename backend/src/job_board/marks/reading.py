@@ -21,7 +21,10 @@ class Mark(BaseModel):
     kind: MarkKind
     reason: str | None  # why they passed, if they said
     marked_at: datetime
-    still_open: bool = Field(description="Whether the posting is still open on its board today.")
+    still_open: bool = Field(
+        description="Whether the posting is still open on its board today. Of a job that the "
+        "person added, whether they have not closed it."
+    )
     has_brief: bool = Field(
         description="Whether the person has a brief about this job, or one is being written."
     )
@@ -63,11 +66,14 @@ def _of_today(person_id: int) -> Select[*tuple[Any, ...]]:
     return select(Posting.closed_at.is_(None).label("still_open"), *has_each_writing(person_id))
 
 
-async def as_marks_has_it(session: AsyncSession, mark: LeadMark) -> Mark:
-    """One mark, as ``marks_of`` lists it."""
+async def as_marks_has_it(session: AsyncSession, mark: LeadMark) -> Mark | None:
+    """One mark, as ``marks_of`` lists it. None when the person has just removed the job, which
+    was their own, and the mark with it.
+    """
     updates = await updates_on(session, [mark])
     found = await session.execute(_of_today(mark.person_id).where(Posting.id == mark.posting_id))
-    return _answer(mark, updates[mark.id], found.mappings().one())
+    today = found.mappings().one_or_none()
+    return None if today is None else _answer(mark, updates[mark.id], today)
 
 
 async def marks_of(

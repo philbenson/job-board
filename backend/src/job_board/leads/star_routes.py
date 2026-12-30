@@ -8,9 +8,10 @@ A star covers its posting's job on every board (``job_board.postings.duplicates`
 taking it away removes every star they have on that job, whichever board's
 posting is named.
 
-Invariant: two requests at once end as one after the other would. A mark takes the
-person's turn for that. A star needs none, since each change is one statement, which
-changes nothing when there is nothing left to change.
+Invariant: two requests at once end as one after the other would. A star takes the
+person's turn for that, as a mark does: between the look at a job of theirs and the
+star, they could remove it. Taking one away needs none, since it is one statement,
+which changes nothing when there is nothing left to change.
 """
 
 from typing import Annotated
@@ -21,6 +22,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.models import LeadStar, Person
+from job_board.person_row import take_turn
 from job_board.postings.duplicates import is_theirs_to_act_on, job_key_of, stars_of_job
 from job_board.web.posting_id import PostingId
 from job_board.web.recognized_refusals import NO_SUCH_LEAD, LeadNotThere
@@ -41,6 +43,7 @@ async def star(
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> Response:
     """Star one of the person's leads, open or closed, which then stands above their others."""
+    await take_turn(session, person.id)
     if not await is_theirs_to_act_on(session, person.id, posting_id):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=NO_SUCH_LEAD)
     await session.execute(

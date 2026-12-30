@@ -18,6 +18,7 @@ Everything in this table is in the database. What the service holds elsewhere, s
 | Marks, updates and stars | the lead as it stood, their reason for passing, their updates with their notes, their stars, and when each of these was made, though no page shows when a star was | until they take it back |
 | Order and filter words | how much each part of the order weighs, and the words they filter titles by | until they change them |
 | Links | the site the job is on, the employer's board there and the job; never the address they pasted | until they delete their data, a removed link too |
+| Jobs that they added | what they gave of each: title, company, place, kind of workplace, web address, text, pay, and the days it was found, published and closed | until they remove the job, with all that they have on it |
 | Questions | the last question with its answer; of an earlier one, when it was asked and how it ended | until the next question; the rest goes when they next ask, once it is a day old |
 | Briefs and tailored resumes | the last of each for each job, a brief with the words it quotes from the resume, and a tailored resume with every line of the resume it was made from; of every other one they asked for, which job it was about, when they asked and how it ended | until they throw it away or have the next one about that job written; the rest goes when they next ask for one of its kind, once it is a day old |
 | Usage | how many requests and tokens a day, by purpose and model; not which posting, nor what was said | until they delete their data |
@@ -26,7 +27,7 @@ Everything in this table is in the database. What the service holds elsewhere, s
 
 **The model key is sealed** with AES-256-GCM, under a key that only the service's settings hold. The seal is bound to the person and the company, so a sealed key copied to another person's row does not open. Someone with the database alone cannot read a key; someone with the database and the service's settings can.
 
-Postings, application forms, the boards the fetcher's settings name and its record of its runs are shared by everyone, and say nothing of any person.
+The postings that the fetcher reads, their application forms, the boards its settings name and its record of its runs are shared by everyone, and say nothing of any person. A job that a person added stands in the same table as those postings, with their number, and goes with them.
 
 ### Copies of the resume's text
 
@@ -49,7 +50,7 @@ Each request goes to the company whose key the person saved, Anthropic, OpenAI o
 | --- | --- |
 | Trying a key | the key, and the name of the model it is to be used with |
 | The interview | the resume's checked text, the profile, their answers, and the title, company and reason of up to twenty of the latest jobs they passed on with a reason |
-| Scoring | the profile, and each posting it rates |
+| Scoring | the profile, and each posting it rates; of a job that the person added, its text and what they said of it, but for its address and its days |
 | A question about leads | the question, and whatever the model looks up to answer it: their leads, the postings, their profile, and the jobs they marked, with their reasons and notes |
 | A brief | the posting, the profile, and the resume's checked text |
 | A tailored resume | the posting and the resume's checked text |

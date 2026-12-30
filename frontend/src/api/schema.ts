@@ -94,7 +94,7 @@ export interface paths {
          * @description What saving this list would drop and let back, of the open postings still to be rated.
          *
          *     Only postings inside the person's search count: the rest are never scored.
-         *     Those they pasted do not: no list keeps them out.
+         *     Those they asked for, by a link or by adding the job, do not: no list keeps them out.
          */
         post: operations["preview_filter_words_filters_words_preview_post"];
         delete?: never;
@@ -398,6 +398,53 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/own-jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Own Job
+         * @description Add a job that nobody else sees. It is rated, as the others are, once it has a text.
+         */
+        post: operations["add_own_job_own_jobs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/own-jobs/{posting_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove Own Job
+         * @description Remove a job that the person added, with its rating, their mark and star on it, and what was
+         *     written about it. What they have on a board's posting of the job stays.
+         */
+        delete: operations["remove_own_job_own_jobs__posting_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Correct Own Job
+         * @description Correct a job that the person added, or close it with its day, or open it again with null.
+         *
+         *     A job that was rated is not rated again, whatever is corrected.
+         */
+        patch: operations["correct_own_job_own_jobs__posting_id__patch"];
         trace?: never;
     };
     "/model-providers": {
@@ -831,6 +878,12 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AlreadyAdded */
+        AlreadyAdded: {
+            /** Detail */
+            detail: string;
+            first: components["schemas"]["OwnJob"];
+        };
         AnswerPart: components["schemas"]["TextPart"] | components["schemas"]["LeadPart"];
         /**
          * AnswerToSend
@@ -974,6 +1027,47 @@ export interface components {
              * @description Jobs they have already applied to, so a posting for one is not suggested again; at most 50, the same company with another title being another job.
              */
             applied: components["schemas"]["Application"][];
+        };
+        /**
+         * Correction
+         * @description What is left out stays as it was, and null takes a detail away.
+         */
+        Correction: {
+            /** Location */
+            location?: string | null;
+            /** Workplace */
+            workplace?: ("remote" | "hybrid" | "on-site") | null;
+            /**
+             * Url
+             * @description Where the job is on the web. The service never opens it.
+             */
+            url?: string | null;
+            /**
+             * Description
+             * @description The posting's text, as they pasted it. A job without one is never rated.
+             */
+            description?: string | null;
+            /**
+             * Pay Summary
+             * @description The pay, in the posting's own words.
+             */
+            pay_summary?: string | null;
+            /** Published On */
+            published_on?: string | null;
+            /**
+             * Closed On
+             * @description Null while it is open.
+             */
+            closed_on?: string | null;
+            /** Title */
+            title?: string;
+            /** Company */
+            company?: string;
+            /**
+             * Found On
+             * Format: date
+             */
+            found_on?: string;
         };
         /**
          * DealBreakers
@@ -1130,6 +1224,44 @@ export interface components {
             model_calls: number;
             /** Model Call Limit */
             model_call_limit: number;
+        };
+        /** JobToAdd */
+        JobToAdd: {
+            /** Location */
+            location?: string | null;
+            /** Workplace */
+            workplace?: ("remote" | "hybrid" | "on-site") | null;
+            /**
+             * Url
+             * @description Where the job is on the web. The service never opens it.
+             */
+            url?: string | null;
+            /**
+             * Description
+             * @description The posting's text, as they pasted it. A job without one is never rated.
+             */
+            description?: string | null;
+            /**
+             * Pay Summary
+             * @description The pay, in the posting's own words.
+             */
+            pay_summary?: string | null;
+            /** Published On */
+            published_on?: string | null;
+            /**
+             * Closed On
+             * @description Null while it is open.
+             */
+            closed_on?: string | null;
+            /** Title */
+            title: string;
+            /** Company */
+            company: string;
+            /**
+             * Found On
+             * @description The day they found it. Without it, the day it closed, or now if it is open.
+             */
+            found_on?: string | null;
         };
         /**
          * LastQuestion
@@ -1512,7 +1644,7 @@ export interface components {
             has_resume: boolean;
             /**
              * Changed Since Rated
-             * @description Whether the job board dates a change of this posting later than the rating, which was then made from what it said before. The change may be one that no reader would notice. False says nothing of a job from any source but Greenhouse, which alone gives such a date, nor of a posting listed after its rating, which was then made from another posting of the job.
+             * @description Whether the job board dates a change of this posting later than the rating, which was then made from what it said before. The change may be one that no reader would notice. Of a job that the person added, whether they have corrected its words since. Of the boards, Greenhouse alone gives such a date, so False says nothing of a job from another, nor of a posting listed after its rating, which was then made from another posting of the job.
              */
             changed_since_rated: boolean;
         };
@@ -1537,7 +1669,7 @@ export interface components {
             marked_at: string;
             /**
              * Still Open
-             * @description Whether the posting is still open on its board today.
+             * @description Whether the posting is still open on its board today. Of a job that the person added, whether they have not closed it.
              */
             still_open: boolean;
             /**
@@ -1650,6 +1782,18 @@ export interface components {
              * @description Days a week in the office, from 1 to 5; 5 means on site.
              */
             days_a_week: number;
+        };
+        /**
+         * OwnJob
+         * @description What names one of a person's own jobs to them.
+         */
+        OwnJob: {
+            /** Posting Id */
+            posting_id: number;
+            /** Title */
+            title: string;
+            /** Company */
+            company: string;
         };
         /**
          * OwnRules
@@ -1862,6 +2006,13 @@ export interface components {
         Refused: {
             /** Detail */
             detail: string;
+        };
+        /** RemovalRefused */
+        RemovalRefused: {
+            /** Detail */
+            detail: string;
+            /** Updates */
+            updates: number;
         };
         /**
          * Resume
@@ -3783,6 +3934,178 @@ export interface operations {
             };
         };
     };
+    add_own_job_own_jobs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JobToAdd"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnJob"];
+                };
+            };
+            /** @description No valid session token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description The person's data was deleted while this was on its way, they have a job with the same company, title and place, or they have as many as one person can */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlreadyAdded"] | components["schemas"]["Refused"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_own_job_own_jobs__posting_id__delete: {
+        parameters: {
+            query?: {
+                /** @description How many updates of their application the person was told would go with it. Only the number is compared. */
+                losing?: number;
+            };
+            header?: never;
+            path: {
+                posting_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No valid session token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description No such job of theirs */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeadNotThere"];
+                };
+            };
+            /** @description More updates would go with the job than the person was told of */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RemovalRefused"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    correct_own_job_own_jobs__posting_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                posting_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Correction"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnJob"];
+                };
+            };
+            /** @description No valid session token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description No such job of theirs */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeadNotThere"];
+                };
+            };
+            /** @description They have another job with the company, title and place it would get */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlreadyAdded"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     read_model_providers_model_providers_get: {
         parameters: {
             query?: never;
@@ -4740,15 +5063,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LeadNotThere"];
-                };
-            };
-            /** @description The person's data was deleted while this was on its way */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Refused"];
                 };
             };
             /** @description Validation Error */

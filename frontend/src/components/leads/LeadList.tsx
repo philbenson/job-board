@@ -1,12 +1,15 @@
 import type { ReactNode } from 'react'
 import type { LeadQuery, LeadSort, ListedLead } from '../../api/leads.ts'
 import { LeadName, LeadRating } from '../job/LeadParts.tsx'
+import { isOwnJob } from '../job/ownJob.ts'
 
 // The board gives the date of the last change and not what changed, which may be too
-// little for a reader to notice, so this says no more. Only Greenhouse gives that date,
-// so nothing is said of a posting from elsewhere.
+// little for a reader to notice, so this says no more. Of the boards, only Greenhouse
+// gives that date, so nothing is said of a posting from another.
 const CHANGED_SINCE =
   'Its job board says this posting was changed after it was rated. The rating was made from the earlier version.'
+const CHANGED_BY_THEM =
+  'You changed this job after it was rated. The rating was made from what it said before.'
 
 const ORDERS: Record<LeadSort, { name: string; note: string }> = {
   best: {
@@ -44,7 +47,7 @@ export function LeadList({
       <li key={lead.posting_id}>
         <LeadName lead={lead} level={level} />
         <LeadRating lead={lead} />
-        {lead.changed_since_rated && <p>{CHANGED_SINCE}</p>}
+        {lead.changed_since_rated && <p>{isOwnJob(lead) ? CHANGED_BY_THEM : CHANGED_SINCE}</p>}
         <LeadForm quick={lead.quick_apply} />
         {children(lead, level)}
       </li>
@@ -54,7 +57,7 @@ export function LeadList({
       <p>
         Each lead was rated against your profile and its posting as they were
         when the lead was scored. A change to your profile applies to postings
-        rated after it. A posting that its employer rewords is not rated again.
+        rated after it. A posting that is reworded later is not rated again.
         The posted pay is what the model read in the posting, so check it there.
       </p>
       {/* How many are rated in a day is said by `dailyLimit` in

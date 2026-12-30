@@ -10,8 +10,11 @@ Invariants:
   the lock, has lost it, and another run may hold the person now: it stops
   before asking for a rating or recording one.
 - No transaction is open while the model answers. The lock's connection runs
-  without one, the postings are read in one short transaction before the first
-  request, and each result is written in its own afterwards.
+  without one, the postings are chosen in one short transaction before the first
+  request, each is read again in one before its own request, and each result is
+  written in its own afterwards.
+- A job that its person removes while the batch runs ends nothing: it is not asked
+  about, or its answer is not kept. One that they correct is rated as it then reads.
 - The opened key lives in this module's locals and the model built from it,
   for one batch. It is never logged, raised, stored or passed anywhere else.
   A failure is logged by its kind alone, since an error's text may quote the
@@ -44,7 +47,12 @@ from job_board.model_key.scoring_stop import keep_scoring_stop, scoring_stop
 from job_board.model_key.sealing import SealBroken, SealedUnderAnotherKey, open_sealed, sealed_with
 from job_board.models import Score
 from job_board.person_row import person_is_gone
-from job_board.postings.reading import ChosenPosting, text_to_rate
+from job_board.postings.reading import (
+    ChosenPosting,
+    is_there_to_stay,
+    text_to_rate,
+    whole_postings,
+)
 from job_board.postings.unrated_requests import forget_older, keep_unrated
 from job_board.profiles.profile_text import profile_text
 from job_board.profiles.sections import Pay
@@ -102,7 +110,7 @@ class BatchResult:
 
     - ``finished``: every posting picked was asked about. Each has its row, but for
       those passed over: the ones that ``refused`` counts, and one whose request got
-      no answer.
+      no answer. A job that its person removed meanwhile has no row, and no count here.
     - ``daily limit reached``: none was left to the person for now, so no request
       was made.
     - ``out of time``: too little was left to rate another, so the rest wait for
@@ -207,8 +215,11 @@ async def _record(
     rating: Rating | None,
     pay: Pay | None,
     model: str,
-) -> None:
-    """Write the rating, or that there was none, with its pay ask only where ``pay`` allows it."""
+) -> bool:
+    """Write the rating, or that there was none, with its pay ask only where ``pay`` allows it.
+
+    False, with nothing written, when the person has removed the job.
+    """
     ask = None if rating is None else rating.ask_within(pay)
     if rating is not None and rating.pay_ask is not None and ask is None and pay is not None:
         # No figure in it: the floor is the person's, and the ask is drawn from it.
@@ -222,6 +233,8 @@ async def _record(
         {} if rating is None else {**rating.model_dump(exclude={"score", "reason"}), "pay_ask": ask}
     )
     async with sessionmaker() as session, session.begin():
+        if not await is_there_to_stay(session, posting_id):
+            return False
         await session.execute(
             insert(Score)
             .values(
@@ -235,6 +248,7 @@ async def _record(
             )
             .on_conflict_do_nothing(index_elements=["person_id", "posting_id"])
         )
+    return True
 
 
 def _holds_the_lock(person_id: int) -> ColumnElement[bool]:
@@ -353,12 +367,16 @@ async def _rate_each(
     person_id, provider = found.person_id, found.key.provider
     # Rendered once: only the same words in every request can be read from the model's cache.
     profile = profile_text(found.profile)
-    for posting in postings:
+    for chosen in postings:
         # A rating cut off midway would be paid for and lost.
         if time_left is not None and time_left() < time_for_one_rating(provider):
             raise _Stopped(None, end="out of time")
         if not await _key_still_saved(lock, person_id, found.key):
             raise _Stopped("key-changed", end="skipped")
+        async with sessionmaker() as session:
+            posting = (await whole_postings(session, [chosen.id])).get(chosen.id)
+        if posting is None:
+            continue
         try:
             text = text_to_rate(posting)
             async with counted(sessionmaker, person_id, "scoring", provider):
@@ -396,7 +414,7 @@ async def _rate_each(
             raise _Stopped("lost-the-lock")
         scored = rating if isinstance(rating, Rating) else None
         try:
-            await _record(
+            recorded = await _record(
                 sessionmaker, person_id, posting.id, scored, found.profile.pay, provider.model
             )
         except Exception:
@@ -406,6 +424,8 @@ async def _rate_each(
                     sessionmaker, person_id, posting.id, "not-recorded", posting_waits=False
                 )
             raise
+        if not recorded:
+            continue
         if scored is None:
             tally.unreadable += 1
         else:

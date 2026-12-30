@@ -1,8 +1,9 @@
 """Remove everything the service keeps of one person.
 
 The person's row goes, and every other row of theirs with it, by foreign keys that
-cascade. Which boards their links named is written down in the same transaction, without
-the person, for the fetcher.
+cascade. The jobs that they added go first, by the module that removes one
+(``postings/own.py``), since what is on a job holds it. Which boards their links named is
+written down in the same transaction, without the person, for the fetcher.
 
 Invariant: once ``delete_everything_of`` has returned, no row of the person's is left, and
 none can be written after: a write that comes late waits for this to end and is refused by
@@ -33,6 +34,7 @@ from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.models import LeftBoard, PastedLink, Person
+from job_board.postings.own import remove_all_of
 
 # A person has one interview, which prunes once a run, so a second try is already rare.
 TRIES = 3
@@ -68,6 +70,7 @@ async def _remove_person(session: AsyncSession, person_id: int) -> bool:
     there = await session.scalar(select(Person.id).where(Person.id == person_id).with_for_update())
     if there is not None:
         await _keep_the_boards(session, person_id)
+        await remove_all_of(session, person_id)
         await session.execute(delete(Person).where(Person.id == person_id))
     await session.commit()
     return there is not None

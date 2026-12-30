@@ -22,9 +22,10 @@ import json
 from starlette.datastructures import Headers
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-# Above any body a route here takes; the longest is a resume text save, about 60 KB.
-LARGEST_BODY_BYTES = 64 * 1024
-# A body at the cap arrives in this at 2 KB a second, slower than any connection
+# Above any body a route here takes; the longest is a job of a person's own, whose text
+# may have 24,000 characters of up to four bytes each.
+LARGEST_BODY_BYTES = 128 * 1024
+# A body at the cap arrives in this at about 4 KB a second, slower than any connection
 # that could load the pages.
 LONGEST_ARRIVAL_SECONDS = 30.0
 TOO_SLOW = json.dumps({"detail": "The request body took too long to arrive."}).encode()

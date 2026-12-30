@@ -126,7 +126,7 @@ export function DeleteMyDataPanel({
           the briefs written about your jobs, and the resumes tailored for them, with your own
           changes
         </li>
-        <li>the links you added</li>
+        <li>the links you added, and any job you added yourself, with all you have on it</li>
         <li>your filter words, and the record of what was filtered out</li>
         <li>the weights your leads are ranked by</li>
       </ul>
@@ -153,8 +153,8 @@ export function DeleteMyDataPanel({
           </li>
         )}
         <li>
-          The job postings, and the job boards your links named, each with the day it was last
-          linked and nothing that says you added it.
+          The job postings that came from job boards, and the boards your links named, each
+          with the day it was last linked and nothing that says you added it.
         </li>
         <li>Backup copies, which the service’s host may keep for some days.</li>
       </ul>

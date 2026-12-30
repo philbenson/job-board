@@ -12,6 +12,7 @@ import type { OnUnsent } from '../controls/useUnsent.ts'
 import { AskAboutButton } from '../job/AskAboutButton.tsx'
 import { jobHeading } from '../job/jobHeading.ts'
 import { LeadName, LeadRating } from '../job/LeadParts.tsx'
+import { isOwnJob } from '../job/ownJob.ts'
 import { spokenPosting } from '../job/spokenPosting.ts'
 import { updateCount, updateText } from '../job/updateText.ts'
 import { isSameMark, useLeadChanges } from '../job/useLeadChanges.ts'
@@ -412,7 +413,8 @@ function MarkItem({
         facts={[
           `Marked ${dayOfMoment(mark.marked_at)}`,
           latest !== undefined && updateText(latest),
-          !mark.still_open && 'No longer listed on its board',
+          !mark.still_open &&
+            (isOwnJob(lead) ? 'You closed this job' : 'No longer listed on its board'),
         ]}
       />
       {mark.reason !== null && <p>Your reason: {mark.reason}</p>}

@@ -16,6 +16,7 @@ from collections.abc import Mapping
 from pydantic import BaseModel
 
 from job_board.leads.listing import Lead
+from job_board.table_codes import OWN
 from job_board.text.written_by_models import keepable
 
 _ID = r"[0-9]+"
@@ -54,7 +55,8 @@ def named_lead(lead: Lead) -> NamedLead:
         posting_id=lead.posting_id,
         title=lead.title,
         company=lead.company,
-        url=lead.url,
+        # An answer is kept, and would outlive an address that they took back or corrected.
+        url="" if lead.source == OWN else lead.url,
         source=lead.source,
     )
 
