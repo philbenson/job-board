@@ -20,7 +20,7 @@ handle in its source.
 
 When in doubt it refuses, and the person's own words are shown instead, but for what is let by
 on purpose: a "supported" said of something else and help told as support, both told of in
-``said_of.py``, and, below, what a source says in words that are unknown here.
+``held_back.py``, and, below, what a source says in words that are unknown here.
 
 **What it cannot catch.** It compares words and does not understand them. So it lets through:
 
