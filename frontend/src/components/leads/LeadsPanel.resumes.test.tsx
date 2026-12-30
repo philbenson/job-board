@@ -25,8 +25,10 @@ vi.mock('@clerk/react', () => ({
 
 const HARBOUR = listedLeadWith()
 const TIDE = listedLeadWith({ posting_id: 8, title: 'Tide Clerk', has_resume: true })
+const QUAY = listedLeadWith({ posting_id: 9, title: 'Quay Planner' })
 const OF_HARBOUR = 'Harbour Engineer, Ottermere Example, Remote'
 const OF_TIDE = 'Tide Clerk, Ottermere Example, Remote'
+const OF_QUAY = 'Quay Planner, Ottermere Example, Remote'
 
 const later = (milliseconds: number) => act(() => vi.advanceTimersByTimeAsync(milliseconds))
 const written = () =>
@@ -36,6 +38,7 @@ const failed = () => resumeAnswer(200, resumeOfJobWith({ failure: 'declined', la
 /** The panel over `leads`, whose resume routes answer as told; marking takes a lead off. */
 async function mount(leads: ListedLead[], end = written) {
   let kept = leads
+  let answersMarks = true
   let changes = 0
   const briefs = [
     briefOfJobWith(),
@@ -51,6 +54,9 @@ async function mount(leads: ListedLead[], end = written) {
           : briefAnswer(200, (briefs.length > 1 ? briefs.shift() : briefs[0])!)
       }
       if (init?.method === 'PUT') {
+        if (!answersMarks) {
+          return new Promise(() => {})
+        }
         const posting_id = Number(url.replace('/api/marks/', ''))
         kept = kept.filter((lead) => lead.posting_id !== posting_id)
         return marksAnswer(200, markWith({ posting_id }))
@@ -66,6 +72,10 @@ async function mount(leads: ListedLead[], end = written) {
     onWritingEnded,
     comeBack: () => {
       kept = leads
+    },
+    /** Has each mark from now on wait for its answer. */
+    holdMarks: () => {
+      answersMarks = false
     },
     /** Its posting closes, so the next list does not hold it. */
     close: (closed: ListedLead) => {
@@ -221,6 +231,19 @@ describe('the tailored resumes in the list of leads', () => {
 
       expect(statusLine().textContent).toBe(`Saved. ${said(OF_HARBOUR)}`)
       expect(screen.getByText(KEPT)).toBeVisible()
+    })
+
+    it('says it still when a button is pressed again while its change runs', async () => {
+      const { close, holdMarks, readAgain } = await leave([TIDE, HARBOUR, QUAY])
+      await typeOver(OF_HARBOUR)
+      holdMarks()
+      await press(`I applied to ${OF_QUAY}`)
+      close(HARBOUR)
+      await readAgain()
+
+      await press(`I applied to ${OF_QUAY}`)
+
+      expect(statusLine().textContent).toBe(`Saving… ${said(OF_HARBOUR)}`)
     })
 
     it('moves focus from them to the heading when a list shows the job again', async () => {
