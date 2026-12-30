@@ -34,7 +34,6 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-// Every exchange, with an answer it takes, so each is held to the same rules.
 const EXCHANGES = [
   {
     name: 'fetchFilterWords',

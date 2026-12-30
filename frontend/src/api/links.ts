@@ -5,22 +5,17 @@ import type { paths } from './schema.ts'
 
 type LinksRoute = paths['/links']
 
-/** The links route's body: the signed-in person's links, newest first. */
+/** The person's links, newest first. */
 export type LinksBody = LinksRoute['get']['responses'][200]['content']['application/json']
 
 /** One job the person added by its address, and how it stands. */
 export type Link = LinksBody['links'][number]
 
-/**
- * A link's job, when its board lists it or used to: what the board says of it,
- * its rating and its mark.
- */
+/** A link's job, when its board lists it or used to. */
 export type LinkedPosting = NonNullable<Link['posting']>
 
-/** What an add sends: the address as the person pasted it. */
 export type LinkToAddBody = LinksRoute['post']['requestBody']['content']['application/json']
 
-/** An add the backend refused, with a sentence to show the person. */
 export type AddRefusedBody = LinksRoute['post']['responses'][422]['content']['application/json']
 
 // The answers to an add that carry a sentence for the person.
@@ -29,12 +24,10 @@ const REFUSAL_STATUSES = new Set([409, 422, 429])
 type NoSuchLinkBody =
   paths['/links/{link_id}']['delete']['responses'][404]['content']['application/json']
 
-// What the backend says of a link that is not there, and not of a route that is not.
-// Its type is the backend's own sentence, so another wording fails the type check here.
+// The backend says this of a link that is not there, and something else of a route that
+// is not.
 const NO_SUCH_LINK: NoSuchLinkBody['detail'] = 'no such link'
 
-// Each keyed by the body's own names, so one the backend adds or renames fails
-// the type check here until it is listed.
 const SOURCES: Record<Link['source'], true> = { greenhouse: true, lever: true, ashby: true }
 const SCORINGS: Record<LinkedPosting['scoring'], true> = {
   not_yet: true,
@@ -42,8 +35,6 @@ const SCORINGS: Record<LinkedPosting['scoring'], true> = {
   unreadable: true,
 }
 const MARKS: Record<NonNullable<LinkedPosting['marked']>, true> = { applied: true, passed: true }
-// One check per field, so one the backend adds fails the type check here until
-// it is checked.
 const POSTING_FIELDS: Record<keyof LinkedPosting, Check> = {
   title: isText,
   company: isText,
@@ -55,7 +46,6 @@ const POSTING_FIELDS: Record<keyof LinkedPosting, Check> = {
   fit: orNull(isFit),
   marked: orNull((value) => isOneOf(value, MARKS)),
 }
-// Whether a link in each state comes with its posting.
 const HAS_POSTING: Record<Link['state'], boolean> = {
   waiting: false,
   open: true,
@@ -64,9 +54,6 @@ const HAS_POSTING: Record<Link['state'], boolean> = {
   not_reached: false,
 }
 
-/**
- * The signed-in person's links.
- */
 export function readLinks(
   getToken: GetToken,
   signal: AbortSignal,
@@ -83,9 +70,9 @@ export function readLinks(
 }
 
 /**
- * Sends an address to be added; `added` is false when the person already had a
- * link to that job. A 422 for a body the backend could not read at all is a
- * list of problems, which says nothing to a person, and not a refusal.
+ * `added` is false when the person already had a link to that job. A 422 for a body the
+ * backend could not read at all is a list of problems, which says nothing to a person,
+ * and not a refusal.
  */
 export function addLink(
   getToken: GetToken,
@@ -107,10 +94,7 @@ export function addLink(
   })
 }
 
-/**
- * Removes one of the person's links; "removed" also when it had already gone,
- * as after a removal in another tab.
- */
+/** "removed" also when it had already gone, as after a removal in another tab. */
 export function removeLink(
   getToken: GetToken,
   id: number,

@@ -49,12 +49,11 @@ const OLD_LEAD = {
 
 const LEADS = { leads: [LEAD, OLD_LEAD], total: 3 } satisfies LeadsBody
 
-// A body the contract allows, typed so it changes when the backend's does.
 function answer(status: number, body: LeadsBody): Response {
   return answerText(status, JSON.stringify(body))
 }
 
-// A body outside the contract, written out on purpose.
+// For a body outside the contract.
 function answerText(status: number, text: string): Response {
   return new Response(text, {
     status,

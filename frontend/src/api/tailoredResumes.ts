@@ -15,15 +15,15 @@ import {
 type ResumeRoute = paths['/leads/{posting_id}/resume']
 type TextRoute = paths['/leads/{posting_id}/resume/text']
 
-/** The person's resume tailored for a job as it stands, and how many more they may ask for. */
+/** A tailored resume as it stands, and how many more the person may ask for. */
 export type ResumeOfJob = ResumeRoute['get']['responses'][200]['content']['application/json']
 
-/** A resume cut and ordered for a job, kept until the next for it is written or it is thrown away. */
+/** Kept until the next resume for the job is written, or this one is thrown away. */
 export type WrittenResume = NonNullable<ResumeOfJob['resume']>
 
 export type TailoredLine = WrittenResume['sections'][number]['lines'][number]
 
-/** Which resume a page shows, and how often its person had changed it by then. */
+/** Names the resume a page shows, and how often the person had changed it by then. */
 type AsShown = components['schemas']['AsShown']
 
 type TheirText = TextRoute['put']['requestBody']['content']['application/json']
@@ -55,8 +55,8 @@ const WRITTEN_FIELDS: Record<keyof WrittenResume, Check> = {
 }
 
 /**
- * Whether it is one with every line it names there. A line that rested on none,
- * or on one that the page has not got, would be shown with nothing to hold it to.
+ * Whether each line rests on lines that are there. One that rested on none, or on one
+ * that the page has not got, would be shown with nothing to hold it to.
  */
 const isWritten: Check = (value) => {
   if (!passes(value, WRITTEN_FIELDS)) {
@@ -81,7 +81,6 @@ const isResumeOfJob: Check = (body) => passes(body, RESUME_FIELDS)
 
 const asShown = ({ id, edits }: WrittenResume): AsShown => ({ resume: id, edits })
 
-/** Reads the signed-in person's resume tailored for a job, as askHowItStands says. */
 export function fetchTailoredResume(
   getToken: GetToken,
   postingId: number,
@@ -91,9 +90,8 @@ export function fetchTailoredResume(
 }
 
 /**
- * Has the person's resume tailored for a job, in the place of `shown` if there
- * is one: the service refuses it when that one holds changes of theirs that the
- * page does not show. Resolves to it as being written, or as askHowItStands says.
+ * Has a resume tailored in the place of `shown`, if there is one: the service refuses
+ * when that one holds changes of the person's that the page does not show.
  */
 export function writeTailoredResume(
   getToken: GetToken,
@@ -107,8 +105,8 @@ export function writeTailoredResume(
 }
 
 /**
- * Saves the person's own text of the resume shown, or null to go back to what
- * was written. Resolves to it as the service kept it, or as askHowItStands says.
+ * Saves the person's own text of the resume shown, or null to go back to what was
+ * written.
  */
 export function saveTailoredResumeEdit(
   getToken: GetToken,

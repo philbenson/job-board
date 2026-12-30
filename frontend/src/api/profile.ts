@@ -4,32 +4,23 @@ import type { components, paths } from './schema.ts'
 
 type Schemas = components['schemas']
 
-/** The profile, as the backend's OpenAPI description defines it. */
 export type ProfileBody =
   paths['/profile']['get']['responses'][200]['content']['application/json']
 
-/** The route that replaces one section, each answering the whole profile. */
+/** Each route replaces one section and answers the whole profile. */
 export type SectionRoute = Extract<keyof paths, `/profile/${string}`>
 
-/** The body a section's route takes. */
 export type SectionBody<Route extends SectionRoute> =
   paths[Route]['put']['requestBody']['content']['application/json']
 
-/** The body that replaces the target titles. */
 export type TargetTitlesBody = SectionBody<'/profile/target-titles'>
 
-/** The backend's refusal of a body that breaks one of its rules. */
 export type SaveRefusalBody =
   paths['/profile/target-titles']['put']['responses'][422]['content']['application/json']
 
 export type StateCode = Schemas['Places']['states'][number]
 export type CompanySize = Schemas['DealBreakers']['company_sizes'][number]
 
-/**
- * Each code the backend takes for a state, with its name. Keyed by the
- * generated codes, so a code the backend adds without a name here fails the
- * type check; the read below takes only these codes.
- */
 export const STATE_NAMES: Record<StateCode, string> = {
   AK: 'Alaska',
   AL: 'Alabama',
@@ -84,7 +75,6 @@ export const STATE_NAMES: Record<StateCode, string> = {
   WY: 'Wyoming',
 }
 
-/** Each company size the backend takes, by number of employees, as said. */
 export const COMPANY_SIZE_NAMES: Record<CompanySize, string> = {
   '1-10': '1 to 10 people',
   '11-50': '11 to 50 people',
@@ -96,7 +86,6 @@ export const COMPANY_SIZE_NAMES: Record<CompanySize, string> = {
   '10001+': '10,001 or more people',
 }
 
-// Which section of the answered profile each route replaces.
 const SECTION_OF = {
   '/profile/target-titles': 'target_titles',
   '/profile/title-range': 'title_range',
@@ -109,26 +98,21 @@ const SECTION_OF = {
   '/profile/own-rules': 'own_rules',
 } as const satisfies Record<SectionRoute, keyof ProfileBody>
 
-/** A section as the backend holds it once saved, so never null. */
 export type StoredSection<Route extends SectionRoute> = NonNullable<
   ProfileBody[(typeof SECTION_OF)[Route]]
 >
 
 /**
- * A refusal that says where in the body the rule was broken: the field, then
- * an item's place in a list and a field within that item, such as
- * ["offices", 2, "city"]; empty when it names no place.
+ * `at` is where in the body the rule was broken: the field, then an item's place in a
+ * list and a field within that item, such as ["offices", 2, "city"]. It is empty when
+ * the refusal names no place.
  */
 export type RefusedAt = Refused & { at: (string | number)[] }
 
-/** The section as the backend stored it, which may differ from what was sent. */
+/** The section comes back as the backend stored it, which may differ from what was sent. */
 export type SectionSave<Route extends SectionRoute> = { section: StoredSection<Route> } | RefusedAt
 
-/**
- * Reads the signed-in person's profile. It is read strictly: a field this page
- * does not know means it is older than the backend, and only a reload brings
- * the newer.
- */
+/** A profile with a field this page does not know reads as "page-too-old". */
 export function fetchProfile(
   getToken: GetToken,
   signal?: AbortSignal,
@@ -141,7 +125,7 @@ export function fetchProfile(
   })
 }
 
-/** Reads the profile for one section, null until it is first saved. */
+/** The section is null until it is first saved. */
 export async function fetchSection<Route extends SectionRoute>(
   getToken: GetToken,
   route: Route,
@@ -185,10 +169,6 @@ function inOneOrder(value: unknown): string {
   )
 }
 
-/**
- * Replaces one section of the signed-in person's profile with `body`, sent
- * whole to its route.
- */
 export function saveSection<Route extends SectionRoute>(
   getToken: GetToken,
   route: Route,
@@ -206,8 +186,7 @@ export function saveSection<Route extends SectionRoute>(
         return refusedAt(answer)
       }
       const section = status === 200 ? sectionFrom(answer, SECTION_OF[route]) : null
-      // A section just saved cannot read as unanswered: the answer is not
-      // what the save stored.
+      // A section just saved is never null, which stands for one not yet answered.
       return section === null || section === undefined
         ? null
         : { section: section as StoredSection<Route> }
@@ -216,10 +195,9 @@ export function saveSection<Route extends SectionRoute>(
 }
 
 /**
- * The saved section from a save's answer, checked as strictly as the read;
- * undefined when the answer is not a profile holding it in that shape. The
- * rest of the answer is not checked: the save is stored whatever else the
- * backend has added since the page loaded, and the page says so.
+ * The saved section from a save's answer, checked as strictly as the read, or undefined
+ * when it is not there in that shape. The rest of the answer is not checked: the save
+ * is stored whatever else the backend has added since the page loaded.
  */
 function sectionFrom<Key extends keyof ProfileBody>(
   body: unknown,
@@ -233,7 +211,6 @@ function sectionFrom<Key extends keyof ProfileBody>(
   return isSection(section) ? section : undefined
 }
 
-/** The first rule a 422's body names, with where in the body sent it points. */
 export function refusedAt(body: unknown): RefusedAt | null {
   const problem = firstProblem(body)
   return problem && { refused: problem.says, at: placeIn(problem.at) }
@@ -253,8 +230,8 @@ function placeIn(loc: unknown): (string | number)[] {
     : []
 }
 
-// The small checks the read is built from, each answering whether a value
-// has the shape its type says.
+// Unlike those of checks.ts, these checks are type guards, so that `objectOf` can hold
+// each to the type of its field.
 type Check<T> = (value: unknown) => value is T
 
 const isText: Check<string> = (value) => typeof value === 'string'
@@ -272,17 +249,12 @@ function orNull<T>(check: Check<T>): Check<T | null> {
   return (value): value is T | null => value === null || check(value)
 }
 
-// One of the record's own keys, never one every object inherits.
 function oneOf<T extends string>(choices: Record<T, unknown>): Check<T> {
   return (value): value is T =>
     typeof value === 'string' && Object.hasOwn(choices, value)
 }
 
-/**
- * An object with exactly these keys, each passing its check. The checks are
- * typed by the object's own keys, so a field the backend adds or drops fails
- * the type check until the read checks it too.
- */
+/** An object with exactly these keys, each passing its check. */
 function objectOf<T extends object>(checks: {
   [Key in keyof T]-?: Check<T[Key]>
 }): Check<T> {
@@ -305,7 +277,6 @@ function objectOf<T extends object>(checks: {
   }
 }
 
-/** Each section's shape, for the whole read and for a save's own section. */
 export const PROFILE_SECTIONS: { [Key in keyof ProfileBody]: Check<ProfileBody[Key]> } = {
   target_titles: listOf(isText),
   title_range: orNull(

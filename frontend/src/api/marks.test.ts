@@ -24,12 +24,11 @@ function text(status: number, body: string): () => Promise<Response> {
 
 const down = () => Promise.reject(new TypeError('no connection'))
 
-// A page of one mark with any of its fields replaced or, when undefined, left out.
+// One mark, with any of its fields replaced or, when undefined, left out.
 function listing(fields: Partial<Record<keyof Mark, unknown>>): () => Promise<Response> {
   return text(200, JSON.stringify({ marks: [{ ...markWith(), ...fields }], total: 1 }))
 }
 
-// A page of one mark with one update on it, its fields replaced the same way.
 function listingUpdate(fields: Partial<Record<keyof Update, unknown>>): () => Promise<Response> {
   return listing({ updates: [{ ...updateWith(), ...fields }] })
 }

@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest'
 import * as profile from './profileLimits.ts'
 import * as service from './serviceLimits.ts'
 
-// Read as the test runs, never imported: the container image type-checks this
-// folder without the backend's beside it.
+// Read as the test runs, never imported: the container image type-checks this folder
+// without the backend's beside it.
 const path = `${import.meta.dirname}/../../../backend/openapi.json`
 const description: unknown = JSON.parse(readFileSync(path, 'utf8'))
 
@@ -27,7 +27,7 @@ const at = (schema: string, field: string, ...rest: string[]) => [
   ...rest,
 ]
 
-/** Each copy in the page, and every place where the description gives the number. */
+/** Every place where the description gives the number. */
 const PLACES: Record<keyof typeof service | keyof typeof profile, string[][]> = {
   MAX_SEARCH_LENGTH: [at('LeadSearch', 'place', LONGEST), at('LeadSearch', 'company', LONGEST)],
   MAX_REASON_LENGTH: [at('Passed', 'reason', LONGEST)],
@@ -81,7 +81,7 @@ const PLACES: Record<keyof typeof service | keyof typeof profile, string[][]> = 
   MAX_RULE_LENGTH: [at('OwnRules', 'rules', 'items', LONGEST)],
 }
 
-/** What the description holds there. A field that may be null is described in the first of two. */
+/** A field that may be null is described in the first of two. */
 function found(place: string[]): unknown {
   return place.reduce<unknown>((here, name) => {
     const { anyOf, ...own } = here as Record<string, unknown> & { anyOf?: unknown[] }

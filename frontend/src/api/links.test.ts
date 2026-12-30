@@ -23,7 +23,7 @@ afterEach(() => {
 
 const RATED = { scoring: 'scored', score: 2, reason: 'Asks for welding.', fit: 35 } as const
 
-// An answer listing one open job, with any field of its posting replaced or, when undefined, left out.
+// One open job, with any field of its posting replaced or, when undefined, left out.
 function listing(posting: Record<string, unknown>): () => Promise<Response> {
   return () => linksAnswer(200, { links: [openLink(posting)] })
 }

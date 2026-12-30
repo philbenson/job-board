@@ -6,22 +6,18 @@ import type { paths } from './schema.ts'
 type ReadOperation = paths['/resume/text']['get']
 type SaveOperation = paths['/resume/text']['put']
 
-/** What reading the resume's text gave, as the backend's OpenAPI description defines it. */
 export type ResumeTextBody = ReadOperation['responses'][200]['content']['application/json']
 
-/** The body that saves the person's checked text. */
 export type CheckedTextBody = SaveOperation['requestBody']['content']['application/json']
 
-/** The backend's refusal of text that breaks one of its rules. */
 export type TextRefusalBody = SaveOperation['responses'][422]['content']['application/json']
 
 /** How reading the file's text went; null for a resume uploaded before the reading. */
 export type ReadState = ResumeTextBody['state']
 
 /**
- * The resume's text and the person's check of it. The upload time stays the
- * exact string the backend sent: a save names the upload by it, and a Date
- * would drop its microseconds.
+ * `uploadedAt` stays the exact string the backend sent: a save names the upload by it,
+ * and a Date would drop its microseconds.
  */
 export type ResumeText = {
   uploadedAt: string
@@ -32,7 +28,6 @@ export type ResumeText = {
   corrected: boolean
 }
 
-/** The person has no resume, so there is no text to read or save. */
 export type NoResume = 'no resume'
 
 /** A newer file replaced the one this text was read from. */
@@ -45,10 +40,6 @@ export type TextSave = { resumeText: ResumeText } | Refused | Replaced | NoResum
 
 const STATES: readonly ReadState[] = ['found', 'cut', 'none_found', 'failed', null]
 
-/**
- * Reads the text the upload read from the signed-in person's resume, and
- * their check of it.
- */
 export function fetchResumeText(
   getToken: GetToken,
   signal?: AbortSignal,
@@ -68,9 +59,8 @@ export function fetchResumeText(
 }
 
 /**
- * Saves `text` as the person's checked text for the upload made at
- * `uploadedAt`, the string fetchResumeText gave; "replaced" when a newer file
- * came since. The text comes back as the backend kept it.
+ * Saves `text` as the person's checked text for the upload made at `uploadedAt`, the
+ * string fetchResumeText gave. It comes back as the backend kept it.
  */
 export function saveResumeText(
   getToken: GetToken,

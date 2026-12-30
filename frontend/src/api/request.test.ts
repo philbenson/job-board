@@ -17,7 +17,6 @@ const lost = () => Promise.reject(new TypeError('no connection'))
 
 const answers = (status: number, body: string | null = '"yes"') => stubFetch(async () => new Response(body, { status }))
 
-// What a client makes of an answer: the body of a 200, and nothing of any other.
 const read = (status: number, body: unknown) => (status === 200 ? { body } : null)
 
 const aRead = { getToken, path: '/things', read } as const

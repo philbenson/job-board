@@ -4,13 +4,11 @@ import type { paths } from './schema.ts'
 
 type StarRoute = paths['/stars/{posting_id}']
 
-/** What the route answers when the star is as asked, given or taken away. */
 const SAVED: keyof StarRoute['put']['responses'] & keyof StarRoute['delete']['responses'] = 204
 
 /**
- * Stars one of the person's leads, or takes its star away; "saved" also when
- * it already was so, as after the same change in another tab. Refused when the
- * posting is no lead of theirs.
+ * "saved" also when it already was so, as after the same change in another tab. Refused
+ * when the posting is no lead of the person's.
  */
 export function starLead(
   getToken: GetToken,
