@@ -76,9 +76,9 @@ func TestCreatesADatabaseNamedAsTheBackendNamesItsOwn(t *testing.T) {
 	}
 }
 
-// sweptByThisTestAlone is a prefix no suite sweeps, so that one starting at the
+// ownPrefix is a prefix no suite sweeps, so that one starting at the
 // same moment cannot drop what the test plants. It differs from run to run.
-func sweptByThisTestAlone() string {
+func ownPrefix() string {
 	return "job_board_sweep_" + strings.ToLower(rand.Text()[:8]) + "_"
 }
 
@@ -113,7 +113,7 @@ func TestDropsTestDatabasesOlderThanADayThatNothingIsConnectedTo(t *testing.T) {
 	server := testServer(t)
 	conn := adminConnection(t, server)
 	now := time.Now().UTC()
-	prefix := sweptByThisTestAlone()
+	prefix := ownPrefix()
 	old := prefix + now.Add(-staleAfter-time.Hour).Format(timestampLayout)
 	stale, inUse := old+"_0123456789ab", old+"_0123456789ac"
 	recent := prefix + now.Add(-time.Hour).Format(timestampLayout) + "_0123456789ab"
@@ -157,7 +157,7 @@ func TestASessionThatConnectsAsItsOldDatabaseIsDroppedKeepsIt(t *testing.T) {
 	ctx := context.Background()
 	server := testServer(t)
 	now := time.Now().UTC()
-	prefix := sweptByThisTestAlone()
+	prefix := ownPrefix()
 	stale := prefix + now.Add(-staleAfter-time.Hour).Format(timestampLayout) + "_0123456789ad"
 	plant(t, adminConnection(t, server), stale)
 
