@@ -31,14 +31,12 @@ async def client_for(database_url: str) -> AsyncIterator[httpx.AsyncClient]:
 
 @dataclass(frozen=True)
 class Reader:
-    """A person already in the table, and the session token that names them."""
-
     id: int
     headers: dict[str, str]
 
 
 class Planted:
-    """The rows one test adds, on boards named for that test alone, all removed after it."""
+    """The rows one test adds, on boards named for it alone, all removed after it."""
 
     def __init__(self, database_url: str) -> None:
         self.database_url = database_url
@@ -158,7 +156,6 @@ def planted(migrated_database_url: str) -> Iterator[Planted]:
 
 
 def scored(link: dict[str, Any]) -> tuple[str, int | None, str | None, int | None]:
-    """What a link says of its job's rating: how it stands, the score, the reason and the fit."""
     posting = link["posting"]
     return posting["scoring"], posting["score"], posting["reason"], posting["fit"]
 
@@ -579,8 +576,8 @@ async def test_is_closed_once_a_reading_since_no_longer_lists_it(planted: Plante
 async def test_waits_though_a_closed_posting_is_known_from_before_it_was_pasted(
     planted: Planted,
 ) -> None:
-    # A board read only for links is closed when its last link goes, so a
-    # posting closed before the paste may well be open on its board.
+    # A board read only for links is closed when its last link goes, so a posting closed before the
+    # paste may well be open on its board.
     reader = planted.person()
     planted.link(reader)
     planted.posting(closed=True)

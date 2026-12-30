@@ -362,7 +362,7 @@ def test_nothing_a_person_can_save_stops_their_search_or_their_checks() -> None:
         }
         try:
             profile = stored_profile(kept)
-        except ValidationError:  # such as a blank one, which could not have been saved
+        except ValidationError:  # such as a blank title, which could not have been saved
             continue
         profiles += 1
         # Their own titles are among these, so that the places and the checks are read too.

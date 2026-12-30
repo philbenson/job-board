@@ -59,7 +59,7 @@ FIFTEEN_MINUTES = 900.0
 
 @dataclass
 class LimitedTime:
-    """Lambda's context, with this many seconds left each time it is asked, the last one again."""
+    """Lambda's context, with these seconds left each time it is asked, the last again and again."""
 
     seconds: list[float]
 
@@ -74,7 +74,7 @@ def scoring_settings(surroundings: Surroundings, encrypted_database_url: str) ->
 
 
 def event(*bodies: str) -> dict[str, object]:
-    """The queue's event, with the fields around a message that Lambda adds."""
+    """With the fields around a message that Lambda adds."""
     return {
         "Records": [
             {"messageId": "1", "body": body, "attributes": {}, "eventSource": "aws:sqs"}
@@ -117,8 +117,8 @@ async def test_rates_the_persons_postings_and_nobody_elses_in_one_run_after_anot
 async def test_one_message_after_another_in_one_process_reaches_anthropic(
     engine: AsyncEngine,
 ) -> None:
-    # LangChain keeps its connections for the whole process, and each message's run
-    # has an event loop of its own: a connection left open would fail the next run.
+    # LangChain keeps its connections for the whole process, and each message's run has an event
+    # loop of its own: a connection left open would fail the next run.
     person = await add_person(engine)
     with canned_anthropic(rating(4, "Fits."), keeps_open=True) as server:
         for done in (1, 2, 3):
@@ -133,8 +133,8 @@ async def test_a_connection_that_never_completes_fails_the_run_and_a_slow_reply_
     engine: AsyncEngine, silent_port: int, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(anthropic_chat, "CONNECT_SECONDS", 0.5)
-    # As in the service, the whole request may take no longer than the reply may: were
-    # connecting given that long too, this would run out first, as if Anthropic were slow.
+    # As in the service, the whole request may take no longer than the reply may. Were connecting
+    # given that long too, this would run out first, as if Anthropic were slow.
     monkeypatch.setattr(graph, "reply_seconds", lambda provider: 1.0)
     person = await add_person(engine)
     await add_posting(engine)
@@ -144,8 +144,8 @@ async def test_a_connection_that_never_completes_fails_the_run_and_a_slow_reply_
         return lambda key: anthropic_model(key, base_url=url, timeout_seconds=1.0)
 
     with pytest.raises(RunFailed, match=f"^person {person}: connection-error$"):
-        await run(person, reaching("https"))  # accepted, its encryption never agreed
-    await run(person, reaching("http"))  # connected, the request sent, no reply
+        await run(person, reaching("https"))  # accepts, and never agrees on encryption
+    await run(person, reaching("http"))  # connects, takes the request, and never replies
 
 
 async def test_a_rating_longer_than_the_time_kept_for_one_is_given_up_and_ends_the_run_well(
@@ -230,7 +230,7 @@ async def test_a_second_reply_that_cannot_be_read_fails_the_run_and_one_does_not
 async def test_one_unreadable_reply_with_nothing_else_to_ask_about_fails_one_run_alone(
     engine: AsyncEngine, caplog: pytest.LogCaptureFixture
 ) -> None:
-    # That run did nothing useful. The queue then gives its message out again.
+    # The queue gives the message of a failed run out again.
     person = await add_person(engine)
     await add_posting(engine)
     fake = Fake(UnreadableReply("TypeError"))
@@ -259,7 +259,7 @@ async def test_a_refusal_that_is_not_anthropics_own_fails_the_run_and_leaves_the
             await run(
                 person, lambda key: anthropic_model(key, base_url=server.url, timeout_seconds=5.0)
             )
-        assert len(server.received) == 1  # it would meet every request, so no second is sent
+        assert len(server.received) == 1  # every request would meet it, so no second is sent
     assert await failure_of(engine, person) == (None, False)
 
 

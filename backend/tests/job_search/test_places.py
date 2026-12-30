@@ -49,7 +49,6 @@ PERTH = answer("Perth, WA", remote=True)
 ASHEVILLE = answer("Asheville")  # a city the list of names lacks
 
 KEPT = [
-    # Remote, for someone who takes it.
     (REMOTE_IN_MA, "Remote"),
     (REMOTE_IN_MA, "Remote - US"),
     (REMOTE_IN_MA, "US-Remote"),
@@ -64,10 +63,9 @@ KEPT = [
     (REMOTE_IN_MA, "Canada; Remote"),
     (REMOTE_IN_MA, "Remote - CA, MA, NY, or TX"),
     (REMOTE_IN_MA, "Remote - Massachusetts"),
-    (REMOTE_IN_MA, "Hybrid / Remote, Boston, MA"),  # a choice of the two
+    (REMOTE_IN_MA, "Hybrid / Remote, Boston, MA"),
     (REMOTE_IN_MA, "Boston, MA - Hybrid - Remote"),
     (REMOTE_IN_MA, "Hybrid remote"),  # says nothing of where
-    # Remote, but for one state.
     (REMOTE_IN_MA, "Remote not available in CO"),
     (REMOTE_IN_MA, "This role is remote not offered in CO"),
     (REMOTE_IN_MA, "US-Remote-CT"),  # a time zone
@@ -100,7 +98,6 @@ KEPT = [
     (PERTH, "Remote - Australia"),
     (PERTH, "Remote - US"),
     (LONDON, "Remote, EMEA"),
-    # A city they would go to, however it is written.
     (NEW_YORK, "New York, NY"),
     (NEW_YORK, "New York, New York, United States"),
     (NEW_YORK, "US, NY, New York"),
@@ -160,7 +157,7 @@ KEPT = [
 ]
 
 LEFT_OUT = [
-    (REMOTE_IN_MA, "Boston, MA"),  # an office, and they named none
+    (REMOTE_IN_MA, "Boston, MA"),  # they named no office
     (REMOTE_IN_MA, "New York, NY"),
     (REMOTE_IN_MA, "Sausalito, CA"),
     (REMOTE_IN_MA, "California"),
@@ -173,7 +170,6 @@ LEFT_OUT = [
     (REMOTE_IN_MA, "Remote - ES, PT"),
     (REMOTE_IN_MA, "Lisbon, PT"),
     (REMOTE_IN_MA, "Remote - NO"),  # Norway in capitals
-    # The word is there to say that the work is not remote.
     (REMOTE_IN_MA, "Boston, MA (not remote)"),
     (REMOTE_IN_MA, "Boston, MA (Non-Remote)"),
     (REMOTE_IN_MA, "Boston, MA - Remote not available"),
@@ -356,7 +352,7 @@ def test_holds_every_other_company_to_their_places(company: str | None) -> None:
 
 @pytest.mark.parametrize("run", ["-", "-co", "-llc-"])
 def test_a_company_named_with_a_long_run_of_marks_is_read_at_once(run: str) -> None:
-    # A board sends the name at any length, and one pattern at work holds up every other person.
+    # A board sends the name at any length, and one slow pattern holds up every other person.
     places = answer("New York", moves_for=("Ottermere LLC",))
     started = time.monotonic()
     assert not place_suits(places, f"Otter{run * (20_000 // len(run))}x", "Austin, TX")
@@ -469,7 +465,7 @@ def test_a_place_too_long_to_read_is_found_by_its_words_alone() -> None:
 def test_a_place_of_marks_out_of_order_is_read_in_no_time() -> None:
     started = time.monotonic()
     folded("Berlin" + "\u0327\u0591" * 200_000)
-    assert time.monotonic() - started < 5  # it takes far less than a second, or minutes
+    assert time.monotonic() - started < 5  # less than a second, or else minutes
 
 
 def test_reads_every_name_it_lists() -> None:

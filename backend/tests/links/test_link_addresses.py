@@ -15,8 +15,8 @@ from job_board.table_codes import LinkSource
 
 LEVER_ID = "0f8fad5b-d9cb-469f-a165-70867728950e"
 ASHBY_ID = "7c9e6679-7425-40de-944b-e07fc1f90ae7"
-# An invented name and password, as an address carries them before its host. Kept
-# apart from the host because the two together read as an email address.
+# An invented name and password, as an address carries them before its host. Kept apart from the
+# host, since the two together read as an email address.
 SIGNED_IN = "someone:secret@"
 
 
@@ -42,7 +42,6 @@ def refusal(pasted: str) -> RefusalReason:
         (f"https://jobs.lever.co/larkspur/{LEVER_ID}/apply", "lever", "larkspur", LEVER_ID),
         (f"https://jobs.ashbyhq.com/quillon/{ASHBY_ID}", "ashby", "quillon", ASHBY_ID),
         (f"https://jobs.ashbyhq.com/quillon/{ASHBY_ID}/application", "ashby", "quillon", ASHBY_ID),
-        # What people paste beside the address itself.
         (
             "  https://boards.greenhouse.io/otter-mere_2/jobs/1001/\n",
             "greenhouse",
@@ -127,7 +126,6 @@ def test_reads_the_source_board_and_posting_from_a_job_s_address(
         f"https://jobs.a\u0455hbyhq.com/quillon/{ASHBY_ID}",
         "https://boards.greenhouse\u3002io/ottermere/jobs/1001",
         "https://boards.greenhouse.io/ottermere/jobs/\u0661\u0660\u0660\u0661",
-        # A path that is not one job's.
         "https://boards.greenhouse.io/ottermere",
         "https://boards.greenhouse.io/ottermere/jobs/",
         "https://boards.greenhouse.io/embed/job_app?for=ottermere&token=1001",
