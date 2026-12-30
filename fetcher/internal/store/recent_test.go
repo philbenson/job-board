@@ -124,8 +124,8 @@ func TestCloseExpiredKeepsTheDateOfAPostingAlreadyClosed(t *testing.T) {
 	}
 }
 
-// An interrupt while the links are read closes the connection, and no board's
-// record opens another before the closing.
+// An interrupt while the links are read closes the connection. CloseExpired comes
+// next, with nothing in between that reconnects.
 func TestCloseExpiredReconnects(t *testing.T) {
 	j := recentBoard(t)
 	j.write(t, nothing, sample("1", "Data Engineer"))

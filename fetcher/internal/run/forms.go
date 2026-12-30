@@ -16,9 +16,9 @@ import (
 // few and slowly. Greenhouse, the only one that does, says that requests may be
 // limited and not how many (its documentation, read on 2026-12-24).
 //
-// Runs start once a day and are stopped after 15 minutes. The pauses between 300
-// forms take two and a half of those, and forms come after every board, so they
-// only spend what the boards left.
+// Runs start once a day, and Lambda stops one after 15 minutes. The pauses
+// between 300 forms take two and a half of those, and forms come after every
+// board, so they only spend what the boards left.
 const (
 	mostForms      = 300                    // asked for in one run, over every source
 	betweenForms   = 500 * time.Millisecond // at least, between the starts of two requests, whatever their source
@@ -139,6 +139,8 @@ func (r *Runner) form(ctx context.Context, lock *store.FormsLock, reader Forms, 
 		of.failed++
 		of.inARow++
 		of.last = unread
+		// A 403 is taken to refuse every form of the source. On a board it is
+		// taken to say nothing of the source's other boards.
 		of.stopped = of.inARow == failuresInARow ||
 			answered == http.StatusTooManyRequests || answered == http.StatusForbidden
 	case counts == nil:

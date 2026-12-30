@@ -19,19 +19,15 @@ import (
 
 // ErrRunFailed: the run started, and one of these went wrong:
 //
-//   - a board of the settings was not fetched and stored;
+//   - a board of the settings was not fetched and stored, unless it was not asked
+//     for because its source is to be left alone;
 //   - the pasted links could not be read;
-//   - a board whose last link went was not closed;
+//   - a board that nothing names since its last link went was not closed;
 //   - a board that only a link names was left unread, because the run was
 //     interrupted or the fetcher does not know its source;
-//   - the database failed, or the run was interrupted, on the way;
+//   - the database failed;
+//   - the run was interrupted while it read or closed boards;
 //   - the run did not hold a lock when it released it.
-//
-// These are no failure: a linked board that gives no usable answer, the linked
-// boards past the most one run reads, an application form left unread, however
-// the run ended, and a board left alone because its source was asked too
-// recently, or had said it was asked too much or stopped answering. The boards on
-// which a source says so are themselves not fetched.
 //
 // Any other error means no board was tried.
 var ErrRunFailed = errors.New("the run failed: the log says where and why, and fetch_runs does for a board")

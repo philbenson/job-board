@@ -78,13 +78,14 @@ type Runner struct {
 	Store *store.Store
 	Log   *slog.Logger
 
-	betweenForms time.Duration  // zero, outside the tests, means betweenForms
+	betweenForms time.Duration  // zero, outside the tests, means the constant betweenForms
 	lockNotHeld  bool           // the run now under way released a lock it did not hold
 	refusals     map[string]int // of each source in the run now under way: how many boards in a row it answered with 429
 	timeouts     map[string]int // and how many in a row it kept waiting until the request was given up
 }
 
-// Boards makes one run, in this order, and reports whether it succeeded.
+// Boards makes one run and reports whether it succeeded. The order of its steps
+// matters:
 //
 //   - It records which boards the settings name, and reads each of them.
 //   - It reads the links from the database, now and not at the start, since a
@@ -95,13 +96,13 @@ type Runner struct {
 //   - It reads the boards that only links people pasted name. Sources must hold
 //     every source a link can name, with no boards if the settings name none on
 //     it.
-//   - However the rest went, it closes every open posting whose expiry has
-//     passed, on any board.
+//   - It closes every open posting whose expiry has passed, however the rest
+//     went.
 //   - It reads the application forms that are due, last so that a slow form never
 //     costs a board its reading.
 //
-// The run succeeds when every board of the settings was read, or left alone
-// because its source had been asked enough, and nothing of the run's own went
+// The run succeeds when every board of the settings was read, or not asked for
+// because its source is to be left alone, and nothing of the run's own went
 // wrong, such as a lock it turns out not to have held. A board that only a link
 // names may fail without failing the run, because anyone can paste a link to a
 // board that will never answer.
@@ -110,22 +111,15 @@ type Runner struct {
 // connection fails at most the board in hand. The one exception is a source that
 // answers two boards in a row with 429, too many requests, or leaves three in a
 // row without an answer until the request is given up: it is asked for no other
-// board and no form in this run. It may count requests over all its boards, and
-// one that is down would use up the run's time, half a minute a board. One such
-// board is not enough, since a board that is always like that would keep the
-// boards after it from ever being read.
+// board and no form in this run. One such board is not enough, since a board that
+// is always like that would keep the boards after it from ever being read.
 //
-// Invariant: each board is written whole or not at all, and each attempt is
-// recorded in fetch_runs whether it succeeded or not. A board left alone was not
-// attempted, so it has a line in the log and no row. Once ctx ends, the board in
-// hand rolls back and is recorded as interrupted, and no further board is
-// started.
+// Invariant: each attempt is recorded in fetch_runs whether it succeeded or not.
+// A board left alone was not attempted, so it has a line in the log and no row.
 //
 // Invariant: a board that only links name is off the record of the settings'
-// boards before it is read. The backend shows and rates a board's postings for
-// everybody while the record has it, and otherwise only for the people whose
-// links name it. A run that cannot take such boards off reads none of them, and
-// fails.
+// boards before it is read. A run that cannot take such boards off reads none of
+// them, and fails.
 func (r *Runner) Boards(ctx context.Context, sources ...Source) bool {
 	r.lockNotHeld = false
 	r.refusals, r.timeouts = map[string]int{}, map[string]int{}
@@ -197,11 +191,11 @@ const (
 	boardFailed               // the board did not give a usable answer, or another run holds it
 	runFailed                 // the database failed, or the run was interrupted at this board
 	skipped                   // not tried: the run was interrupted before this board, or the fetcher knows no such source
-	heldBack                  // not asked, because its source had been asked too recently or too much
+	heldBack                  // not asked, because its source had been asked too recently or too much, or had stopped answering
 )
 
-// boardOrSkip is board, unless the run was interrupted before it or its source
-// has been asked enough.
+// boardOrSkip is board, unless the run was interrupted before it or its source is
+// to be left alone.
 func (r *Runner) boardOrSkip(ctx context.Context, source Source, board string, linked bool) result {
 	if ctx.Err() != nil {
 		r.Log.Warn("board not fetched", "source", source.Name, "board", board, "outcome", "skipped", "reason", "interrupted")
@@ -255,7 +249,7 @@ func (r *Runner) board(ctx context.Context, source Source, board string, linked 
 	defer cancel()
 	recorded := r.Store.RecordRun(recordCtx, record) == nil
 	if lock != nil {
-		r.unlock(ctx, lock, source.Name, board) // after the record
+		r.unlock(ctx, lock, source.Name, board) // after the record, so the lock's next holder finds this attempt finished
 	}
 
 	attributes := []any{"source", source.Name, "board", board, "outcome", record.Outcome}

@@ -3,8 +3,8 @@ package store
 import "context"
 
 // SKIP LOCKED passes over a row that another run is writing, since waiting for it
-// could end in a deadlock. That run closes what has expired itself, and should it
-// roll back, the next run does. NO KEY UPDATE is the lock an UPDATE takes: a
+// could end in a deadlock. That run closes what has expired at its own end, and
+// if it is killed the next run does. NO KEY UPDATE is the lock an UPDATE takes: a
 // plain FOR UPDATE would also pass over a posting while a rating of it is being
 // stored.
 const closeExpired = `

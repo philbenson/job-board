@@ -26,7 +26,8 @@ type List[Job any] struct {
 }
 
 // UnmarshalJSON leaves a job that failed its check for Postings to report, so
-// that the rest of the answer is decoded first.
+// that an answer that is not the feed at all is reported as that, and not as a
+// bad job.
 func (l *List[Job]) UnmarshalJSON(raw []byte) error {
 	l.postings, l.present, l.invalid = nil, false, nil
 	if string(raw) == "null" {

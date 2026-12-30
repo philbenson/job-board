@@ -42,8 +42,8 @@ func TestTheTablesTakeExactlyTheCodesWritten(t *testing.T) {
 }
 
 // codesOf reads from the source in dir every constant declared with the type, so
-// that a new one needs no line here, but for the empty one, which is stored as
-// NULL.
+// that a new one needs no line here. It leaves out the empty one, which is stored
+// as NULL.
 func codesOf(t *testing.T, dir, typeName string) []string {
 	t.Helper()
 	paths, err := filepath.Glob(filepath.Join(dir, "*.go"))

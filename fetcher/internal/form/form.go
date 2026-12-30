@@ -16,7 +16,8 @@
 // A form is read again only when its job changes, so no stored count follows a
 // change to this rule, to a word here or to a kind of field a source's reader
 // knows. Each such change comes with a database revision that empties
-// posting_forms, after which every form is due again.
+// posting_forms, after which every form is due again and a run reads 300 of them
+// at most.
 package form
 
 import (

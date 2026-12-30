@@ -246,9 +246,10 @@ const (
 // The answer may be a passing fault, so one alone closes nothing. After days in
 // which no pass finished, every posting the feed leaves out is past this limit,
 // and the first answers back are the likeliest to be wrong. So closeAnswered also
-// asks for an earlier pass that finished since the posting was last seen, which
-// therefore got the same answer. The pass being written reads as failed until
-// RecordRun finishes it, so it never counts itself.
+// asks for an earlier pass that finished since the posting was last seen. That
+// one got Unknown too, since any other answer would have moved last_seen_at or
+// closed the posting. The pass being written reads as failed until RecordRun
+// finishes it, so it never counts itself.
 const unknownAfter = 3 * 24 * time.Hour
 
 // OpenUnlisted is the external ids of the board's open postings that a RecentOnly
@@ -318,6 +319,8 @@ func (s *Store) WriteBoard(ctx context.Context, lock *BoardLock, reading Reading
 			return err
 		}
 		if reading.Lists == RecentOnly {
+			// Where no job got an answer its list is nil. PostgreSQL reads that as
+			// NULL, which matches no row, here and in closeAnswered.
 			if _, err := tx.Exec(ctx, vouchFor, source, board, answered[posting.Open]); err != nil {
 				return err
 			}

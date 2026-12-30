@@ -26,8 +26,9 @@ var fieldKinds = map[string]form.Field{
 
 // jobForm is the part of the API's answer about one job that says what its form
 // asks for. The answer keeps four more kinds of question apart, and none can ask
-// for a written answer: location_questions is where the person lives, while
-// compliance, demographic_questions and data_compliance are choices and consents.
+// for a written answer: location_questions is where the person lives, a contact
+// detail, while compliance, demographic_questions and data_compliance are choices
+// and consents.
 type jobForm struct {
 	Questions []struct {
 		Label    string `json:"label"`

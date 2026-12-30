@@ -25,17 +25,16 @@ func (s *Store) LinkedBoards(ctx context.Context) ([]LinkedBoard, error) {
 		         source, board`)
 }
 
-// leftByLinks holds for a row named candidate when its board is no longer read
-// because its last link went: a link that is gone named it, no live one does, and
-// no reading of it started more than a day after the last went. A later reading
-// means the settings named the board too, so it did not stop for the link. The
-// day is for a run already under way as the link went.
+// leftByLinks holds for a row named candidate when its board's last link went and
+// no reading shows that the settings named it too: a link that is gone named it,
+// no live one does, and no reading of it that succeeded started more than a day
+// after the last went. The day is for a run already under way as the link went.
 //
 // A link goes in one of two ways. A person removes it, and its row says when. Or
 // they delete their data, their links' rows with it, and left_boards keeps the
 // board and the midnight, in UTC, that ends that day. The moment itself is not
-// kept, since it would tell which boards were one person's. So the day after the
-// link is then between one day and two.
+// kept, since it would tell which boards were one person's. So for these links
+// the day of grace is between one day and two.
 const leftByLinks = `
 	(EXISTS (SELECT FROM pasted_links AS link
 	         WHERE link.source = candidate.source AND link.board = candidate.board)
