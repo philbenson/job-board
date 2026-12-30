@@ -31,6 +31,7 @@ export function leadWith(fields: Partial<Lead> = {}): Lead {
     score: 4,
     reason: 'A close match.',
     scored_at: '2026-09-02T12:00:00Z',
+    own_fit: null,
     fit: 81,
     matches: ['Eight years of Go'],
     gaps: ['No Kubernetes'],
@@ -42,6 +43,19 @@ export function leadWith(fields: Partial<Lead> = {}): Lead {
     ...fields,
   }
 }
+
+/** What a lead has none of when its job has no rating. */
+export const NO_RATING = {
+  score: null,
+  reason: null,
+  scored_at: null,
+  fit: null,
+  matches: null,
+  gaps: null,
+  pay_ask: null,
+  posted_pay_low: null,
+  posted_pay_high: null,
+} satisfies Partial<Lead>
 
 export function markWith(fields: Partial<Mark> = {}): Mark {
   const lead = fields.lead ?? leadWith({ posting_id: fields.posting_id ?? 7 })

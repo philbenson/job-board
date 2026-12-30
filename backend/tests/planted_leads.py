@@ -82,24 +82,32 @@ class Planted:
         closed: bool = False,
         source: str = "greenhouse",
         named: bool = True,
+        owner: Reader | None = None,
+        content: str | None = "<p>Build the platform.</p>",
     ) -> int:
-        """``named`` says whether the settings name its board."""
+        """``named`` says whether the settings name its board. A job of the ``owner``'s own is
+        on no board, whatever is said of one.
+        """
+        if owner is not None:
+            source, board, named = "own", "", False
         posting_id = self._one(
             "WITH named AS (INSERT INTO settings_boards (source, board) "
             "SELECT :source, :board WHERE :named ON CONFLICT DO NOTHING) "
-            "INSERT INTO postings (source, board, external_id, title, company_name, location, "
-            "url, content_html, workplace, first_published_at, source_updated_at, first_seen_at, "
-            "last_seen_at, closed_at) VALUES (:source, :board, :external, :title, "
-            ":company, :location, :url, '<p>Build the platform.</p>', :workplace, :published, "
+            "INSERT INTO postings (source, board, person_id, external_id, title, company_name, "
+            "location, url, content_html, workplace, first_published_at, source_updated_at, "
+            "first_seen_at, last_seen_at, closed_at) VALUES (:source, :board, :owner, :external, "
+            ":title, :company, :location, :url, :content, :workplace, :published, "
             ":seen, :seen, :seen, CASE WHEN :closed THEN now() END) RETURNING id",
             source=source,
             board=board,
             named=named,
+            owner=None if owner is None else owner.id,
             external=str(secrets.randbelow(10**12)),
             title=title,
             company=company,
             location=location,
             url=url,
+            content=content,
             workplace=workplace,
             published=published,
             seen=seen,

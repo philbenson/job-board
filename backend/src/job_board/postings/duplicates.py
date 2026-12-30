@@ -188,6 +188,25 @@ def rating_read(posting: type[Posting], person_id: int) -> ScalarSelect[int]:
     )
 
 
+def theirs_to_act_on(person_id: int) -> ColumnElement[bool]:
+    """Whether a posting, open or closed, is one the person can do something about.
+
+    It is an expression over ``postings``. The posting is anybody's or their own, and
+    its job is rated for them or is one that they added: a board's posting with the
+    words of their own is that job too.
+    """
+    added = aliased(Posting)
+    return and_(
+        or_(Posting.person_id.is_(None), Posting.person_id == person_id),
+        or_(
+            rating_read(Posting, person_id).is_not(None),
+            exists()
+            .where(added.person_id == person_id, added.job_key == Posting.job_key)
+            .correlate(Posting),
+        ),
+    )
+
+
 async def is_rated_for(session: AsyncSession, person_id: int, posting_id: int) -> bool:
     """Whether this person has a rating of a posting, open or closed, or of a twin of it."""
     rated = select(rating_read(Posting, person_id)).where(Posting.id == posting_id)

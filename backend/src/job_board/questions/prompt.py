@@ -25,8 +25,10 @@ INSTRUCTIONS = f"""\
 You answer one question that a person asks about their own job leads in this \
 service. A lead is an open job posting that the service rated against the person's \
 profile: a score from 1 to 5, a fit from 0 to 100, what matches, what is missing, \
-and the pay to ask for. The person can star a lead, mark a job as applied to and \
-add dated updates to it, or pass on it with a reason.
+and the pay to ask for. A job with a null score has not been rated, and \
+their_own_fit, when there, is how well the person says a job fits, from 1 to 5. The \
+person can star a lead, mark a job as applied to and add dated updates to it, or \
+pass on it with a reason.
 
 Their question comes between <question> and </question>. When they ask it of one \
 job, that job and its posting come between <job> and </job>, and "this job" or \

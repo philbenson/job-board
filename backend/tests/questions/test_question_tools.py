@@ -7,6 +7,7 @@ from typing import Any
 import pytest
 from hidden_tags import ESCAPED_IN_JSON
 from langchain_core.messages import ToolCall
+from marked_leads import KEPT_LEAD
 from planted_leads import LATER, START, Planted, Reader, client_for
 from posting_readings import readings
 from psycopg.errors import ReadOnlySqlTransaction
@@ -236,6 +237,34 @@ async def test_one_lead_is_read_with_its_posting_open_or_closed(
     assert list(run.given) == [posting]
     planted.change(posting, closed_at=None)
     assert (await given(run, "read_lead", lead_id=posting))["still_open"] is True
+
+
+async def test_a_job_the_person_added_is_read_with_nothing_of_a_rating_it_lacks(
+    planted: Planted, sessions: Sessions
+) -> None:
+    reader = planted.person()
+    own = planted.posting(owner=reader, title="Harbour Engineer")
+    run = RunReading(sessions, reader.id)
+
+    lead = await given(run, "read_lead", lead_id=own)
+
+    assert (lead["id"], lead["title"], lead["still_open"]) == (own, "Harbour Engineer", True)
+    assert "Build the platform." in lead["posting"]
+    of_a_rating = ("score", "fit", "rating_reason", "matches", "gaps", "pay_to_ask_for")
+    assert {name: lead[name] for name in of_a_rating} == dict.fromkeys(of_a_rating)
+    assert "their_own_fit" not in lead
+
+
+async def test_the_fit_a_person_gave_a_job_is_told_apart_from_the_services(
+    planted: Planted, sessions: Sessions
+) -> None:
+    reader = planted.person()
+    unrated = {"score": None, "reason": None, "scored_at": None}
+    planted.keep(reader, planted.posting(), {**KEPT_LEAD, **unrated, "own_fit": 4})
+
+    [job] = (await given(RunReading(sessions, reader.id), "find_marked", kind="applied"))["jobs"]
+
+    assert (job["their_own_fit"], job["score"], job["fit"]) == (4, None, None)
 
 
 async def test_another_persons_lead_answers_as_one_that_is_not_there(

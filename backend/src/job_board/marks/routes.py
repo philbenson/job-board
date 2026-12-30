@@ -1,8 +1,9 @@
 """``/marks``: the jobs the signed-in person applied for, and the ones they passed on.
 
 Invariant: a person reads, makes and takes back only their own marks, and marks
-only what was rated for them. A posting that is not there, one never rated for
-them and another person's lead all answer the same 404.
+only what is theirs to act on: a job rated for them, or one that they added. A
+posting that is not there, one never rated for them, another person's lead and a
+job that another person added all answer the same 404.
 
 A marked job leaves the person's leads at once and is not rated for them again, except
 by a batch that had already chosen it. ``job_board.postings.duplicates`` says which

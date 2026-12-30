@@ -4245,19 +4245,54 @@
             "title": "Published At"
           },
           "score": {
-            "type": "integer",
-            "maximum": 5.0,
-            "minimum": 1.0,
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 5.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Score"
           },
           "reason": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Reason"
           },
           "scored_at": {
-            "type": "string",
-            "format": "date-time",
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Scored At"
+          },
+          "own_fit": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 5.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Own Fit",
+            "description": "How well the person says the job fits them, on the scale of the score. Null when they have not said."
           },
           "fit": {
             "anyOf": [
@@ -4369,6 +4404,7 @@
           "score",
           "reason",
           "scored_at",
+          "own_fit",
           "fit",
           "matches",
           "gaps",
@@ -4379,7 +4415,7 @@
           "rank"
         ],
         "title": "Lead",
-        "description": "One open posting scored for the person: enough to judge it and follow the link.\n\nThe details from ``fit`` to ``posted_pay_high`` are each null when the\nrating has none: every one of them on a rating made before they were asked\nfor. The ``workplace`` is the job board's own, or else the rating's, and\nnull when neither gives one."
+        "description": "One posting that is the person's to act on: enough to judge it and follow the link.\n\nThe ``score``, the ``reason`` and ``scored_at`` come together, and are null\nwhen the job has no rating. The details from ``fit`` to ``posted_pay_high``\nare each null when the rating has none: every one of them on a rating made\nbefore they were asked for. The ``workplace`` is the job board's own, or\nelse the rating's, and null when neither gives one."
       },
       "LeadNotThere": {
         "properties": {
@@ -4921,19 +4957,54 @@
             "title": "Published At"
           },
           "score": {
-            "type": "integer",
-            "maximum": 5.0,
-            "minimum": 1.0,
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 5.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Score"
           },
           "reason": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Reason"
           },
           "scored_at": {
-            "type": "string",
-            "format": "date-time",
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Scored At"
+          },
+          "own_fit": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 5.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Own Fit",
+            "description": "How well the person says the job fits them, on the scale of the score. Null when they have not said."
           },
           "fit": {
             "anyOf": [
@@ -5077,6 +5148,7 @@
           "score",
           "reason",
           "scored_at",
+          "own_fit",
           "fit",
           "matches",
           "gaps",

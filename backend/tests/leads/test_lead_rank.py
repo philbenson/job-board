@@ -29,9 +29,12 @@ PLACE = LeadWeights(fit=0, newness=0, pay=0, place=1)
 
 @dataclass(frozen=True)
 class Posted:
-    """What a case says of a posting and its rating, the rest unremarkable."""
+    """What a case says of a posting and its rating, the rest unremarkable.
 
-    score: int = 3
+    With no ``score`` there is no rating, and nothing that only a rating would say.
+    """
+
+    score: int | None = 3
     fit: int | None = 50
     published: datetime | None = NOW
     pay: tuple[int | None, int | None] = (None, None)
@@ -83,8 +86,9 @@ def rank_of(connection: Connection, posted: Posted, asker: Asker) -> Decimal:
     connection.execute(
         text(
             "INSERT INTO scores (person_id, posting_id, outcome, score, reason, model, fit, "
-            "posted_pay_low, posted_pay_high, workplace, office_days) VALUES (:person, :posting, "
-            "'scored', :score, 'A fair match.', 'a-model', :fit, :low, :high, :workplace, :days)"
+            "posted_pay_low, posted_pay_high, workplace, office_days) SELECT :person, :posting, "
+            "'scored', CAST(:score AS int), 'A fair match.', 'a-model', :fit, :low, :high, "
+            ":workplace, :days WHERE CAST(:score AS int) IS NOT NULL"
         ),
         {
             "person": person_id,
@@ -100,7 +104,7 @@ def rank_of(connection: Connection, posted: Posted, asker: Asker) -> Decimal:
     answered = read(posted, asker.places)
     rank = lead_rank(asker.weights, pay=asker.pay, places=answered, now=NOW)
     found: Decimal = connection.execute(
-        select(rank).select_from(Posting).join(Score, Score.posting_id == Posting.id)
+        select(rank).select_from(Posting).outerjoin(Score, Score.posting_id == Posting.id)
     ).scalar_one()
     return found
 
@@ -393,6 +397,24 @@ def test_a_job_rated_2_is_ranked_by_its_parts(connection: Connection) -> None:
     posted = Posted(score=2, fit=0, pay=(None, 150_000), workplace="remote")
 
     assert round(rank_of(connection, posted, WANTED), 2) == Decimal("61.11")
+
+
+@pytest.mark.parametrize(
+    ("asker", "rank"),
+    [
+        (Asker(weights=FIT), 50),
+        (Asker(weights=NEWNESS), 100),
+        (Asker(weights=PAY, pay=A_RANGE), 40),
+        (Asker(weights=PLACE, places=places()), 100),
+    ],
+    ids=["fit", "newness", "pay", "place"],
+)
+def test_a_job_with_no_rating_gets_what_its_posting_says_and_the_middle_mark_for_the_rest(
+    connection: Connection, asker: Asker, rank: int
+) -> None:
+    unrated = Posted(score=None, source_workplace="remote")
+
+    assert rank_of(connection, unrated, asker) == rank
 
 
 def test_the_persons_cities_travel_beside_the_statement_never_in_it() -> None:

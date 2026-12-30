@@ -62,8 +62,8 @@ async def mark_lead(
 ) -> LeadMark | None:
     """The person's mark on this posting's job, made now unless there is one. Commits.
 
-    None when they have no rating of the posting to mark. A closed one can be
-    marked: it may have closed while they were applying. A pass asked for again
+    None when the posting is not theirs to act on. A closed one can be marked:
+    it may have closed while they were applying. A pass asked for again
     takes the new reason, if one is given, and everything else of it stays:
     undoing the pass is how a reason is taken away.
     """

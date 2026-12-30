@@ -9,6 +9,7 @@ import {
   markWith,
   NEWER,
   newerMark,
+  NO_RATING,
   standingAnswer,
   undoneAnswer,
   undoRefused,
@@ -52,6 +53,7 @@ const PLATFORM_LEAD = {
   score: 5,
   reason: 'Right on target.',
   scored_at: '2026-09-02T12:00:00Z',
+  own_fit: null,
   fit: 92,
   matches: ['Eight years of Go', 'Led a platform team'],
   gaps: ['No Kubernetes'],
@@ -79,6 +81,7 @@ const STAFF_ENGINEER = {
   score: 4,
   reason: 'A close match.',
   scored_at: '2026-09-03T12:00:00Z',
+  own_fit: null,
   fit: null,
   matches: null,
   gaps: null,
@@ -277,6 +280,37 @@ describe('LeadsPanel', () => {
     expect(
       lead.getByText(`Rated ${shownDate(STAFF_ENGINEER.scored_at)}`),
     ).toBeInTheDocument()
+  })
+
+  it('says in plain words that a job has no rating, with nothing left empty where one would be', async () => {
+    service(() => leads({ ...PLATFORM_LEAD, ...NO_RATING }))
+
+    render(<LeadsPanel />)
+    const [item] = await shownLeads()
+    const lead = within(item as HTMLElement)
+
+    expect(lead.getByText('This job has no rating.')).toBeInTheDocument()
+    expect(lead.getByText('Overall 87 out of 100')).toBeInTheDocument()
+    expect(lead.getByText('Hybrid')).toBeInTheDocument()
+    expect(lead.queryByText(/^(Score|Fit|Your fit|Rated)/)).not.toBeInTheDocument()
+    expect((item as HTMLElement).querySelector('p:empty')).toBeNull()
+  })
+
+  it('shows the fit the person gave a job as theirs, whether it has a rating or not', async () => {
+    service(() =>
+      leads(
+        { ...PLATFORM_LEAD, ...NO_RATING, own_fit: 4 },
+        { ...STAFF_ENGINEER, own_fit: 2 },
+      ),
+    )
+
+    render(<LeadsPanel />)
+    const [unrated, rated] = (await shownLeads()).map((item) => within(item))
+
+    expect(unrated?.getByText('Your fit 4 out of 5')).toBeInTheDocument()
+    expect(unrated?.getByText('This job has no rating.')).toBeInTheDocument()
+    expect(rated?.getByText('Your fit 2 out of 5')).toBeInTheDocument()
+    expect(rated?.getByText('Score 4 out of 5')).toBeInTheDocument()
   })
 
   it('shows the fit, the rank as an overall number, the workplace, the posted pay and what to ask for', async () => {
