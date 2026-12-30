@@ -71,6 +71,8 @@ addopts = [
     "--dist", "loadfile",
 ]
 strict = true
+# In seconds. It names a test that hangs, where several processes print only dots.
+faulthandler_timeout = 120
 filterwarnings = [
     "error",
     # LangSmith's client, which LangChain imports, calls an asyncio function
