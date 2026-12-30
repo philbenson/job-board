@@ -655,6 +655,7 @@ async def test_a_rating_the_database_will_not_take_counts_and_its_fault_is_the_o
     async def refuse(*_: object) -> None:
         raise ArithmeticError("no such column")
 
+    # A private name, since nothing a caller passes can make this one insert fail.
     monkeypatch.setattr(batch, "_record", refuse)
     person = await add_person(engine)
     posting = await add_posting(engine)
@@ -671,6 +672,7 @@ async def test_a_rating_no_table_takes_reports_the_fault_of_the_rating(
     async def refuse_the_row_too(*_: object, **__: object) -> None:
         raise ConnectionError("no database")
 
+    # A private name, since nothing a caller passes can make this one insert fail.
     monkeypatch.setattr(batch, "_record", refuse)
     monkeypatch.setattr(batch, "keep_unrated", refuse_the_row_too)
     person = await add_person(engine)
@@ -821,6 +823,7 @@ async def test_a_session_that_does_not_hold_the_lock_is_told_apart_and_ended(
     person = await add_person(engine)
     async with engine.connect() as holder, engine.connect() as another:
         await holder.execute(TRY_LOCK, {"lock_class": LOCK_CLASS, "id": person})
+        # Private names, since `score_person` opens the lock's session itself and takes none.
         assert await batch._still_locked(holder, person)
         assert not await batch._still_locked(another, person)
 
@@ -842,6 +845,7 @@ async def test_a_session_that_does_not_hold_the_lock_asks_for_no_rating(
     fake = Fake(GOOD)
     async with engine.connect() as holder, engine.connect() as another:
         await holder.execute(TRY_LOCK, {"lock_class": LOCK_CLASS, "id": person})
+        # Private names, since `score_person` opens the lock's session itself and takes none.
         with pytest.raises(batch._Stopped, match="lost-the-lock"):
             await batch._rate_batch(
                 another,
