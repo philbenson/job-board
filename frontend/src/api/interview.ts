@@ -1,3 +1,4 @@
+import { PROFILE_SECTIONS } from './profile.ts'
 import { refusalIn, refusedFor } from './refusals.ts'
 import { type GetToken, type Outcome, type Refused, request } from './request.ts'
 import type { paths } from './schema.ts'
@@ -85,17 +86,9 @@ const FAILURES: Record<FailureCode, true> = {
   unexpected: true,
 }
 
-const SECTIONS: Record<SavedSection, true> = {
-  target_titles: true,
-  title_range: true,
-  places: true,
-  pay: true,
-  skills: true,
-  gaps: true,
-  deal_breakers: true,
-  companies: true,
-  own_rules: true,
-}
+// The interviewer saves the profile's own sections. One it could save that the
+// profile does not have fails the type check.
+const SECTIONS: Record<SavedSection, unknown> = PROFILE_SECTIONS
 
 /** Every failure code the backend sends, for a check that each has its sentence. */
 export const FAILURE_CODES = Object.keys(FAILURES) as FailureCode[]
@@ -230,7 +223,7 @@ function conflictFrom(body: unknown): Conflict | null {
 }
 
 // One of the record's own keys, never one every object inherits.
-function isOneOf<T extends string>(choices: Record<T, true>, value: unknown): value is T {
+function isOneOf<T extends string>(choices: Record<T, unknown>, value: unknown): value is T {
   return typeof value === 'string' && Object.hasOwn(choices, value)
 }
 

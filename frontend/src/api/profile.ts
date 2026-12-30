@@ -229,7 +229,7 @@ function sectionFrom<Key extends keyof ProfileBody>(
     return undefined
   }
   const section: unknown = (body as Record<string, unknown>)[key]
-  const isSection: Check<ProfileBody[Key]> = SECTIONS[key]
+  const isSection: Check<ProfileBody[Key]> = PROFILE_SECTIONS[key]
   return isSection(section) ? section : undefined
 }
 
@@ -305,8 +305,8 @@ function objectOf<T extends object>(checks: {
   }
 }
 
-// Each section's shape, for the whole read and for a save's own section.
-const SECTIONS: { [Key in keyof ProfileBody]: Check<ProfileBody[Key]> } = {
+/** Each section's shape, for the whole read and for a save's own section. */
+export const PROFILE_SECTIONS: { [Key in keyof ProfileBody]: Check<ProfileBody[Key]> } = {
   target_titles: listOf(isText),
   title_range: orNull(
     objectOf<Schemas['TitleRange']>({
@@ -367,4 +367,4 @@ const SECTIONS: { [Key in keyof ProfileBody]: Check<ProfileBody[Key]> } = {
   ),
 }
 
-const isProfile = objectOf<ProfileBody>(SECTIONS)
+const isProfile = objectOf<ProfileBody>(PROFILE_SECTIONS)
