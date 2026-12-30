@@ -5,16 +5,19 @@ A part is a package or a module directly under ``job_board``. A web file is one 
 FastAPI or Starlette, wherever it stands, and each module of the parts in ``WEB``.
 
 Each import is judged by itself. A chain through a third part is not followed, since each
-import that makes it is judged too.
+import that makes it is judged too. That importing a module also runs its package's
+``__init__.py`` is not counted, and a router made with Starlette's ``Router`` counts as any other
+web file.
 """
 
 import ast
 from collections import Counter
 from collections.abc import Collection, Mapping
 from graphlib import CycleError, TopologicalSorter
+from pathlib import Path
 
 import pytest
-from module_imports import imports_of, modules, names_of, part_of
+from module_imports import imports_of, modules, names_of, part_of, tree_of
 
 type Modules = Mapping[str, ast.Module]
 type Parts = Collection[str]
@@ -425,6 +428,13 @@ def test_one_import_that_breaks_the_rule(here: str, there: str, clause: str) -> 
     (key, said), *others = breaches(files, MADE_UP_LISTS).items()
     assert (key, others) == ((here, there), [])
     assert said.startswith(f"job_board.{here} imports job_board.{there}. {clause}")
+
+
+def test_a_relative_import_is_refused_with_the_name_of_its_file(tmp_path: Path) -> None:
+    file = tmp_path / "late.py"
+    file.write_text("def late():\n    from . import limits")
+    with pytest.raises(AssertionError, match=r"late\.py: write the whole name"):
+        tree_of(file)
 
 
 def test_lists_that_are_not_true() -> None:

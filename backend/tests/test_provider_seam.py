@@ -9,7 +9,7 @@ import ast
 import subprocess
 import sys
 
-from module_imports import SOURCE, imports_of, names_of
+from module_imports import SOURCE, imports_of, names_of, tree_of
 
 SEAM = "providers/"
 CLIENTS = frozenset(
@@ -58,8 +58,7 @@ def _of_the_seam(tree: ast.AST) -> set[str]:
     return {".".join(name) for name in names if name[:2] == ["job_board", "providers"]}
 
 
-def reaches_past_the_seam(source: str) -> list[str]:
-    tree = ast.parse(source)
+def reaches_past_the_seam(tree: ast.AST) -> list[str]:
     packages = _packages(tree)
     by_name = BY_NAME & (packages | set(names_of(tree)))
     return sorted(CLIENTS & packages | by_name | _of_the_seam(tree) - OPEN)
@@ -87,7 +86,7 @@ def test_the_check_reads_every_way_to_reach_a_client() -> None:
         "from job_board.providers.provider import Provider": [],
         "from langchain_core.messages import AIMessage  # anthropic": [],
     }.items():
-        assert reaches_past_the_seam(source) == found, source
+        assert reaches_past_the_seam(ast.parse(source)) == found, source
 
 
 def test_nothing_outside_the_providers_knows_a_providers_client() -> None:
@@ -95,7 +94,7 @@ def test_nothing_outside_the_providers_knows_a_providers_client() -> None:
         path.relative_to(SOURCE).as_posix(): names
         for path in sorted(SOURCE.rglob("*.py"))
         if not path.relative_to(SOURCE).as_posix().startswith(SEAM)
-        and (names := reaches_past_the_seam(path.read_text(encoding="utf-8")))
+        and (names := reaches_past_the_seam(tree_of(path)))
     }
     assert found == ALLOWED, "What a provider's client does goes in job_board/providers/"
 
@@ -103,9 +102,7 @@ def test_nothing_outside_the_providers_knows_a_providers_client() -> None:
 def test_the_check_knows_every_client_the_providers_import() -> None:
     """One missing from ``CLIENTS`` could be imported anywhere, and nothing above would say so."""
     imported = {
-        package
-        for path in (SOURCE / SEAM).rglob("*.py")
-        for package in _packages(ast.parse(path.read_text(encoding="utf-8")))
+        package for path in (SOURCE / SEAM).rglob("*.py") for package in _packages(tree_of(path))
     }
     assert imported - sys.stdlib_module_names - SHARED - {"job_board"} == CLIENTS
 

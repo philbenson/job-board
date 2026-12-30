@@ -4,6 +4,7 @@
 A module uses each table that it takes from ``job_board.models``. Whether it reads the table or
 writes it is not told apart. ``Person`` is also the type of who is signed in, and a module that
 names it only in annotations, or in an ``Annotated`` that it gives a name to, does not use it.
+A table reached through ``Base.metadata``, or in SQL written as text, is not seen.
 
 The fetcher writes ``Posting``, ``PostingForm``, ``SettingsBoard`` and ``FetchRun`` too. Its
 statements are in Go, and nothing here sees them.
