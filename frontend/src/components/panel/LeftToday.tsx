@@ -7,10 +7,9 @@ import { whenVisible } from './whenVisible.ts'
 export type Left = Pick<WritingStanding, 'left' | 'a_day' | 'next_at'>
 
 /**
- * How many more a person may ask for today, or from when they can ask for the
- * next. Once that time has come the line says so by itself, as the service would
- * take another then. `many` is what more than one are called, and `ask` how one
- * is asked for: a question is asked, a brief asked for.
+ * How many more a person may ask for today, or from when they can ask for the next:
+ * once that time has come the line says so by itself. `many` is what more than one are
+ * called, and `ask` how one is asked for: a question is asked, a brief asked for.
  */
 export function LeftToday({
   left: { left, a_day, next_at },

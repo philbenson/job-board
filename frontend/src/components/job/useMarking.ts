@@ -12,19 +12,16 @@ type Send<T> = (signal: AbortSignal) => Promise<T | 'aborted'>
 export type Looked = { stands: Standing | 'unsent' | 'unknown' }
 
 /**
- * Sends one change at a time, of a mark, a star or an update on an application.
- * `held` while one runs, for the buttons that would send another. `ask` resolves
- * to what its request came to, or to null when there is nothing to say: another
- * was running, or the panel has gone. `askOrLook` is the same for a change of
- * the mark or the star on one lead, but that a change with no answer, which may
- * have been made all the same, is followed by one read of how that lead stands,
- * before anything else can be sent. A `send` that has read that itself resolves
- * to it.
+ * Sends one change at a time, of a mark, a star or an update on an application, and is
+ * `held` while one runs. `ask` resolves to what its request came to, or to null when
+ * another was running or the panel has gone. `askOrLook` is for a change of the mark or
+ * the star on one lead: one that had no answer may have been made all the same, so it
+ * is followed by one read of how that lead stands, before anything else can be sent. A
+ * `send` that has read that itself resolves to it.
  */
 export function useMarking() {
   const { getToken } = useAuth()
   const [held, setHeld] = useState(false)
-  // Aborted when the panel goes, so no answer lands on a panel that has gone.
   const lifetime = useRef<AbortController | null>(null)
 
   useEffect(() => {

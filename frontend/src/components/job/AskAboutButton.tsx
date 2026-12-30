@@ -1,6 +1,9 @@
 import { spokenPosting } from './spokenPosting.ts'
 
-/** Takes a job to the box to ask about the leads in. It has focus by the time `onAsk` is called. */
+/**
+ * Takes a job to the box to ask about the leads in. It has focus by the time `onAsk` is
+ * called.
+ */
 export function AskAboutButton({
   posting,
   onAsk,

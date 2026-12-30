@@ -48,8 +48,8 @@ type Shown =
   | { kind: 'unreadable'; why: NoAnswer }
   | { kind: 'interview'; interview: InterviewBody }
 
-// An answer the person sent, and how many entries the interview held then; the
-// answer itself comes after those.
+// An answer the person sent, and how many entries the interview held then: it comes
+// after those.
 type Sent = { text: string; after: number }
 
 // One that no answer of the service's says was taken. `refused` where the service
@@ -67,28 +67,26 @@ type Then = 'read' | 'covered' | 'read if changed'
 type FocusTarget = 'heading' | 'heading if lost' | 'delete' | 'keep'
 
 /**
- * The onboarding interview: before a start, what it does and what it still
- * needs; once started, the conversation so far, the box to answer the
- * question it waits on, how many model calls it has used, and how it ended.
+ * The onboarding interview: before a start, what it does and what it still needs; once
+ * started, the conversation so far, the box to answer the question it waits on, and how
+ * it ended.
  *
- * It reads the interview on mount, and again as `usePoll` does while a turn
- * runs. Where it could not load, Retry reads it again. Every conflict and every
- * "no interview" reads it again, the backend's sentence staying in the alert
- * line. After a refused answer or a request that was never sent it is read only
- * if a change came while the request was out.
+ * It reads the interview on mount, and again as `usePoll` does while a turn runs. Every
+ * conflict and every "no interview" reads it again, the backend's sentence staying in
+ * the alert line. After a refused answer or a request that was never sent it is read
+ * only if a change came while the request was out.
  *
- * A request that had no answer may have been taken, so the panel reads the
- * interview before it says anything of it, and goes on as for an answer where it
- * was. An answer was taken only if the conversation holds it: the question may
- * have been answered from another page, and a turn that runs may be that one's.
- * The same is asked of an answer that was refused, since the refusal may be that
- * of a second press after a first that was taken.
+ * A request that had no answer may have been taken, so the panel reads the interview
+ * before it says anything of it, and goes on as for an answer where it was. An answer
+ * was taken only if the conversation holds it: the question may have been answered from
+ * another page, and a turn that runs may be that one's. The same is asked of an answer
+ * that was refused, since the refusal may be that of a second press after a first that
+ * was taken.
  *
- * The status and alert lines stay on the page, empty when there is nothing to
- * say, so a screen reader hears each change of their words. While a request
- * runs its controls are held with aria-disabled rather than disabled, which
- * would drop keyboard focus to the page, and their handlers do nothing. A
- * control that leaves the page with focus on it hands focus to the heading.
+ * The status and alert lines stay on the page, so a screen reader hears each change of
+ * their words. While a request runs its controls are held with aria-disabled, since
+ * disabled would drop keyboard focus to the page. A control that leaves the page with
+ * focus on it hands focus to the heading.
  */
 export function InterviewPanel({
   changes = 0,
@@ -99,19 +97,16 @@ export function InterviewPanel({
 }: {
   /**
    * Counts the page's changes to the key and the resume. Each new count reads the
-   * interview once more, unless a turn's poll is reading it already. One that
-   * comes while a request is out waits for the request's answer, and reads only
-   * if the answer brings no read of its own.
+   * interview once more, unless a turn's poll is reading it already. One that comes
+   * while a request is out waits for its answer, and reads only if that brings no read
+   * of its own.
    */
   changes?: number
-  /**
-   * Whose key is saved, or null where none is known. The introduction names it,
-   * and `failureSentence` says what a failed turn's sentence may do with it.
-   */
+  /** Whose key is saved, or null where none is known. */
   provider?: ModelProvider | null
   /**
-   * Called when a read holds more saved entries than the one before it. The first
-   * read does not count, since the profile's own load is current.
+   * Called when a read holds more saved entries than the one before it. The first read
+   * does not count, since the profile's own load is current.
    */
   onSaved?: () => void
   /** Called once for each turn the poll watched end, with why it failed, or null. */
@@ -122,7 +117,6 @@ export function InterviewPanel({
   const { getToken } = useAuth()
   const [shown, setShown] = useState<Shown>({ kind: 'loading' })
   const [busy, setBusy] = useState<Busy | null>(null)
-  // Whether the read that Retry asked for is still out.
   const [retryingRead, setRetryingRead] = useState(false)
   // A refusal or failure of the person's last request, until their next one, or
   // until the poll sees a turn end: how that ended is the news then.
@@ -137,7 +131,6 @@ export function InterviewPanel({
   // How the turn that the poll watched ended, but for one that failed: the
   // alert line says why it did.
   const [news, setNews] = useState('')
-  // Whether the delete is asking to be confirmed.
   const [confirming, setConfirming] = useState(false)
   const questionId = useId()
   const section = useRef<HTMLElement>(null)
@@ -145,9 +138,9 @@ export function InterviewPanel({
   const deleteButton = useRef<HTMLButtonElement>(null)
   const keepButton = useRef<HTMLButtonElement>(null)
   const focusNext = useRef<FocusTarget | null>(null)
-  // Aborted when the panel goes, so no answer lands on a panel that has gone.
+  // Aborted when the panel goes.
   const lifetime = useRef<AbortController | null>(null)
-  // A read the panel asks for once, outside the poll; a newer one aborts it.
+  // A read outside the poll; a newer one aborts it.
   const readOnce = useRef<AbortController | null>(null)
   // Whether a change came while a request was out.
   const changeWaiting = useRef(false)
@@ -155,8 +148,7 @@ export function InterviewPanel({
   const unsure = useRef<Unsure | null>(null)
   // How many saved entries the last interview shown held; null before any.
   const savedCount = useRef<number | null>(null)
-  // The page's latest callbacks, read when there is something to tell rather
-  // than when `show` was made, so `show` stays the same for the panel's life.
+  // The page's latest callbacks, so that `show` stays the same for the panel's life.
   const tellSaved = useRef(onSaved)
   const tellTurnEnded = useRef(onTurnEnded)
   useEffect(() => {
@@ -236,17 +228,16 @@ export function InterviewPanel({
     )
   }, [])
 
-  // Reads the interview outside the poll: first on mount, then whenever what
-  // is shown is out of date. A read that fails leaves the interview shown, as
-  // the alert line already says why; only with none shown does it say that the
-  // interview could not load.
+  // Reads the interview outside the poll: first on mount, then whenever what is shown
+  // is out of date. A read that fails leaves the interview shown, as the alert line
+  // already says why.
   const readAgain = useCallback((): void => {
     readOnce.current?.abort()
     const controller = new AbortController()
     readOnce.current = controller
     void fetchInterview(getToken, controller.signal).then((read) => {
-      // An aborted read was replaced by a newer one, or belongs to a panel
-      // that has gone; see ServiceStatus for why its answer must not be shown.
+      // An aborted read was replaced by a newer one, or belongs to a panel that has
+      // gone; see ServiceStatus.
       if (read === 'aborted') {
         return
       }
@@ -293,9 +284,9 @@ export function InterviewPanel({
     return true
   })
 
-  // A request the person makes answers with the interview as it now is, so a
-  // read for a change still out would show it as it was: the request drops it
-  // as it is sent, and again once its answer is in.
+  // A request the person makes answers with the interview as it now is, so a read still
+  // out would show it as it was: the request drops it as it is sent, and again once its
+  // answer is in.
   function dropReadOnce(): void {
     readOnce.current?.abort()
   }
@@ -312,9 +303,8 @@ export function InterviewPanel({
     }
   }
 
-  // The page counts changes to the key and the resume, each of which can
-  // change what the interview is missing. A running turn's poll is already
-  // reading, and its last read is current.
+  // Each change can alter what the interview is missing. A running turn's poll is
+  // already reading, and its last read is current.
   const seenChanges = useRef(changes)
   useEffect(() => {
     if (changes === seenChanges.current) {
@@ -495,8 +485,7 @@ export function InterviewPanel({
       onRefused()
       settle('read')
     } else {
-      // Try again leaves the page with the running interview, handing focus to
-      // the heading; the poll reads it next.
+      // As after a start: Try again leaves the page, and the poll reads next.
       settle('covered')
       show(retried.interview, reply === 'unknown')
     }
@@ -539,8 +528,8 @@ export function InterviewPanel({
     }
     // The read below is sent after the delete, so it covers any change so far.
     settle('covered')
-    // The 204 carries no body, and what a start still needs is only the
-    // backend's to say, so the panel reads the interview, not-started now.
+    // What a start still needs is only the backend's to say, so the panel reads the
+    // interview, not-started now.
     const read = await fetchInterview(getToken, signal)
     if (read === 'aborted') {
       return

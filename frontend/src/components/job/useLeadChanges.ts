@@ -8,11 +8,11 @@ import { updateCount } from './updateText.ts'
 import { type Looked, useMarking } from './useMarking.ts'
 
 /**
- * The change was not made, as far as is known, with what to say of it: `notMade`
- * beside the lead, whose button can be pressed again, and `gone` once the list
- * no longer holds the lead, when there is nothing to press. It may still be made
- * after this, so a list on show can no longer be read on from. With `newer`
- * it was refused, for a mark of that kind made since, which could not be read.
+ * The change was not made, as far as is known, with what to say of it: `notMade` beside
+ * the lead, whose button can be pressed again, and `gone` once the list no longer holds
+ * the lead. It may still be made after this, so a list on show can no longer be read on
+ * from. With `newer` it was refused, for a mark of that kind made since, which could
+ * not be read.
  */
 export type NotMade = { notMade: string; gone: string; newer?: MarkKind }
 
@@ -41,15 +41,13 @@ const LOOK_AMONG: Record<MarkKind, string> = {
 }
 
 /**
- * The changes of a lead that can be sent again with no harm: a mark, its undo
- * and a star, one at a time, for every panel that offers them. Each resolves
- * to what the service answered or, when its answer was lost, to what that
- * answer would have been, by how the lead then stands; to `marked` when the job
- * holds another mark than the one asked for, or than the one undone, which is
- * read when the service refuses the change for that; to `notMade` when it was
- * not made or that cannot be told; and to null when there is nothing to say.
- * `update` changes an application's updates, whose answer the panel looks up itself.
- * `held` is that of `useMarking`.
+ * The changes of a lead that can be sent again with no harm: a mark, its undo and a
+ * star, one at a time, for every panel that offers them. Each resolves to what the
+ * service answered or, when its answer was lost, to what that answer would have been,
+ * by how the lead then stands; to `marked` when the job holds another mark than the one
+ * asked for, or than the one undone; to `notMade` when it was not made or that cannot
+ * be told; and to null when there is nothing to say. `update` changes an application's
+ * updates, whose answer the panel looks up itself.
  */
 export function useLeadChanges() {
   const { getToken, held, ask, askOrLook } = useMarking()
@@ -102,8 +100,8 @@ export function useLeadChanges() {
 }
 
 /**
- * `judge` gives what the change came to by how the lead stands, or null if it
- * was not made; `look` says where to look for the job once its lead has gone.
+ * `judge` says what the change came to by how the lead stands, or null if it was not
+ * made; `look` says where to look for the job once its lead has gone.
  */
 function settled<T, Judged>(
   outcome: T | Looked | null,
@@ -131,7 +129,7 @@ function settled<T, Judged>(
   )
 }
 
-/** What an undo came to that was refused for a newer mark, by how the job then stands. */
+/** What an undo refused for a newer mark came to, by how the job then stands. */
 function withNewerMark(
   { refused, newer }: Refused & { newer: MarkKind },
   standing: Outcome<Standing>,
@@ -143,7 +141,7 @@ function withNewerMark(
     const said = refused + LOOK_AMONG[newer]
     return { notMade: said, gone: said, newer }
   }
-  // That one can have been taken back meanwhile.
+  // That mark can have been taken back meanwhile.
   return standing.mark === null ? 'undone' : { refused, marked: standing.mark }
 }
 
@@ -158,10 +156,10 @@ function markStands({ mark }: Standing, toMake: MarkToMake): { mark: Mark } | Ot
   if (mark.kind !== toMake.kind) {
     return { refused: OTHER_KIND[mark.kind], marked: mark }
   }
-  // A pass there already, as from another tab, took the reason given now only
-  // if it holds it. The service keeps one trimmed and in this form of Unicode,
-  // and drops more that cannot be seen than this does: then the reason is called
-  // not saved though it was, and the pass is shown with the one it has.
+  // A pass there already, as from another tab, took the reason given now only if it
+  // holds it. The service keeps one trimmed and in this form of Unicode, but drops more
+  // that cannot be seen: then the reason is called not saved though it was, and the
+  // pass is shown with the one it has.
   const reason = 'reason' in toMake ? toMake.reason?.trim().normalize('NFC') : undefined
   return !reason || mark.reason === reason ? { mark } : { refused: REASON_NOT_SAVED, marked: mark }
 }

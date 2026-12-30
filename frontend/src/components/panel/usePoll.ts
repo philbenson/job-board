@@ -1,24 +1,21 @@
 import { useEffect, useRef } from 'react'
 import { whenVisible } from './whenVisible.ts'
 
-// How long after a read answers the next one goes, while something runs.
 const POLL_INTERVAL_MS = 2_000
 
-/** What a page says while its newest read of something that runs has failed. */
 export const LOST_TOUCH = 'Lost touch with the service; still trying'
 
 /**
- * Reads something the service runs again and again while it is `running`: two
- * seconds after each read answers, one read at a time, none while the page is
- * hidden and one at once when it shows again, a newer read aborting the one in
- * flight, as the leads panel does. It ends when the panel leaves the page.
+ * Reads something the service runs again and again while it is `running`: two seconds
+ * after each read answers, one read at a time, none while the page is hidden and one at
+ * once when it shows again, a newer read aborting the one in flight.
  *
- * `read` asks once, shows what came, and resolves to whether asking again can
- * bring anything else: when it cannot, the next read is that of the page showing
- * again. What it read ends the reading by `running` alone, since another thing
- * may begin before the page has shown that the last one ended. Where several can
- * run at once, `running` is how many do, and a change of it goes on with a reading
- * that had stopped, for the one that has begun.
+ * `read` asks once, shows what came, and resolves to whether asking again can bring
+ * anything else: when it cannot, the next read is that of the page showing again. What
+ * it read ends the reading by `running` alone, since another thing may begin before the
+ * page has shown that the last one ended. Where several can run at once, `running` is
+ * how many do, and a change of it goes on with a reading that had stopped, for the one
+ * that has begun.
  */
 export function usePoll(
   running: boolean | number,

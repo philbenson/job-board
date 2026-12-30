@@ -15,8 +15,6 @@ import { GOOGLE } from '../../test/providerAnswers.ts'
 import { failureSentence } from '../wording/modelFailures.ts'
 import { InterviewPanel } from './InterviewPanel.tsx'
 
-// Clerk replaced by a stand-in that hands out a session token, so no test
-// reaches Clerk's servers.
 const clerk = vi.hoisted(() => ({
   getToken: vi.fn<() => Promise<string | null>>(),
 }))
@@ -57,7 +55,7 @@ const NOT_DELETED = 'Could not delete the conversation. Try again.'
 const QUESTION = 'Which titles are you aiming for next?'
 const STEP = '1f0a-second-question'
 
-// A conversation with one line of each kind, as the backend reads it.
+// One line of each kind.
 const CONVERSATION: InterviewBody['entries'] = [
   { kind: 'notice', text: 'The interviewer read your resume.' },
   { kind: 'interviewer', text: 'Hello. What kind of work do you want next?' },

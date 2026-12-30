@@ -34,7 +34,6 @@ export const MISSING_LINES: Record<MissingItem, string> = {
 
 export type Busy = 'starting' | 'answering' | 'retrying' | 'deleting'
 
-/** What the status line says while a request the person made is out. */
 export const BUSY_LINES: Record<Busy, string> = {
   starting: 'Starting the interview…',
   answering: 'Sending your answer…',

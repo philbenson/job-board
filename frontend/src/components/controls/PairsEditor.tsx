@@ -50,8 +50,9 @@ type PairsEditorProps<Item> = {
 /**
  * A list of pairs, such as a city and days a week: two labelled inputs and Add, then
  * each item with a Remove named for it. An Add is refused, with a notice, for a blank
- * first part, what `itemFrom` refuses, a repeat by `keyOf`, or a list at its cap. What
- * it says of one that works, and how it is held, are as in TextListEditor.
+ * first part, what `itemFrom` refuses, a repeat by `keyOf`, or a list at its cap. One
+ * that works says so, and a held control keeps focus but changes nothing, as in
+ * TextListEditor.
  */
 export function PairsEditor<Item>({
   legend,

@@ -1,10 +1,10 @@
 /**
- * A part of the signed-in page, under its heading. The `id` is the heading's,
- * for a link on the page to point at, and so a heading on this page alone.
+ * A part of the signed-in page. The `id` is its heading's, for a link on the page to
+ * point at.
  */
 export type Part = { id: string; heading: string }
 
-/** Every part, by what it holds, in the order of the links to them: those read each day first. */
+/** Every part, in the order of the links to them: those read each day first. */
 export const PAGE_PARTS = {
   leads: { id: 'your-leads', heading: 'Your leads' },
   question: { id: 'ask', heading: 'Ask about your leads' },

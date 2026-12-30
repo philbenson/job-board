@@ -11,16 +11,15 @@ type Props = {
   entries: Entry[]
   // The answer the backend has taken but not yet read back, shown last.
   sent: string | null
-  // The id carried by the words of the newest line that is not the person's, so
-  // the answer box can name the question by it. That line is a notice when the
-  // service, not the interviewer, asks for the answer again.
+  // The id of the words of the newest line that is not the person's, for the answer box
+  // to name the question by. That line is a notice when the service, not the
+  // interviewer, asks for the answer again.
   questionId: string
 }
 
 /**
- * The interview's conversation, oldest first, each line's speaker named in
- * words. What was said is shown as text with its line breaks, never parsed,
- * since it comes from the person and the model.
+ * The interview's conversation, oldest first. What was said is shown as text with its
+ * line breaks, never parsed, since it comes from the person and the model.
  */
 export function Conversation({ entries, sent, questionId }: Props) {
   const question = entries.findLastIndex(
@@ -30,8 +29,7 @@ export function Conversation({ entries, sent, questionId }: Props) {
     <ol aria-label="Conversation">
       {entries.map((entry, index) =>
         entry.kind === 'saved' ? (
-          // The entries never change once read, only grow, so each one's
-          // place names it.
+          // Keyed by place, since the entries never change once read, only grow.
           <li key={index}>
             Saved to your profile: {SECTION_HEADINGS[entry.section]}
           </li>
