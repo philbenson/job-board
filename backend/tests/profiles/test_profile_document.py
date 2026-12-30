@@ -74,6 +74,7 @@ def test_keeps_a_zero_width_joiner_inside_a_title() -> None:
 
 
 def test_trims_invisible_format_characters_from_either_end() -> None:
+    # A zero-width space before and a word joiner after.
     assert titles_of(["​Designer⁠"]) == ["Designer"]
 
 
