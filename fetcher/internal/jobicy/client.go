@@ -7,7 +7,7 @@
 // requests a second, which this package and package sources keep; no pass started
 // on the hour, which infra/app/schedules.tf keeps; and each job shown with
 // Jobicy's name and a link to its page there, which
-// frontend/src/components/SourceCredit.tsx does.
+// frontend/src/components/job/SourceCredit.tsx does.
 package jobicy
 
 import (

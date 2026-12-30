@@ -113,7 +113,7 @@ def test_the_pages_say_the_wait_as_it_is() -> None:
     assert timedelta(minutes=30) == SETTLED_AFTER
     components = Path(__file__).parents[2] / "frontend" / "src" / "components"
     said = "half an hour after your last change to your profile"
-    assert said in (components / "ratingStarts.ts").read_text()
+    assert said in (components / "wording" / "ratingStarts.ts").read_text()
 
 
 async def test_a_profile_that_cannot_be_read_fails_the_run_once_everyone_else_is_queued(
