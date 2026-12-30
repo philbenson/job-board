@@ -231,11 +231,11 @@ async def test_another_persons_upload_time_saves_nothing_for_either(
             "The resume text cannot contain control characters other than line breaks and tabs",
         ),
         (
-            f"{CHECKED}‮",
+            f"{CHECKED}\u202e",
             "resume_text_direction_control",
             "The resume text cannot contain text direction controls",
         ),
-        (" \n\t​ ", "resume_text_blank", "The resume text cannot be blank"),
+        (" \n\t\u200b ", "resume_text_blank", "The resume text cannot be blank"),
         (
             "x" * 15_001,
             "resume_text_too_long",

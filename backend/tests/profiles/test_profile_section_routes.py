@@ -297,7 +297,7 @@ def section_body(name: str, **changes: Any) -> dict[str, Any]:
     [
         (
             "/profile/title-range",
-            section_body("title range", nearby_titles=["Quoted", "​"]),
+            section_body("title range", nearby_titles=["Quoted", "\u200b"]),
             ["body", "nearby_titles", 1],
             "A nearby title cannot be blank",
         ),

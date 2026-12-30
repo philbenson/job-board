@@ -75,16 +75,16 @@ def test_keeps_a_zero_width_joiner_inside_a_title() -> None:
 
 def test_trims_invisible_format_characters_from_either_end() -> None:
     # A zero-width space before and a word joiner after.
-    assert titles_of(["​Designer⁠"]) == ["Designer"]
+    assert titles_of(["\u200bDesigner\u2060"]) == ["Designer"]
 
 
 def test_a_title_differing_only_by_invisible_ends_is_a_repeat() -> None:
-    assert titles_of(["Designer", "​Designer⁠"]) == ["Designer"]
+    assert titles_of(["Designer", "\u200bDesigner\u2060"]) == ["Designer"]
 
 
 def test_keeps_the_variation_selector_that_ends_an_emoji() -> None:
     # U+FE0F asks for the emoji's colour form; it is a mark, not a format character.
-    assert titles_of(["Barista ☕️"]) == ["Barista ☕️"]
+    assert titles_of(["Barista ☕\ufe0f"]) == ["Barista ☕\ufe0f"]
 
 
 @pytest.mark.parametrize(

@@ -164,7 +164,7 @@ TEXTS = {
 def test_each_text_takes_its_limit_and_refuses_past_it_or_blank(text: Text) -> None:
     longest = text.put("é" * text.limit)
     too_long = refusal(text.model, text.put("é" * (text.limit + 1)))
-    blank = refusal(text.model, text.put(" ​ "))
+    blank = refusal(text.model, text.put(" \u200b "))
 
     assert at(saved(text.model, longest), text.loc) == "\u00e9" * text.limit
     assert (too_long["msg"], too_long["loc"]) == (

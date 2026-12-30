@@ -179,7 +179,7 @@ async def test_saving_an_empty_list_clears_the_titles(
         ("   ", "A target title cannot be blank"),
         ("Quoted " + "x" * 100, "A target title can be at most 100 characters"),
         ("Quoted\tanalyst", "A target title cannot contain control characters"),
-        ("‮Quoted", "A target title cannot contain text direction controls"),
+        ("\u202eQuoted", "A target title cannot contain text direction controls"),
     ],
     ids=["blank", "too long", "a control character", "a direction control"],
 )

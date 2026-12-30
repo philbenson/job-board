@@ -241,7 +241,7 @@ async def test_an_answer_over_several_lines_still_cannot_open_or_close_a_block(
 
 @pytest.mark.parametrize(
     "text",
-    ["", "   ", " \r\n\t ", "x" * 4001, "No travel.\x00", "No‮ travel.", "No travel.\ud800"],
+    ["", "   ", " \r\n\t ", "x" * 4001, "No travel.\x00", "No\u202e travel.", "No travel.\ud800"],
     ids=repr,
 )
 async def test_an_answer_breaking_the_text_rules_is_refused_quoting_nothing(
