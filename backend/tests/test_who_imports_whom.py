@@ -23,7 +23,7 @@ type Ties = Mapping[tuple[str, str], str]  # a feature, another that it imports,
 type Lists = tuple[Order, Order, Parts, Ties, Parts, Parts]
 
 # Shared code, in its order: each part imports only what its line names, all of it from before it.
-# The web files that every route shares may import the ground, and no other part.
+# The web files that every route shares import only the ground and each other.
 GROUND: Order = {
     "__init__": [],
     "table_codes": [],
@@ -239,20 +239,22 @@ def breaches(there_are: Modules, lists: Lists) -> dict[tuple[str, str], list[str
                 why = "Only a web file imports a web file: move what both need out of it"
             elif theirs == mine or theirs in may_import[mine]:
                 continue
+            elif mine in shared and theirs not in shared:
+                why = "Shared code imports only shared code: move what both need there"
             elif mine in shared:
                 why = (
                     "Shared code imports only what its line in SHARED names, all of it from "
-                    "before it: add it to the line, or move what both need"
+                    "before it: move what both need, or add it to the line"
                 )
             elif mine in web:
                 why = (
-                    "The web files that every route shares import nothing but the ground: "
-                    "move what both need there"
+                    "The web files that every route shares import only the ground and each "
+                    "other: move what both need to the ground"
                 )
             else:
                 why = (
-                    "A feature imports another only where TIES gives the reason: add it there, "
-                    "or move what both need to shared code"
+                    "A feature imports another only where TIES gives the reason: move what both "
+                    "need to shared code, or add it there"
                 )
             found[there, mine].append(f"job_board.{here} imports job_board.{there}. {why}.")
     return found
@@ -362,13 +364,14 @@ def test_a_package_that_keeps_the_rule() -> None:
 @pytest.mark.parametrize(
     ("here", "there", "clause"),
     [
-        ("words", "jobs", "Shared code imports only"),  # it stands later
-        ("sessions", "people", "Shared code imports only"),  # the ground, a web file though it is
-        ("runs", "key", "Shared code imports only"),  # it stands before, and no line says so
-        ("key.routes", "briefs", "Shared code imports only"),  # a route of a shared part
+        ("words", "jobs", "Shared code imports only what its line"),  # it stands later
+        ("runs", "key", "Shared code imports only what its line"),  # before it, but not named
+        ("jobs", "briefs", "Shared code imports only shared code"),
+        ("key.routes", "briefs", "Shared code imports only shared code"),  # its routes too
+        ("sessions", "people", "Shared code imports only shared code"),  # the ground's too
         ("links", "briefs", "A feature imports another only"),
         ("briefs", "marks.saving", "A feature imports another only"),  # a tie goes one way
-        ("people", "jobs", "The web files that every route shares"),
+        ("people", "jobs", "The web files that every route shares import only"),
         ("jobs", "people", "Only a web file imports"),
         ("marks.saving", "marks.answers", "Only a web file imports"),  # within one part too
         ("marks.routes", "key.routes", "Only app.py imports"),
