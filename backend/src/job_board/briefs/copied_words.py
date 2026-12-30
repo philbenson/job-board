@@ -4,8 +4,9 @@ A model's word alone does not make something they lack into something they have.
 rest on the resume or on the skills in the profile. No other part of the profile says what
 a person has: the rest is what they look for, lack or refuse.
 
-It is a check of the words, not of what is made of them: "no experience with Go" holds
-the words "experience with Go". The page shows both, and the person judges.
+It is a check of the words, not of what is made of them: "I excel at" holds "Excel", and
+"no experience with Go" holds "experience with Go". The page shows both, and the person
+judges.
 
 A fit that is refused was paid for, so what only the laying out of a page changes is no
 difference (see ``job_board.text.plain_words``).
@@ -55,7 +56,7 @@ class OwnWords:
     def source_of(self, words: str) -> Source | None:
         """Which of the two the words were copied from, the resume first, or None for neither."""
         bare = _without_what_is_around(on_one_line(plain(words)))
-        if _SAY_NOTHING.issuperset(bare.split()):  # as it is of no words at all
+        if _SAY_NOTHING.issuperset(bare.split()):  # true of no words at all too
             return None
         if holds_over_breaks(self._resume, bare):
             return "resume"

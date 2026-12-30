@@ -84,7 +84,9 @@ async def _worked_out(
     job = None
     if asked.about is not None:
         job = await read.job(asked.about)
-        if job is None:  # rated no longer, and the question means nothing without it
+        # Rated no longer, and the question means nothing without it. The person reads what
+        # any unexpected failure says.
+        if job is None:
             raise LookupError
     opening = opening_message(asked.question, job, today_in_utc())
     messages: list[BaseMessage] = [system_message(provider), opening]

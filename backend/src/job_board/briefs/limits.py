@@ -1,9 +1,9 @@
 """What one brief may take, and one person in a day.
 
-With the dearest of the providers, Anthropic, a brief in English costs at most about 30
-cents, so $3.00 for all those of a day: a reply of MAX_TOKENS (16 cents), and a resume, a
-posting and a profile that each fill every limit they have (14 cents). With a resume of
-two pages and a profile of the usual length it is about 10 cents.
+With the dearest of the providers, Anthropic, and with all its text in English, a brief
+costs at most about 30 cents, so $3.00 for all those of a day: a reply of MAX_TOKENS (16
+cents), and a resume, a posting and a profile that each fill every limit they have (14
+cents). With a resume of two pages and a profile of the usual length it is about 10 cents.
 ``provider_choice/cost_estimates.py`` works both out for each provider.
 """
 

@@ -102,7 +102,7 @@ class InterviewState(TypedDict, total=False):
 class Context:
     person_id: int
     run_id: str
-    # None while an answer is saved, before anything that could fail opens a model.
+    # None while an answer is saved, which comes before a model is opened, since that may fail.
     model: BaseChatModel | None = field(repr=False)
     sessionmaker: async_sessionmaker[AsyncSession] = field(repr=False)
     provider: Provider = field(repr=False)  # the model's
@@ -116,7 +116,6 @@ async def profile_json(sessionmaker: async_sessionmaker[AsyncSession], person_id
 
 
 def thread_config(thread_id: str) -> RunnableConfig:
-    """Names the interview's thread, the key of its saved steps."""
     return {"configurable": {"thread_id": thread_id}}
 
 

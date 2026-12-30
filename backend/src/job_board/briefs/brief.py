@@ -38,7 +38,6 @@ class Brief(BaseModel):
 
 
 def checked(read: ReadDraft, *, resume: str, skills: str) -> Brief:
-    """The brief a draft makes, held to the resume and the skills it was written from."""
     draft = read.draft
     own = OwnWords(resume=resume, skills=skills)
     fits = [

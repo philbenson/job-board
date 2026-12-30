@@ -98,8 +98,8 @@ async def found_interview(
     ).one_or_none()
     if before is None:
         return None
-    # The saver has connections of its own. Where they keep this read waiting, one held here
-    # as well would be taken from every other route.
+    # The saver has connections of its own. This session's is given back before the wait for
+    # one of those, so that another route can use it.
     await session.commit()
     snapshot = await interview_graph.aget_state(thread_config(before.thread_id))
     after = (
@@ -153,6 +153,8 @@ def status_of(found: Found) -> tuple[InterviewStatus, RunFailure | None, str | N
         return "finished", None, None
     if ended == "stopped":
         return "stopped", None, None
+    # A thread neither paused nor ended, with no failure recorded, belongs to a run that
+    # stopped without releasing its claim.
     return "failed", "interrupted", None
 
 
@@ -176,7 +178,9 @@ def _entries(messages: list[AnyMessage]) -> list[Entry]:
 def interview_answer(
     found: Found | None, missing: list[Missing], *, started: bool = False
 ) -> Interview:
-    """``started`` is for a run a route has just started, which no read may show yet."""
+    """``started`` is for a run a route has just started, after ``found`` was read, and shows
+    the interview as running whatever ``found`` says.
+    """
     values = {} if found is None else found.snapshot.values
     if started:
         status, failure, question = "running", None, None

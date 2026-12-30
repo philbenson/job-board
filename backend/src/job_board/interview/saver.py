@@ -31,9 +31,9 @@ POOL_MIN_SIZE = 0
 # interview this process runs at once and every page that reads one.
 POOL_MAX_SIZE = 4
 # How long the pool tries again to connect by itself, before it leaves the next try to
-# whoever asks next. As long as a request waits for one of its connections, or whoever waits
-# would wait on a pool that no longer tries. No longer, since its pauses double: with its own
-# default of 300 seconds the next try may be two minutes away when the database is back.
+# whoever asks next. At least the time a request waits for one of its connections, or it would
+# wait on a pool that has stopped trying. Not more, since the pauses double: with the pool's
+# own default of 300 seconds the next try may be two minutes away when the database is back.
 RECONNECT_SECONDS = 30
 POOL_NAME = "interview-saver"  # for psycopg's own log lines
 

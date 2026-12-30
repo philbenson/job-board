@@ -70,7 +70,6 @@ Leave a list empty when there is nothing true to put in it."""
 def prompt_messages(
     provider: Provider, *, posting: str, profile: str, resume: str
 ) -> list[BaseMessage]:
-    """The messages that ask for one brief."""
     texts = {"profile": profile, "resume": resume, "posting": posting}
     blocks = [f"<{tag}>\n{_as_data(text)}\n</{tag}>" for tag, text in texts.items()]
     return [provider.cached_system(INSTRUCTIONS), HumanMessage("\n\n".join(blocks))]

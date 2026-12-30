@@ -29,11 +29,7 @@ def reply_seconds(provider: Provider) -> float:
 def question_model(
     provider: Provider, key: str, *, base_url: str | None = None
 ) -> AbstractAsyncContextManager[BaseChatModel]:
-    """Opens the provider's model on the person's own key, to be shown the question's tools.
-
-    No retries: a retried call costs the person twice, and they can ask again.
-    ``base_url`` is for the tests, which point it at a local server.
-    """
+    """No retries: a retried call costs the person twice, and they can ask again."""
     limits = ChatLimits(
         max_tokens=MAX_TOKENS, effort=EFFORT, timeout_seconds=reply_seconds(provider)
     )

@@ -85,7 +85,8 @@ router = APIRouter()
 class LinkToAdd(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    address: str = Field(json_schema_extra={"maxLength": LONGEST_ADDRESS})  # as it is sent
+    # Said in the API's description alone: ``read_address`` refuses a longer one in its own words.
+    address: str = Field(json_schema_extra={"maxLength": LONGEST_ADDRESS})
 
 
 class Links(BaseModel):

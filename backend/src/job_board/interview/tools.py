@@ -115,7 +115,10 @@ def finished(call: ToolCall) -> ToolMessage:
 async def save(
     call: ToolCall, person_id: int, sessionmaker: async_sessionmaker[AsyncSession]
 ) -> ToolMessage:
-    """Runs one save call for ``person_id``, answering the section as stored or why not."""
+    """Runs one save call for ``person_id``, answering the section as stored or why not.
+
+    A stored one is bare JSON, since ``_profile_after`` in ``interview.graph`` reads it back.
+    """
     tool = _BY_NAME.get(call["name"])
     if tool is None:
         return refused(call, NO_SUCH_TOOL)

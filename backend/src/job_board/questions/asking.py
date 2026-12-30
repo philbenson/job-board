@@ -26,8 +26,6 @@ _ANSWER: TypeAdapter[list[AnswerPart]] = TypeAdapter(list[AnswerPart])
 
 @dataclass(frozen=True)
 class Asked(Taken):
-    """A question taken, with all that its run needs."""
-
     question: str = field(repr=False)
     about: int | None  # a posting rated for the person
 
@@ -55,7 +53,7 @@ class Questions(BaseModel):
 async def take_question(
     session: AsyncSession, person_id: int, question: str, about: int | None
 ) -> Asked:
-    """Takes the question, or raises why it may not be asked, having written nothing. Commits."""
+    """Takes the question and commits, or raises why it may not be asked and writes nothing."""
     key = await turn_to_ask(session, QUESTIONS, person_id, about)
     theirs = QUESTIONS.of(person_id)
     await session.execute(

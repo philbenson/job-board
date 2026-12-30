@@ -1,8 +1,8 @@
 """What a person's key is likely to be billed, from what this service sends and what is charged.
 
-Nothing here is measured from a real bill, and each guess is named as one. In none of the
-figures: what the providers' modules say is in none of their prices, a request that got no
-answer and may be billed, and a language that takes more tokens than English does.
+Nothing here is measured from a real bill, and each guess is named as one. The figures leave
+out what each provider's module says that its prices leave out, a request that got no answer
+and may be billed, and that some languages take more tokens than English does.
 
 The lengths of what a person writes were measured by hand on December 24, 2026, so a wider
 limit on a profile leaves them behind. The instructions, the tools and the limits are read
@@ -47,8 +47,8 @@ RATING_REPLY_TOKENS = 1_000  # a guess: its own words, and short thinking before
 
 RESUME_CHARACTERS = 7_500  # a dense one of two pages
 FIRST_PROFILE_CHARACTERS = 1_000  # the profile as it stands when an interview opens
-# Guesses: how often the person answers and the model is asked, and what it thinks and says
-# each time.
+# Guesses: how often the person answers and how much they type, how often the model is asked,
+# and what it thinks and says each time.
 ANSWERS = 13
 ANSWER_CHARACTERS = 4_000  # all of them together
 INTERVIEW_REQUESTS = 30
@@ -94,8 +94,8 @@ _LONGEST_RESUME = _Writing(
 
 @dataclass(frozen=True)
 class Estimates:
-    """In US cents, unrounded, and known far less well than that says. One not named as the
-    longest is as most of them are.
+    """In US cents, unrounded, and known far less well than that says. Each is what most of its
+    kind cost, unless its name says that it is the longest.
     """
 
     hundred_ratings: Decimal
@@ -131,7 +131,9 @@ def _tokens(provider: Provider, characters: int) -> Decimal:
 def _cents(
     provider: Provider, *, first: Decimal, again: Decimal, rest: Decimal, written: Decimal
 ) -> Decimal:
-    """``first`` and ``again`` are the tokens of an opening, sent anew and sent after another."""
+    """``first`` and ``again`` are the tokens of openings: those sent for the first time, and
+    those sent again soon after, which a provider may read back at a lower price.
+    """
     price = provider.prices[provider.model]
     if provider.reads_an_opening_back:
         opening = first * price.cache_write + again * price.cache_read

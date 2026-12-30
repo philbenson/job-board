@@ -5,14 +5,13 @@ left to go stale when the process dies or the release itself fails. A run that l
 claim, to another run or with an interview that was deleted, releases nothing, and it has
 not failed.
 
-Invariant: a run that finished or failed leaves its thread one saved step, the last, so each
-later request reads the conversation once and not once per step. A run cut off by shutdown
-or taken over leaves its steps, as does one whose pruning fails, and the next run to end
-prunes them.
+A run that finished or failed prunes its thread to one saved step, the last, so each later
+request reads the conversation once and not once per step. One that is cut off by shutdown
+or taken over, or whose pruning fails, leaves its steps, and the next run to end prunes them.
 
 A turn asks on the key it started with and on no other. Once that key is removed, replaced
 or refused it sends nothing more and has failed, and a retry goes on from the last saved
-step on the key saved by then, or refuses without one.
+step on the key saved by then, and is refused when none is.
 
 Invariant: no log line or recorded failure quotes the resume, an answer, the profile or a
 reply. A failure is logged by its code, or by its type's name when it is unexpected, since
@@ -157,7 +156,7 @@ async def _prune(services: InterviewServices, turn: Turn) -> None:
             await services.saver.aprune([turn.thread_id], strategy="keep_latest")
     except Exception as error:
         if await _has_lost_its_claim(services, turn):
-            _lost_its_claim(turn)  # a deletion met it in the same rows
+            _lost_its_claim(turn)  # a deletion of the same rows, which may have ended the pruning
             return
         logger.warning(
             "person %d: could not prune the interview's steps: %s",

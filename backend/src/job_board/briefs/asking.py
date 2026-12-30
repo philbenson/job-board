@@ -1,7 +1,8 @@
 """Asking for a brief about one job, ending it, and reading the one a person has.
 
 What a brief is written from is read in the transaction that takes it, and held for its
-run, so an edit made while the model writes is an edit since.
+run. So the day it was asked for is the day the posting is read at, and an edit made while
+the model writes is an edit since.
 """
 
 from dataclasses import dataclass, field
@@ -29,8 +30,6 @@ BRIEFS = Writing("a brief", a_day=BRIEFS_A_DAY, stale_after=STALE_AFTER, code="b
 
 @dataclass(frozen=True)
 class AskedBrief(Taken):
-    """A brief taken, with all that it is written from."""
-
     posting_id: int
     posting: str = field(repr=False)
     profile: str = field(repr=False)
@@ -63,7 +62,7 @@ def _digest(posting: str) -> str:
 
 
 async def take_brief(session: AsyncSession, person_id: int, posting_id: int) -> AskedBrief:
-    """Takes a brief, or raises why there can be none, having written nothing. Commits."""
+    """Takes a brief and commits, or raises why there can be none and writes nothing."""
     key = await turn_to_ask(session, BRIEFS, person_id, posting_id)
     resume = await checked_resume(session, person_id)
     profile = await profile_of(session, person_id)

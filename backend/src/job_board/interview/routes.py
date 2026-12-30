@@ -223,7 +223,7 @@ async def start_interview(
         raise _conflict(ALREADY_STARTED)
     await session.commit()
     runs.start(run_interview(services, turn))
-    return interview_answer(None, [], started=True)
+    return interview_answer(None, [], started=True)  # None, since it was just made
 
 
 # The declared 422 replaces FastAPI's in the API description, with the shape the app's one

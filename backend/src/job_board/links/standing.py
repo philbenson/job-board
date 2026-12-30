@@ -3,8 +3,8 @@
 Nothing of a link's state is stored. It comes from the posting the link names and the
 attempts at its board since it was pasted:
 
-- ``open``: the posting is listed on its board, with its details.
-- ``closed``: a reading since the paste no longer lists it, with its details.
+- ``open``: the posting is listed on its board.
+- ``closed``: a reading since the paste no longer lists it.
 - ``not_listed``: a reading since the paste, and the board never had it.
 - ``not_reached``: every attempt at the board since the paste has failed.
 - ``waiting``: the board has not been tried since the paste.
@@ -71,7 +71,6 @@ class Link(BaseModel):
 
 
 def links_statement(person_id: int) -> Select[*tuple[Any, ...]]:
-    """The person's live links, newest first, each row with its state and posting."""
     tried_since = (
         select(FetchRun.id)
         .where(

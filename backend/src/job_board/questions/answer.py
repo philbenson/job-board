@@ -2,9 +2,9 @@
 
 Invariant: whatever a lead in an answer shows came from the database, and only a lead that
 a tool of the same run gave, or the job the question is about, is shown. The model names
-one by a marker holding its id, ``[lead 123]``. A marker holding any other id is dropped
-with no trace of it, while words in brackets that hold no number stay. An address the
-model writes stays words, which nothing makes a link of.
+one by a marker holding its id, ``[lead 123]``. Any other words in brackets that open with
+"lead" and hold a number are dropped with no trace of them, and those with no number stay.
+An address the model writes stays words, which nothing makes a link of.
 
 Invariant: the parts are kept as the page shows them, so an answer reads the same after a
 posting changes or closes.

@@ -12,7 +12,8 @@ Invariant: all a tool gives, a posting's text and a person's own words alike, go
 model as data between tags (``found_block``), and together no more of it than
 ``MAX_TEXT_READ`` characters.
 
-A tool added here is put to the test of an obedient model in ``tests/test_question_runs.py``.
+A tool added here has to be added to the test of an obedient model too, in
+``tests/test_question_runs.py``.
 The schemas are built once, so every request carries the same tool list.
 """
 
@@ -193,6 +194,7 @@ async def _find_leads(session: AsyncSession, person_id: int, asked: FindLeads) -
     if asked.pay_at_least is not None:
         paid = [*also, asked.pay_at_least <= TOP_PAY]
         # These may pay as much and do not say, so the person should hear that they are there.
+        # From the first on, since past the last of them the total takes a second query.
         first = search.model_copy(update={"offset": 0})
         silent = [*also, TOP_PAY.is_(None)]
         whole["state_no_pay"] = (
@@ -343,12 +345,12 @@ class RunReading:
     def _give(self, found: _Found, as_block: Callable[[str], str]) -> str | None:
         """What of it fits in what is left to give, or None, after which nothing more is given."""
         part = found.within(self.left)
-        while part is not None:  # again only when what stands around the items is over
+        while part is not None:  # again only when the text around the items takes it over
             block = as_block(_written(part.whole))
             if len(block) <= self.left:
                 self.left -= len(block)
                 self.given |= {lead.posting_id: lead for lead in part.named}
                 return block
             part = part.shorter()
-        self.left = 0
+        self.left = 0  # the model is told that nothing more can be read
         return None

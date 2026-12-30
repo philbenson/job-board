@@ -120,8 +120,6 @@ class Draft(BaseModel):
 
 
 class ReadDraft(NamedTuple):
-    """What was read of a reply."""
-
     draft: Draft
     unusable_fits: int  # those too long or lacking a part
 
@@ -135,6 +133,6 @@ def draft_in(provider: Provider, answer: dict[str, Any]) -> ReadDraft:
     sent = sent_in(provider, answer)
     try:
         draft = Draft.model_validate(sent)
-    except ValueError:  # as pydantic says that it is no brief
+    except ValueError:  # pydantic's own, which quotes the reply
         raise EmptyReply from None
     return ReadDraft(draft, _unusable_fits(sent.get("fits")))
