@@ -99,6 +99,8 @@ The code is of four kinds:
   - Only a web file or a start imports a web file, and only `app.py` imports one that makes a router.
 - **Starts** are run by themselves: `app.py`, the commands, the scheduled functions, the evaluation and a few modules. Routers aside, they may import anything, and only a start imports one.
 
+`profiles` is shared code, so any feature may import it, though not its routes. `leads` is a feature that two others build on: `marks` shows a marked job as a lead is shown, and `questions` finds leads as the page does. So `leads` can import neither of them. How one lead stands needs its mark, so `marks` answers that, though the address begins with `/leads/`.
+
 `backend/tests/test_who_imports_whom.py` holds this rule. Its lists name every part and, for each shared one, the parts it imports, so that a new import between two of them is added there on purpose.
 
 ### Which part may use which table

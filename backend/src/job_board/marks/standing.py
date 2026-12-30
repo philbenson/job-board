@@ -1,7 +1,8 @@
 """``/leads/{posting_id}/standing``: whether one lead is marked or starred, as it is now.
 
-The page asks it when a change of its own got no answer, since only this says
-whether the change was made.
+The page asks it when a mark, an undo or a star got no answer, since only this
+says whether the change was made. It also asks when a mark or an undo was
+refused because the job holds another mark, to show the one there is now.
 
 Invariant: a person is told of their own marks and stars alone. A posting that
 is not there, one never rated for them and another person's lead all answer the
