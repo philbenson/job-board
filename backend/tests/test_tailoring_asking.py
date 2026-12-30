@@ -39,7 +39,7 @@ from job_board.tailoring.editing import (
 )
 from job_board.tailoring.limits import RESUMES_A_DAY
 from job_board.tailoring.tailored import tailored
-from job_board.writings import finish
+from job_board.writings.store import finish
 
 type Sessions = async_sessionmaker[AsyncSession]
 

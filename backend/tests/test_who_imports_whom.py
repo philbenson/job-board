@@ -56,8 +56,6 @@ SHARED: Order = {
     "model_runs": ["duplicates", "model_key", "models", "providers", "settings", "text"],
     "usage": ["database", "models", "providers"],
     "writings": ["duplicates", "models", "model_runs", "writing_kinds"],
-    "writing_state": ["duplicates", "models", "model_runs", "writings"],
-    "listed_writings": ["duplicates", "models", "model_runs", "writing_kinds"],
 }
 FEATURES: Parts = [
     "briefs",
@@ -206,7 +204,7 @@ STILL_TO_GO: Mapping[str, Collection[str]] = {
         "tailoring.model",
         "tailoring.prompt",
     ],
-    "writings": ["marks.saving"],
+    "writings.store": ["marks.saving"],
 }
 
 LISTS = (GROUND, SHARED, FEATURES, TIES, WEB, STARTS)

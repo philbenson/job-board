@@ -25,8 +25,8 @@ from job_board.tailoring.limits import RESUMES_A_DAY, STALE_AFTER
 from job_board.tailoring.listed import RESUME
 from job_board.tailoring.own_lines import own_lines
 from job_board.tailoring.tailored import Tailored, as_text
-from job_board.writing_state import WritingOfJob, state_of_job
-from job_board.writings import Document, Writing, finish, held, write_down
+from job_board.writings.state import WritingOfJob, state_of_job
+from job_board.writings.store import Document, Writing, finish, held, write_down
 
 RESUMES = Writing(
     LeadWriting, "a tailored resume", a_day=RESUMES_A_DAY, stale_after=STALE_AFTER, code=RESUME

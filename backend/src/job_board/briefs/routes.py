@@ -32,7 +32,7 @@ from job_board.providers.named import ANY_NAME
 from job_board.web.recognized_refusals import NO_SUCH_LEAD
 from job_board.web.signed_in_person import SIGN_IN_REQUIRED, Refused, current_person
 from job_board.web.writes_after_deletion import DATA_DELETED
-from job_board.writings import throw_away
+from job_board.writings.store import throw_away
 
 NO_CHECKED_RESUME = (
     "A brief is written from your resume: save one and check the text read from it first."

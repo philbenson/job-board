@@ -64,7 +64,6 @@ READERS: Readers = {
     "lead_search": (["Posting", "Score"], "a search asks for things of both at once"),
     "leads": (["Posting", "PostingForm", "Score"], "a lead is a posting with its score"),
     "links": (["LeadMark", "Posting", "Score"], "a pasted link is shown with what became of it"),
-    "listed_writings": (["Posting"], "a list of jobs says of each whether something is written"),
     "marks": (["Posting"], "a marked job is shown as it stands today"),
     "model_runs": (["LeadQuestion", "LeadWriting"], "whether a run is over is told of both alike"),
     "scoring": (
@@ -72,6 +71,7 @@ READERS: Readers = {
         "who is scored is read with their key and profile, and whether they are still there",
     ),
     "title_filters": (["Posting"], "the dropped postings are shown, and counted, as they stand"),
+    "writings": (["Posting"], "a list of jobs says of each whether something is written"),
 }
 
 # What breaks the rule today: a module, and the tables it uses so. A line excuses that module alone,
@@ -82,7 +82,6 @@ STILL_TO_GO: Mapping[str, Collection[str]] = {
     "functions.scoring": ["ModelKey"],
     "leads": ["ProfileRow"],
     "links.saving": ["Person"],
-    "listed_writings": ["LeadWriting"],
     "marks.saving": ["Person"],
     "model_runs.asking": ["Posting"],
     "model_runs.readiness": ["ModelKey", "ResumeRow"],
@@ -92,8 +91,6 @@ STILL_TO_GO: Mapping[str, Collection[str]] = {
     "standing": ["Posting"],
     "stars": ["Posting"],
     "tailoring.asking": ["LeadWriting"],
-    "writing_state": ["Posting"],
-    "writings": ["Posting"],
 }
 
 

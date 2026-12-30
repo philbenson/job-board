@@ -25,8 +25,8 @@ from job_board.scoring.batch import read_apart, text_to_write_from
 from job_board.scoring.posting_text import cut_to_rate
 from job_board.scoring.profile_text import profile_text
 from job_board.scoring.selection import whole_postings
-from job_board.writing_state import WritingOfJob, state_of_job
-from job_board.writings import Document, Writing, finish, write_down
+from job_board.writings.state import WritingOfJob, state_of_job
+from job_board.writings.store import Document, Writing, finish, write_down
 
 BRIEFS = Writing(LeadWriting, "a brief", a_day=BRIEFS_A_DAY, stale_after=STALE_AFTER, code=BRIEF)
 

@@ -31,7 +31,7 @@ from job_board.model_runs.asking import NoneLeft, NoSuchLead, NoWorkingKey, Stil
 from job_board.model_runs.checked_resume import NoCheckedResume
 from job_board.scoring.batch import text_to_rate
 from job_board.scoring.selection import whole_postings
-from job_board.writings import throw_away
+from job_board.writings.store import throw_away
 
 type Sessions = async_sessionmaker[AsyncSession]
 

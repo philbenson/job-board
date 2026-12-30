@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.marks.saving import take_turn
 from job_board.tailoring.asking import RESUMES, AsShown
-from job_board.writings import held, rewrite, standing, throw_away
+from job_board.writings.store import held, rewrite, standing, throw_away
 
 
 class NotAsShown(Exception):
