@@ -6,7 +6,8 @@ target title.
 Each job is rated once, so the schedule waits until a profile has gone SETTLED_AFTER
 without a change: a person's first ratings would otherwise be made against a profile they
 are still filling in. The wait is ``people_on_schedule``'s alone: whoever runs the command
-asks for ratings now.
+asks for ratings now, and the scoring function asks ``eligible_people`` only to learn
+whether any key opens.
 """
 
 import logging

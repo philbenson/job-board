@@ -7,9 +7,8 @@ cache and the rest read it, and below it nothing is cached and nothing more is
 charged.
 
 Invariant: neither the posting, a stranger's text, nor the person's own can close
-or open a block. A ``<profile>`` or ``<posting>`` tag inside either is broken first,
-in any case or spacing, and however hidden or written in fullwidth forms (see
-``job_board.text.prompt_blocks``). Text holding no such tag is sent byte for byte.
+or open a block: every tag of a block inside either is broken first, as
+``job_board.text.prompt_blocks`` says.
 """
 
 from langchain_core.messages import BaseMessage, HumanMessage

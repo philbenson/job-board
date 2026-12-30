@@ -2,15 +2,13 @@
 
 One fits when it is inside their search and their checks keep it.
 
-Invariant: called under the person's scoring lock, in one transaction, so two
-selections never write one person's drops at once.
+Invariant: called under the person's scoring lock, in one transaction, as
+``record_drops`` needs.
 
 Invariant: a posting the person pasted the link of must still be left to rate,
 and it takes a place in the batch like any other. Its twins on other boards are
-out of this batch, with no row and no count.
-
-Invariant: a job is picked once, by the first board whose posting is inside the
-search and kept by the checks, so both come before the choice of a board.
+out of the batch, and are neither recorded as dropped nor counted as outside the
+search.
 
 Descriptions, the bulk of a posting, are read for the postings chosen alone.
 """

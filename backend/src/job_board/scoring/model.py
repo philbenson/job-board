@@ -42,9 +42,9 @@ MAX_FIT_FROM_SCORE = MAX_FIT // 2
 MAX_LINES = 5  # of matches, and as many of gaps
 MAX_LINE_LENGTH = 120
 MAX_OFFICE_DAYS = 5
-# How many times the person's own ask a pay ask may be. The posted pay it is held under is in the
-# same reply, which a posting's words may lead, so this is the one limit on it that the posting
-# has no say in. A better paid posting may still raise the ask well above theirs.
+# How many times the person's own ask a pay ask may be. The top of the posted pay holds it down
+# too, but is in the same reply, and a posting's words may lead a whole reply. They cannot move
+# this limit. A better paid posting may still raise the ask well above theirs.
 MOST_TIMES_THEIR_ASK = 3
 # The person pays for it, so a higher effort has to be shown to rate a measured set better.
 EFFORT: Effort = "low"
@@ -80,8 +80,8 @@ class RatingCutOff(Exception):
 
 def _one_line(text: str, kind: str, longest: int) -> str:
     """The text trimmed, with nothing hidden in it, or a ValueError naming the rule it breaks."""
-    # They reorder the sentence where it is shown. Looked for first, since ``without_hidden``
-    # would take them out.
+    # Direction controls reorder the sentence where it is shown. They are looked for first, since
+    # ``without_hidden`` would take them out.
     if not DIRECTION_CONTROLS.isdisjoint(text):
         raise ValueError(f"{kind} holds a text direction control")
     trimmed = without_hidden(text).strip()
@@ -257,7 +257,7 @@ class Rating(BaseModel):
         """The pay ask, or None when the person could not use it.
 
         Where the posting pays less than their floor, the floor may still be asked for.
-        A person who asks for nothing gives no measure of an ask far above theirs.
+        An ask of 0 sets no limit on how far above it the pay ask may be.
         """
         if self.pay_ask is None or pay is None or self.pay_ask < pay.floor_usd:
             return None
@@ -309,8 +309,9 @@ async def rating_model(
 ) -> AsyncIterator[RatingModel]:
     """The provider's model on the person's own key, for as long as it is used.
 
-    No retries: the schedule is the retry, and a retried call costs the person
-    twice. ``base_url`` and ``timeout_seconds`` are for the tests.
+    The raw reply comes back beside the parsed one only so that its text can be checked
+    whole, and a reply cut off told apart. ``base_url`` and ``timeout_seconds`` are for the
+    tests.
 
     A scoring function's process runs batch after batch, each on an event loop of
     its own, so nothing connected in one may outlast it: the model is closed with
