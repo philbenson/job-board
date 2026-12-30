@@ -80,14 +80,11 @@ The settings of each, and the ones refused, are in [Settings](backend/README.md#
 
 Read [the rules of a package](docs/changing-the-code.md#before-you-change-a-package) before changing it. These hold even for a small change:
 
-- **Picking postings** to rate or show goes through `postings/duplicates.py`. A board that only links name then counts for the people who linked it alone, and a job on several boards is then rated and shown once, if they write its company, title and place alike. Code that drops postings in Python does so between `still_to_be_rated` and `one_board_each`, never after. The search and the checks do it, in `title_filters/search_and_checks.py`, and a new reason to drop is [a kind of drop](docs/changing-the-code.md#adding-a-kind-of-drop). Pasted postings are taken out first, by `postings/left_to_rate.py`, and are in no count or record of what the search and the checks leave out.
+- **Picking postings** to rate or show goes through `postings/duplicates.py`. A board that only links name then counts for the people who linked it alone, and a job on several boards is then rated and shown once, if they write its company, title and place alike. A posting is dropped before `one_board_each`, never after, or it holds back its copies on other boards. The search and the checks do it, in `title_filters/search_and_checks.py`, and a new reason to drop is [a kind of drop](docs/changing-the-code.md#adding-a-kind-of-drop). Pasted postings are taken out first, by `postings/left_to_rate.py`, and are in no count or record of what the search and the checks leave out.
 - **Which postings** a mark, a star or a writing covers is said once, in `postings/duplicates.py`.
-- **A question's tool** only reads, inside `reading(...)`, whose transaction refuses a write. It takes no person's number and nothing like a query. No address a model writes becomes a link. Add a new tool to `test_question_tools.py` and `test_question_runs.py`.
-- **A tailored resume adds nothing.** Measure a change to that check with `tests/invented_rewordings.txt`. Never loosen it to pass one honest line without looking for the made-up line that would pass with it.
-- **A brief's fits** rest on words of the resume or of the profile's skills. A new section of the profile stays out until `skill_lines` in `briefs/copied_words.py` and the instructions in `briefs/prompt.py` name it.
-- **The interview's turns** run after the route has answered: tests wait with `ModelRuns.settle()`. A new version of the LangGraph saver needs its migration first.
-- **A resume's file** is read once and never kept. The child process that reads it starts with an empty environment.
-- **The ratings' evaluation** sends what the service's own functions make, never a copy, turns tracing off around its calls, and has no LangSmith path. The evaluation's marking, report, data set and experiment modules know nothing of interviews, so that another part can be measured with them.
+- **A question's tool** only reads, inside `reading(...)`, whose transaction refuses a write.
+- **A tailored resume adds nothing.** Never loosen the check of that to pass one honest line without looking for the made-up line that would pass with it.
+- **The ratings' evaluation** never reaches LangSmith: it turns tracing off around its calls.
 
 When you add one of these, read its section before you start. Some of the places have no test behind them.
 
@@ -97,7 +94,6 @@ When you add one of these, read its section before you start. Some of the places
 | a kind of writing about a job | [Adding a kind of writing](docs/changing-the-code.md#adding-a-kind-of-writing-about-a-job) | every sentence but one, in a page or a component that names the kinds in several. Keep the lines that the first run of the tests gives, and read each |
 | a table, a column or a file that holds something of a person, a route that writes, or a panel for signed-in people | [Adding a table or a column](docs/changing-the-code.md#adding-a-table-or-a-column-that-holds-something-of-a-person) | Data outside the database, which `deletion/removal.py` must delete by name. A new column goes in a table that goes with the person, never a shared one. A signed-in panel goes in `Panels` in `Account.tsx`, inside a `PanelBoundary`. The new thing is named in the list in `DeleteMyDataPanel.tsx` and in the table of `docs/personal-data.md`. |
 | a section of the profile | [Adding a section of the profile](docs/changing-the-code.md#adding-a-section-of-the-profile) | what the interviewer's instructions say of it, whether its number of model calls is still enough, and the descriptions that list the sections |
-| a form of address | [Adding a form of address](docs/changing-the-code.md#adding-a-form-of-address) | |
 | a title family or a place | [Adding a title family or a place](docs/changing-the-code.md#adding-a-title-family-or-a-place) | one with no postings in `tests/search_examples.py` |
 | a request on a person's key, or a purpose of usage | [Adding a purpose of usage](docs/changing-the-code.md#adding-a-purpose-of-usage) | a second request in a module already named in `test_usage_counting.py`: every one goes inside `counted(...)`. What a posting could make the model do, which has [a table](docs/design-choices.md#what-an-obeyed-posting-can-do) |
 | a source of postings | [Adding a source of postings](docs/changing-the-code.md#adding-a-source-of-postings) | that the employer's own posting goes first (`_LISTS_OTHERS_JOBS` in `postings/duplicates.py`), the credit a source asks for, and the pages and messages that name every source |
@@ -108,7 +104,7 @@ When you add one of these, read its section before you start. Some of the places
 Other facts have one home each:
 
 - A price is in its provider's module in `job_board/providers/`; the pages hold none.
-- A list that a table's check is made from needs a migration with each change. `test_schema_catalog.py` fails until there is one. Every such list is in `table_codes.py`.
+- Every list that a table's check is made from is in `table_codes.py`.
 - An application's stages are in `table_codes.py` and `frontend/src/api/applicationUpdates.ts`.
 
 ## Rules of the fetcher
@@ -122,11 +118,9 @@ Read [its page](fetcher/README.md) before changing what it closes, asks or count
 
 ## Rules of the image and the deployment
 
+- A migration runs while the older version still serves, and the scheduled functions are deployed apart. Add first; remove, rename or make required in a later change: [after the first deploy](docs/deploying.md#after-the-first-deploy).
 - `.dockerignore` lets in only the files it names, so a new file the build needs is added there.
-- The list of what the image is made of is in `.dockerignore`, `.github/workflows/image.yml` and `render.yaml`'s `buildFilter`: change all three. `test_what_is_deployed.py` compares them.
-- `maxShutdownDelaySeconds` in `render.yaml` stays above the 30 seconds that requests get at shutdown and the 20 more that the runs that ask a model get.
 - `.github/workflows/main.yml` calls the workflows that must pass before a deploy, on every push to `main`; on other branches each runs by its own path filter. A new one whose failure must stop a deploy is added there.
 - The base images in `Dockerfile` and `backend/functions.Dockerfile` are pinned by digest. [Updating the base images](docs/deploying.md#updating-the-base-images) says how to look for newer ones and what to change.
 - What the scheduled functions are made of is in `MADE_OF` in `tools/functions_behind.py`, which decides when an issue says that they are behind `main`. A new place their build reads is added there. The tests notice one that `backend/functions.Dockerfile` copies, that a step of `deploy-aws.yml` works in, or that holds a package of the fetcher, and no other.
 - A new kind of resource in `infra/app` needs its permissions added to the deploy role in `bootstrap/deploy_role.tf`, and a function's new permission has to fit the boundary in the same file. The mock provider notices only the second.
-- The two roots of `infra/` repeat each other's names on purpose, and `app/tests/agreement.tftest.hcl` compares them.
