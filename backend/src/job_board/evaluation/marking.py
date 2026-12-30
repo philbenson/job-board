@@ -23,9 +23,9 @@ words of each, in any case and inside longer words.
 
 What an approximate mark cannot see: whether a free text says the opposite of
 what was meant while using its key word, what else it claims beside it, or
-that one item covers two expected ones, which only the count catches. Nor can
-a mark tell a near name from a different one: "Postgres" where "PostgreSQL"
-was expected is wrong.
+that one item covers two expected ones, which only the count catches. Nor is a
+near name told from a different one: "Postgres" where "PostgreSQL" was expected
+is wrong.
 """
 
 from collections.abc import Collection, Hashable, Iterable, Mapping
@@ -64,19 +64,18 @@ class Marks:
 
     @property
     def share_right(self) -> float:
-        """Fields right out of fields expected, from 0 to 1. Guesses are counted apart."""
+        """From 0 to 1. Guesses are counted apart."""
         return self.count("right") / self.expected if self.expected else 1.0
 
 
 def _holds_nothing(value: object) -> bool:
-    """True for null and an empty list. False and 0 are answers, so they hold something."""
+    """False and 0 are answers, so they hold something."""
     if isinstance(value, KeyWords):
         return not value.items
     return value is None or (isinstance(value, frozenset | tuple) and not value)
 
 
 def filled(found: Mapping[str, Found]) -> set[str]:
-    """The fields that hold something."""
     return {name for name, value in found.items() if not _holds_nothing(value)}
 
 
@@ -85,7 +84,6 @@ def _shows(text: str, words: Iterable[str]) -> bool:
 
 
 def _free_text_holds(expected: KeyWords, found: tuple[str, ...]) -> bool:
-    """True when every expected item is shown by some text found."""
     return all(any(_shows(text, words) for text in found) for words in expected.items)
 
 
@@ -101,7 +99,6 @@ def _matches(expected: Expected, found: Found) -> bool:
 
 
 def _holds_more(expected: Expected, found: Found) -> bool:
-    """True when ``found`` holds everything expected and something nobody expected."""
     if _holds_nothing(expected):
         return not _holds_nothing(found)
     if isinstance(expected, KeyWords):
@@ -129,10 +126,10 @@ def mark(
 ) -> Marks:
     """Marks every field expected, then every field found that was not.
 
-    ``given`` names the fields whose values the source gave; a field holding
-    anything outside it is a guess. A field expected to hold nothing is named
-    in ``expected`` with an empty value; one not named there must stay absent.
-    ``filled_early`` names the fields that held something before they were given.
+    ``given`` names the fields whose values the source gave, at any time, and
+    ``filled_early`` those that held something before they were given. A field expected
+    to hold nothing is named in ``expected`` with an empty value; one not named there must
+    stay absent.
     """
     outcomes: dict[str, Outcome] = {
         name: _outcome(value, found[name], given=name in given) if name in found else "missing"

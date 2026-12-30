@@ -6,15 +6,10 @@ a score whose ``person_id`` is theirs.
 Invariant: a job listed on several boards is one lead, and the total counts it
 once. ``job_board.postings.duplicates`` says which of its postings is shown.
 
-Invariant: the order is total, and the same for every row at one moment. The
-leads the person starred come first in every order (see ``stars.py``), and the
-order goes on among them as among the rest.
-Unless another is asked for, highest rank first, by the person's own weights
-(see ``rank.py``), then the best score, then the order scoring itself uses for
-the newest postings: newest published, undated ones after every dated one, then
-newest first seen, then the highest id. One clock is read per request, so every
-lead is as old as that moment makes it. The next page is read at a later moment,
-so a lead whose place in the order moved meanwhile can be on both, or neither.
+Invariant: the order, which ``order`` in ``search_request.py`` gives, leaves no two
+leads level. One clock is read per request, so every lead is as old as that moment
+makes it. The next page is read at a later moment, so a lead whose place in the order
+moved meanwhile can be on both, or neither.
 
 Invariant: the filters, the order and the groups cover every lead, and the page
 is cut last.
@@ -22,11 +17,9 @@ is cut last.
 Which offices are near, and which companies the person would move for, are
 worked out first, from the places and companies of their leads, and handed to
 the one statement that ranks them. A posting whose place changes between the
-two reads is ranked as elsewhere that once. ``rank.py`` says what judging by
-a list of cities misses. What a place or a company looked for names is worked
-out from the same reading of them (``_NamedOnce``). Going through them is plain
-code over every lead of theirs, so it runs in a thread, and the service answers
-others meanwhile.
+two reads is ranked as elsewhere that once. Going through the places and companies
+is plain code over every lead of theirs, so it runs in a thread, and the service
+answers others meanwhile.
 """
 
 import asyncio
@@ -54,11 +47,6 @@ from job_board.table_codes import Workplace
 
 log = logging.getLogger(__name__)
 
-# No index orders the leads: the sort runs over one person's scored rows,
-# which the unique (person_id, posting_id) index finds, and scoring adds at most
-# ``BATCH_SIZE`` (job_board.scoring.batch) of those a run. At 25 a run, a page of
-# 100 is four runs' worth of new ratings, with the best on top and the total saying
-# how many more there are.
 MAX_LEADS = 100
 
 
@@ -85,8 +73,8 @@ class Lead(BaseModel):
     reason: str
     scored_at: datetime
     fit: int | None = Field(ge=0, le=100)
-    matches: list[str] | None  # what the posting asks for that the person has
-    gaps: list[str] | None  # what it asks for that their profile does not show
+    matches: list[str] | None
+    gaps: list[str] | None
     pay_ask: int | None  # like the posted pay, whole US dollars a year
     posted_pay_low: int | None
     posted_pay_high: int | None
@@ -139,7 +127,7 @@ class Leads(BaseModel):
 
 
 def _described(rank: ColumnElement[Decimal]) -> Select[*tuple[Any, ...]]:
-    """What a ``Lead`` is read from, of postings yet to be joined to their scores."""
+    """What a ``Lead`` is read from, of postings that the caller joins to their scores."""
     return select(
         Posting.id.label("posting_id"),
         Posting.title,
@@ -162,13 +150,12 @@ def _described(rank: ColumnElement[Decimal]) -> Select[*tuple[Any, ...]]:
     )
 
 
-# Whether a posting is quick to apply to, over ``postings`` joined to the forms
-# read for them. Null when the form is unknown.
+# Over ``postings`` joined to the forms read for them. Null when the form is unknown.
 QUICK_APPLY = PostingForm.quick_apply
 
 
 def is_starred(person_id: int) -> ColumnElement[bool]:
-    """Whether the person starred a posting's job, over ``postings``."""
+    """An expression over ``postings``."""
     return stars_of_job(person_id, Posting.job_key).correlate(Posting).exists()
 
 
@@ -178,9 +165,9 @@ def _changed_since_rated() -> ColumnElement[bool]:
     A change that its board made between the fetcher's last reading and the
     rating is missed: the rating read the older text, and is the later of the two.
 
-    A posting listed after its rating reads one made from another board's. Its
-    date is then no change since, so nothing is said of it, even of a change
-    that it has later.
+    A posting listed after its rating shows one made from another board's posting,
+    of which its own date of change says nothing. The answer for it is False, even
+    after a later change.
     """
     return func.coalesce(
         and_(
@@ -207,8 +194,8 @@ def leads_statement(
     ``also`` is what a lead must be beside what the search says, over the same
     rows ``conditions`` reads, with each posting's form where one was read.
     """
-    # One statement for the page and the count, so the two always agree. The
-    # window counts every row the joins keep, before the limit cuts the page.
+    # One statement for the page and the count, so the two always agree. No index orders it: the
+    # sort runs over one person's scored rows, which the unique (person_id, posting_id) index finds.
     mine = leads_of(person_id)
     starred = is_starred(person_id)
     found = (
@@ -228,14 +215,14 @@ def leads_statement(
         .subquery()
     )
     standing = found.c.standing
-    # A company as its leads show it: one that two boards spell in two ways is
-    # two groups, as it is to the page, which reads its groups off the names.
+    # A company that two boards spell in two ways is two groups, as it is to the page, which
+    # reads its groups off the names.
     together = (func.min(standing).over(partition_by=found.c.company),) if search.by_company else ()
     return select(found).order_by(*together, standing).offset(search.offset).limit(limit)
 
 
 async def _readable_profile(session: AsyncSession, person_id: int) -> Profile:
-    """The person's profile, or an empty one when there is none or it cannot be read."""
+    """The person's profile, or an empty one when it cannot be read."""
     try:
         return await profile_of(session, person_id)
     except ValidationError:
@@ -250,8 +237,7 @@ class _NamedOnce:
     """The places and companies that some postings name, asked of the database once at most.
 
     For a list of leads the question costs about as much as the list itself, and
-    both the rank and the search can need the answer. A request in which neither
-    does never asks.
+    both the rank and the search can need the answer.
     """
 
     session: AsyncSession
@@ -259,7 +245,7 @@ class _NamedOnce:
     _pairs: list[tuple[str | None, str]] | None = field(default=None, init=False)
 
     async def pairs(self) -> list[tuple[str | None, str]]:
-        """Each place with a company that has a posting there, once, however many it has."""
+        """Each place with a company that has a posting there."""
         if self._pairs is None:
             rows = await self.session.execute(self.of_each_posting.distinct())
             # Plain values, for a thread to read: the session and its rows belong to this one.
@@ -268,7 +254,6 @@ class _NamedOnce:
 
 
 async def _places_of(answer: Places | None, named: _NamedOnce) -> PlacesRead | None:
-    """The person's answer about places, read against the places and companies ``named`` gives."""
     if answer is None:
         return None
     if not (answer.offices or answer.relocate_for):  # nothing to look for in them
@@ -285,7 +270,7 @@ async def _places_of(answer: Places | None, named: _NamedOnce) -> PlacesRead | N
 async def _rank_for(
     session: AsyncSession, person_id: int, named: _NamedOnce, now: datetime
 ) -> ColumnElement[Decimal]:
-    """The rank, by the person's weights and profile now, of the postings ``named`` is read from."""
+    """The rank of the postings that ``named`` is read from."""
     profile = await _readable_profile(session, person_id)
     weights = await weights_of(session, person_id)
     places = await _places_of(profile.places, named)
@@ -293,7 +278,7 @@ async def _rank_for(
 
 
 async def lead_now(session: AsyncSession, person_id: int, posting_id: int) -> Lead | None:
-    """One posting as the person's leads show it, open or closed; None with no rating to read."""
+    """The posting may be open or closed. None when there is no rating to read."""
     this_one = Posting.id == posting_id
     rank = await _rank_for(
         session,
@@ -314,14 +299,14 @@ async def lead_now(session: AsyncSession, person_id: int, posting_id: int) -> Le
 async def _names_for(
     search: LeadSearch, named: _NamedOnce
 ) -> tuple[FoundPlaces | None, list[str] | None]:
-    """The locations and the companies, of those ``named`` gives, that the search names.
-
+    """The locations and the companies, of those ``named`` gives, that the search names:
     None for the one it does not ask about.
     """
     place, company = search.place, search.company
     if place is None and company is None:
         return None, None
     pairs = await named.pairs()
+    # The empty string stands for a posting that names no place, as ``found_for`` reads it.
     locations = {location or "" for location, _ in pairs}
     companies = {company for _, company in pairs}
 
@@ -342,10 +327,7 @@ async def leads_found(
     also: Sequence[ColumnElement[bool]] = (),
     limit: int = MAX_LEADS,
 ) -> Leads:
-    """The person's leads that the search asks for: open postings rated for them.
-
-    ``also`` and ``limit`` are those of ``leads_statement``.
-    """
+    """``also`` and ``limit`` are those of ``leads_statement``."""
     now = datetime.now(UTC)
     mine = leads_of(person_id)
     named = _NamedOnce(

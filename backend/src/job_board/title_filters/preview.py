@@ -22,7 +22,7 @@ from job_board.table_codes import DropKind
 from job_board.title_filters.checks import Drop, Seeker
 from job_board.title_filters.search_and_checks import drops_among
 
-MAX_PREVIEWED = 50  # of each kind of change: enough to see what a word does
+MAX_PREVIEWED = 50  # of each kind of change
 MAX_DROPPED = 100  # as many as a page of leads
 
 
@@ -31,9 +31,9 @@ class FilteredPosting(BaseModel):
 
     posting_id: int
     title: str
-    company: str  # the posting's company, or its board's name when the source names none
+    company: str
     url: str
-    source: str  # where the posting was read, such as "jobicy", which asks to be named beside it
+    source: str
     kind: DropKind = Field(
         description=(
             "What dropped it: a word on the person's list, a level below the one they want, or a"
@@ -62,7 +62,6 @@ def compared(
 
 
 def _each_job_once(postings: Select[int], person_id: int) -> Select[int, str, str, str, str, int]:
-    """What to show the person of these open postings, each row carrying the count of all shown."""
     # One statement for the rows and the count, so the two always agree.
     shown = shown_among(postings, person_id)
     return select(
@@ -78,7 +77,6 @@ def _each_job_once(postings: Select[int], person_id: int) -> Select[int, str, st
 async def newest_of(
     session: AsyncSession, person_id: int, drops: dict[int, Drop]
 ) -> FilteredPostings:
-    """The newest MAX_PREVIEWED of the jobs ``drops`` names, and how many there are."""
     # One array, so no number of drops passes PostgreSQL's limit on parameters.
     named = select(Posting.id).where(Posting.id == any_(literal(list(drops), ARRAY(BigInteger))))
     statement = _each_job_once(named, person_id).order_by(*NEWEST_FIRST).limit(MAX_PREVIEWED)
@@ -101,7 +99,6 @@ async def newest_of(
 
 
 def dropped_statement(person_id: int) -> Select[*tuple[Any, ...]]:
-    """The newest MAX_DROPPED of the person's drops, each row carrying the count of all."""
     mine = DroppedPosting.person_id == person_id
     still_open = (
         select(Posting.id)

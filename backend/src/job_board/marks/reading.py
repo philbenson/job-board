@@ -1,8 +1,4 @@
-"""A person's marks as they are read back: one, or a page of one kind.
-
-Each has its lead as it stood when they made the mark, what has happened since
-they applied, whether the posting is still open, and what they have had written about it.
-"""
+"""A person's marks as they are read back: one, or a page of one kind."""
 
 from datetime import datetime
 from typing import Any
@@ -46,9 +42,8 @@ class Marks(BaseModel):
 
 
 def _answer(mark: LeadMark, updates: list[Update], today: RowMapping) -> Mark:
-    """The mark as it is read back.
-
-    ``today`` is a row of ``_of_today``, named as the fields are. What else it holds is left out.
+    """``today`` is a row of ``_of_today``, named as the fields are. What else it holds is left
+    out.
     """
     return Mark.model_validate(
         {
@@ -64,12 +59,12 @@ def _answer(mark: LeadMark, updates: list[Update], today: RowMapping) -> Mark:
 
 
 def _of_today(person_id: int) -> Select[*tuple[Any, ...]]:
-    """Whether a posting is open, and what is written about its job: what no kept lead says."""
+    """What no kept lead says of a posting."""
     return select(Posting.closed_at.is_(None).label("still_open"), *has_each_writing(person_id))
 
 
 async def as_marks_has_it(session: AsyncSession, mark: LeadMark) -> Mark:
-    """One mark with its updates and how its job stands today, as ``marks_of`` lists it."""
+    """One mark, as ``marks_of`` lists it."""
     updates = await updates_on(session, [mark])
     found = await session.execute(_of_today(mark.person_id).where(Posting.id == mark.posting_id))
     return _answer(mark, updates[mark.id], found.mappings().one())
@@ -78,7 +73,6 @@ async def as_marks_has_it(session: AsyncSession, mark: LeadMark) -> Mark:
 async def marks_of(
     session: AsyncSession, person_id: int, kind: MarkKind, *, offset: int, limit: int
 ) -> Marks:
-    """The person's marks of one kind, newest first: up to ``limit`` from the ``offset``-th on."""
     theirs = (LeadMark.person_id == person_id, LeadMark.kind == kind)
     total = await session.scalar(select(func.count()).select_from(LeadMark).where(*theirs))
     found = await session.execute(

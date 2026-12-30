@@ -14,14 +14,12 @@ from botocore.exceptions import BotoCoreError, ClientError
 
 from job_board.functions.start import RunFailed
 
-# A parameter store or a queue that does not answer should fail the run, not use up its
-# time.
+# A parameter store or a queue that does not answer should fail the run, not use up its time.
 AWS_LIMITS = Config(connect_timeout=5, read_timeout=10, retries={"total_max_attempts": 3})
 
 
 @cache
 def secret(parameter: str) -> str:
-    """The value of the encrypted parameter with this name."""
     try:
         with closing(boto3.client("ssm", config=AWS_LIMITS)) as systems_manager:
             answer = systems_manager.get_parameter(Name=parameter, WithDecryption=True)
@@ -31,4 +29,5 @@ def secret(parameter: str) -> str:
         kind = type(error).__name__
     else:
         return answer["Parameter"]["Value"]
+    # Raised outside the except blocks, so that AWS's message is not chained to it.
     raise RunFailed(f"could not read the parameter {parameter}: {kind}")

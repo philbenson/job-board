@@ -1,10 +1,9 @@
 """What happened after a person applied: dated updates on one of their applications.
 
 Invariant: only a mark of kind ``applied``, and the person's own, has updates.
-Every change takes the person's turn first (``take_turn`` in
-``job_board.person_row``), so an application never holds more than
-``MAX_UPDATES`` however many requests arrive at once, and an undo counts the
-updates there are while none can be written.
+Every change takes the person's turn first, so an application never holds more
+than ``MAX_UPDATES`` however many requests arrive at once, and an undo counts
+the updates there are while none can be written.
 """
 
 from collections import defaultdict
@@ -22,9 +21,9 @@ from job_board.person_row import take_turn
 from job_board.table_codes import Stage
 from job_board.text.length_limits import text_up_to
 
-MAX_NOTE_LENGTH = 500  # who it was with and what is next, not a diary
+MAX_NOTE_LENGTH = 500
 MAX_UPDATES = 50  # far past any hiring process, and a page of marks carries them all
-EARLIEST_DAY = date(2000, 1, 1)  # no one tracks an older application; a short year is a slip
+EARLIEST_DAY = date(2000, 1, 1)  # an earlier one is a year typed short
 FIRST_TO_START_A_DAY = timezone(timedelta(hours=14))  # no place on Earth is further ahead
 
 # The order updates are shown in, and the first is the application's latest stage.
@@ -87,7 +86,7 @@ class Update(BaseModel):
 
 
 async def updates_on(session: AsyncSession, marks: Sequence[LeadMark]) -> dict[int, list[Update]]:
-    """The updates on each of these marks, by the mark's id, in one statement for them all."""
+    """By the mark's id, in one statement for them all."""
     found: dict[int, list[Update]] = defaultdict(list)
     applications = [mark.id for mark in marks if mark.kind == "applied"]
     if applications:
@@ -102,7 +101,7 @@ async def updates_on(session: AsyncSession, marks: Sequence[LeadMark]) -> dict[i
 
 
 async def _application(session: AsyncSession, person_id: int, posting_id: int) -> int:
-    """The id of the person's mark that says they applied for this posting."""
+    """The id of the mark."""
     mark = await session.scalar(
         select(LeadMark.id).where(
             LeadMark.person_id == person_id,
@@ -118,7 +117,7 @@ async def _application(session: AsyncSession, person_id: int, posting_id: int) -
 async def add_update(
     session: AsyncSession, person_id: int, posting_id: int, to_write: UpdateToWrite
 ) -> Update:
-    """Add one update to the person's application for this posting. Commits."""
+    """This commits."""
     await take_turn(session, person_id)
     mark = await _application(session, person_id, posting_id)
     there = await session.scalar(
@@ -138,7 +137,7 @@ async def correct_update(
     """Replace the day, stage and note of one update, and not when it was written. Commits.
 
     The last one to save wins: a correction made somewhere else since the
-    person read the update is replaced, whatever it changed.
+    person read the update is replaced.
     """
     await take_turn(session, person_id)
     mark = await _application(session, person_id, posting_id)
@@ -159,7 +158,7 @@ async def correct_update(
 async def remove_update(
     session: AsyncSession, person_id: int, posting_id: int, update_id: int
 ) -> None:
-    """Remove one update from the person's application for this posting. Commits."""
+    """This commits."""
     await take_turn(session, person_id)
     mark = await _application(session, person_id, posting_id)
     removed = await session.scalar(

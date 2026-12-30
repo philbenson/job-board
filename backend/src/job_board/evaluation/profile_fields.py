@@ -1,9 +1,7 @@
 """A profile as flat fields to mark: ``pay.floor_usd``, ``target_titles`` and the rest.
 
-A section nobody saved has no fields here, so one saved with empty lists is
-told from one left unanswered, as the profile itself tells them apart. Lists
-become sets of folded items, by the profile's own folding, so case, order and
-repeats never count.
+A section nobody saved has no fields here, so one saved with empty lists is told from one
+left unanswered. Lists become sets of folded items, so case, order and repeats never count.
 """
 
 from collections.abc import Hashable
@@ -30,7 +28,7 @@ def _folded(value: object) -> Hashable:
 
 
 def found_fields(profile: Profile) -> dict[str, Found]:
-    """Every field of every answered section, folded, free text as its texts in order."""
+    """Free text is given as its texts in order, not folded."""
     fields: dict[str, Found] = {}
     for section, value in profile.model_dump(mode="json").items():
         if isinstance(value, dict):
@@ -43,7 +41,7 @@ def found_fields(profile: Profile) -> dict[str, Found]:
 
 
 def expected_fields(person: MadeUpPerson) -> dict[str, Expected]:
-    """The fields the person's interview should end with, free text as its key words."""
+    """Free text is given as its key words."""
     return {
         name: KeyWords(person.key_words.get(name, ())) if name in FREE_TEXT else value
         for name, value in found_fields(person.expected).items()

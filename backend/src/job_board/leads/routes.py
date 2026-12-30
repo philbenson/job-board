@@ -1,9 +1,4 @@
-"""``POST /leads/search``: the signed-in person's leads, a page at a time.
-
-Asked by ``POST`` because what is looked for goes in the body: ``search_request.py``
-says why, and what can be asked for. A person's searches wait for each other, by
-``search_turns.py``.
-"""
+"""``POST /leads/search``: the signed-in person's leads, a page at a time."""
 
 from typing import Annotated
 
@@ -28,8 +23,7 @@ async def search_leads(
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> Leads:
     """The signed-in person's leads that the search asks for: open postings rated for them."""
-    # Gives back the connection that signing in used, so that a search waiting for
-    # its turn keeps none.
+    # Gives back the connection that signing in used, since a search may wait for its turn.
     await session.commit()
     turns: SearchTurns = request.app.state.search_turns
     async with turns.of(person.id):

@@ -16,7 +16,7 @@ _GAP = "  "
 
 @dataclass(frozen=True)
 class Case:
-    """One case marked, with the measures taken of it; every case has the same measures."""
+    """One case marked; every case has the same measures."""
 
     name: str
     marks: Marks
@@ -47,8 +47,8 @@ def _table(rows: Sequence[Sequence[str]]) -> list[str]:
 def report(cases: Sequence[Case], unmarked: Sequence[str] = ()) -> str:
     """The table of ``cases``, at least one, then a line for each thing that went wrong in each.
 
-    ``unmarked`` names the cases that ended with no marks. They have no row, so
-    without a line of their own a table of what is left would look complete.
+    ``unmarked`` names the cases that ended with no marks, without which a table
+    of what is left would look complete.
     """
     measures = list(cases[0].measures)
     rows = [["", "fields right", "guesses", "early guesses", *measures]]
