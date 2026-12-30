@@ -1,17 +1,16 @@
 """The run that answers one question: the model reads with the tools until it answers.
 
-Invariant: a run asks the model MODEL_CALLS times at most, and has RUN_SECONDS for that
-once its provider's client is loaded. Its last request can call no tool, and is sent
-when the calls run out or when less time is left than two replies may take, so that what
-was paid for ends in an answer.
-
-Invariant: before each request the question and the key are looked for again, and how a
-run ends is written to the question, once (see ``job_board.model_runs.one_run``).
+Invariant: a run asks the model MODEL_CALLS times at most, and has RUN_SECONDS for that once
+its provider's client is loaded. Its last request can call no tool, and is sent when the
+calls run out or when less time is left than two replies may take, so that what was paid
+for ends in an answer.
 
 Invariant: no reply goes back to the model holding a tool call that got no result, which
 OpenAI refuses (see ``job_board.providers.history``).
 
-No log line or stored failure quotes the question, what the tools read, or a reply.
+No log line or stored failure quotes the question, what the tools read, or a reply. What
+else ends a run, and what is checked before each request, is in
+``job_board.model_runs.one_run``.
 """
 
 import asyncio
@@ -53,10 +52,8 @@ async def _reply(
     *,
     last: bool,
 ) -> AIMessage:
-    """One reply, counted. The last request asks for the answer and lets no tool be called.
-
-    It keeps the tools and the instructions as they were, so that what the provider
-    cached of them is read still.
+    """One reply, counted. The last request can call no tool, but keeps the tools and the
+    instructions as they were, so that what the provider cached of them is read still.
     """
     await check_still_asked(services, QUESTIONS, asked)
     provider = asked.key.provider
@@ -74,7 +71,7 @@ async def _reply(
 
 
 async def _answer(services: RunServices, asked: Asked, ends: float) -> list[AnswerPart]:
-    """The answer's parts, from a run that must be over at ``ends`` by the loop's clock."""
+    """``ends`` is by the loop's clock."""
     async with model_for(services, asked, question_model) as model:
         return await _worked_out(services, asked, model, ends)
 
@@ -82,13 +79,12 @@ async def _answer(services: RunServices, asked: Asked, ends: float) -> list[Answ
 async def _worked_out(
     services: RunServices, asked: Asked, model: BaseChatModel, ends: float
 ) -> list[AnswerPart]:
-    """What the model answers once it has read what it asked for."""
     provider = asked.key.provider
     read = RunReading(services.sessionmaker, asked.person_id)
     job = None
     if asked.about is not None:
         job = await read.job(asked.about)
-        if job is None:  # rated no longer, and without it the question would be another one
+        if job is None:  # rated no longer, and the question means nothing without it
             raise LookupError
     opening = opening_message(asked.question, job, today_in_utc())
     messages: list[BaseMessage] = [system_message(provider), opening]

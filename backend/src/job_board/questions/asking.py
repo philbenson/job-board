@@ -1,12 +1,8 @@
 """Taking a person's question, ending it, and reading it back.
 
-``job_board.model_runs.asking`` holds a question to one at a time and to its day's
-limit, and says when one that nobody ended has no run left.
-
-Invariant: the words of a question, its answer and the job it was about are kept
-only until the next one is taken. What is left of it after that is when it was
-asked, which the day's limit counts, and how it ended. That goes as another is
-asked, once it is a day old.
+Invariant: the words of a question, its answer and the job it was about are kept only until
+the next one is taken. What is left of it after that is when it was asked, which the day's
+limit counts, and how it ended. That goes as another is asked, once it is a day old.
 """
 
 from dataclasses import dataclass, field
@@ -92,7 +88,6 @@ async def end_question(
 
 
 async def questions_of(session: AsyncSession, person_id: int) -> Questions:
-    """What the page shows: the person's last question as it stands, and how many are left."""
     left = await left_today(session, QUESTIONS, person_id)
     row = (
         await session.execute(

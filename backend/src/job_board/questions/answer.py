@@ -1,14 +1,13 @@
 """What the page shows of an answer: the model's words, and the leads it names.
 
-Invariant: whatever a lead in an answer shows came from the database, and only a
-lead that a tool of the same run gave, or the job the question is about, is shown.
-The model names one by a marker holding its id, ``[lead 123]``, and writes nothing
-else of it that is kept as a lead. A marker holding any other id is dropped with
-no trace of it, while words in brackets that hold no number name no lead and stay.
-An address the model writes stays words, which nothing makes a link of.
+Invariant: whatever a lead in an answer shows came from the database, and only a lead that
+a tool of the same run gave, or the job the question is about, is shown. The model names
+one by a marker holding its id, ``[lead 123]``. A marker holding any other id is dropped
+with no trace of it, while words in brackets that hold no number stay. An address the
+model writes stays words, which nothing makes a link of.
 
-Invariant: the parts are kept as the page shows them, so an answer reads the
-same after a posting changes or closes.
+Invariant: the parts are kept as the page shows them, so an answer reads the same after a
+posting changes or closes.
 """
 
 import re
@@ -22,10 +21,10 @@ from job_board.text.written_by_models import keepable
 _ID = r"[0-9]+"
 # Ids one after another, as a model writes several in one marker.
 _IDS = rf"[\s#:]*(?:ids?[\s#:]*)?{_ID}(?:\s*(?:,|;|&|and)\s*(?:leads?\s*)?\#?{_ID})*"
-# A marker to its closing bracket, whatever it holds beside a number, or one never
-# closed, to the end of its ids. The spaces before it are matched too: they go with a
-# marker that is dropped. They are tried from the first of them alone: tried from each, a
-# long run would take the square of its length, and stop the whole service meanwhile.
+# A marker to its closing bracket, whatever it holds beside a number, or one never closed,
+# to the end of its ids. The spaces before it go with a marker that is dropped. They are
+# tried from the first of them alone: tried from each, a long run would take the square of
+# its length, and stop the whole service meanwhile.
 _IN_BRACKETS = r"[^\[\]\n]*"
 _MARKER = re.compile(
     r"(?<![ \t])(?P<before>[ \t]*)\[\s*leads?\b"
@@ -104,7 +103,6 @@ def answer_parts(text: str, given: Mapping[int, NamedLead]) -> list[AnswerPart]:
 
 
 def _trimmed(parts: list[AnswerPart]) -> list[AnswerPart]:
-    """The parts with no blank space at either end of the whole."""
     if parts and isinstance(first := parts[0], TextPart):
         first.text = first.text.lstrip()
     if parts and isinstance(last := parts[-1], TextPart):

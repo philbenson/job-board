@@ -1,21 +1,19 @@
-"""The tools a question is answered with: four that read what is the person's, and none that writes.
+"""The tools a question is answered with, which read what is the person's and write nothing.
 
-Invariant: a tool reads only what belongs to the person whose question it is. The
-person's id comes from the run alone: no tool's schema has a field for it, and a
-call carrying one is refused, as is any key a schema does not name. A lead that is
-not there and another person's answer alike.
+Invariant: a tool reads only what belongs to the person whose question it is. The person's
+id comes from the run alone: no tool's schema has a field for it, and a call carrying one
+is refused, as is any key a schema does not name. A lead that is not there and another
+person's answer alike.
 
-Invariant: no tool can change anything or reach the network. Each reads inside a
-transaction the database holds to reading (``reading``), and none takes anything
-like a query.
+Invariant: no tool can change anything or reach the network. Each reads inside a transaction
+the database holds to reading (``reading``), and none takes anything like a query.
 
-Invariant: all a tool gives, a posting's text and a person's own words alike, goes
-to the model as data between tags (``found_block``), and together no more of it than
+Invariant: all a tool gives, a posting's text and a person's own words alike, goes to the
+model as data between tags (``found_block``), and together no more of it than
 ``MAX_TEXT_READ`` characters.
 
-A tool added here keeps all three, and is put to the test of an obedient model in
-``tests/test_question_runs.py``. The schemas are built once, so every request carries
-the same tool list.
+A tool added here is put to the test of an obedient model in ``tests/test_question_runs.py``.
+The schemas are built once, so every request carries the same tool list.
 """
 
 import json
@@ -51,7 +49,7 @@ from job_board.questions.prompt import as_data, found_block, job_block
 from job_board.table_codes import MarkKind
 from job_board.text.unseen_characters import as_seen
 
-MOST_LISTED = 25  # far past what a short answer names, and about a fifth of MAX_TEXT_READ
+MOST_LISTED = 25  # far past what a short answer names
 MAX_PAY = 10_000_000  # the most the table keeps of a posted pay
 
 NO_MORE = (
@@ -115,7 +113,7 @@ def _written(data: Any) -> str:
 
 @dataclass(frozen=True)
 class _Found:
-    """What a tool gives, before it is known how much of it still fits."""
+    """What a tool gives, of which only a part may still fit."""
 
     whole: dict[str, Any]
     named: list[NamedLead]  # the leads in it, which an answer may then name
@@ -125,8 +123,8 @@ class _Found:
     def within(self, most: int) -> _Found | None:
         """The same with no more of its items than ``most`` characters hold, or None for none.
 
-        Each item is measured alone and as it is sent, and only until one does not fit,
-        so that a long list is not written out whole to learn how little of it does.
+        Each item is measured alone and as it is sent, and only until one does not fit, so
+        that a long list is not written out whole to learn how little of it does.
         """
         if self.listed is None:
             return self
@@ -210,7 +208,6 @@ async def _find_leads(session: AsyncSession, person_id: int, asked: FindLeads) -
 
 
 async def _lead_whole(session: AsyncSession, person_id: int, posting_id: int) -> _Found | None:
-    """One posting rated for this person, open or closed, with all that is known of it."""
     lead = await lead_now(session, person_id, posting_id)
     if lead is None:
         return None
@@ -265,7 +262,6 @@ class _Tool:
     read: Callable[[AsyncSession, int, Any], Awaitable[_Found | None]]
 
     def schema(self) -> dict[str, Any]:
-        """In the form ``job_board.providers.provider`` says, which each provider makes its own."""
         return {
             "name": self.name,
             "description": self.description,
@@ -313,8 +309,6 @@ TOOLS: tuple[dict[str, Any], ...] = tuple(tool.schema() for tool in _TOOLS)
 
 
 class RunReading:
-    """What one run has read: how much more it may, and the leads its answer may name."""
-
     def __init__(self, sessionmaker: async_sessionmaker[AsyncSession], person_id: int) -> None:
         self._sessionmaker = sessionmaker
         self._person_id = person_id
@@ -322,7 +316,6 @@ class RunReading:
         self.given: dict[int, NamedLead] = {}
 
     async def answer(self, call: ToolCall) -> ToolMessage:
-        """Runs one call for the run's person, answering what it found or why it gives nothing."""
         tool = _BY_NAME.get(call["name"])
         if tool is None:
             return refused(call, NO_SUCH_TOOL)
