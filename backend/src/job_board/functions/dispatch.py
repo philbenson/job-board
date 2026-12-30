@@ -43,6 +43,7 @@ from job_board.functions.function_settings import database_address
 from job_board.functions.parameters import AWS_LIMITS
 from job_board.functions.start import RunFailed, failing_by_kind, setting, start
 from job_board.scoring.people import SETTLED_AFTER, people_on_schedule
+from job_board.text.number_with_noun import with_noun
 
 MESSAGES_PER_REQUEST = 10  # the most SendMessageBatch takes
 
@@ -122,8 +123,9 @@ def handler(event: object, context: object) -> None:
         )
         wrong = []
         if failed:
-            wrong.append(f"{failed} of {queued} messages were not sent")
+            verb = "was" if failed == 1 else "were"
+            wrong.append(f"{failed} of {with_noun(queued, 'message')} {verb} not sent")
         if found.unreadable:
-            wrong.append(f"{found.unreadable} profiles could not be read")
+            wrong.append(f"{with_noun(found.unreadable, 'profile')} could not be read")
         if wrong:
             raise RunFailed("; ".join(wrong))

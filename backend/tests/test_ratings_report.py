@@ -305,3 +305,39 @@ def test_it_ends_by_saying_the_report_is_as_private_as_the_file() -> None:
     plan = Plan(labeled({"label": 3}))
     printed = lines(plan, Outcomes(calls=1, rated=[rated(1, 3, 50)]))
     assert printed[-1] == "This report quotes the file: keep it outside the repository too"
+
+
+@pytest.mark.parametrize(
+    ("postings", "times", "said"),
+    [
+        (
+            1,
+            1,
+            [
+                "1 posting in the file, 1 to rate: 1 call planned, 1 rated",
+                "distance from it: 1.00 on average over 1 rating",
+                "lean: 1.00 too high on average over 1 rating",
+            ],
+        ),
+        (
+            2,
+            1,
+            [
+                "2 postings in the file, 2 to rate: 2 calls planned, 2 rated",
+                "distance from it: 1.00 on average over 2 ratings",
+                "lean: 1.00 too high on average over 2 ratings",
+            ],
+        ),
+        (1, 2, ["fit moved by 10.0 on average over 1 posting, by 10 at most"]),
+        (2, 2, ["fit moved by 10.0 on average over 2 postings, by 10 at most"]),
+    ],
+)
+def test_it_says_one_as_one_and_two_as_two(postings: int, times: int, said: list[str]) -> None:
+    plan = Plan(labeled(*[{"label": 3}] * postings), times)
+    ratings = [
+        rated(number, 4, 60 + 10 * run, run)
+        for run in range(1, times + 1)
+        for number in range(1, postings + 1)
+    ]
+    printed = lines(plan, Outcomes(plan.calls, ratings))
+    assert [line for line in said if line not in printed] == []

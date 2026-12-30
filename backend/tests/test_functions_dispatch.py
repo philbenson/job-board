@@ -123,7 +123,7 @@ async def test_a_profile_that_cannot_be_read_fails_the_run_once_everyone_else_is
     unreadable = await add_person(engine, {"target_titles": "ada@example.com"})
     await add_person(engine, {"target_titles": 1}, key="")  # no key, so nobody to be scored
     sound = await add_person(engine)
-    with pytest.raises(RunFailed, match=r"^1 profiles could not be read$"):
+    with pytest.raises(RunFailed, match=r"^1 profile could not be read$"):
         await run()
     assert dispatching.queued() == [f'{{"person_id": {sound}}}']
     assert f"person {unreadable}: profile unreadable, not scored" in caplog.messages
@@ -224,10 +224,29 @@ async def test_a_queue_that_refuses_fails_the_run_without_repeating_its_answer(
     await add_posting(engine)
     await add_person(engine)
     dispatching.environment.setenv("SCORING_QUEUE_URL", f"{dispatching.queue_url}-gone")
-    with pytest.raises(RunFailed, match="1 of 1 messages were not sent"):
+    with pytest.raises(RunFailed, match="1 of 1 message was not sent"):
         await run()
     [line] = [r.getMessage() for r in caplog.records if r.levelno == logging.ERROR]
     assert line.startswith("1 messages not sent: ") and "-gone" not in line
+
+
+@pytest.mark.parametrize(
+    ("of_each", "said"),
+    [
+        (1, "1 of 1 message was not sent; 1 profile could not be read"),
+        (2, "2 of 2 messages were not sent; 2 profiles could not be read"),
+    ],
+)
+async def test_the_error_says_one_as_one_and_two_as_two(
+    engine: AsyncEngine, dispatching: Surroundings, of_each: int, said: str
+) -> None:
+    await add_posting(engine)
+    for _ in range(of_each):
+        await add_person(engine)
+        await add_person(engine, {"target_titles": 1})  # a profile nobody can read
+    dispatching.environment.setenv("SCORING_QUEUE_URL", f"{dispatching.queue_url}-gone")
+    with pytest.raises(RunFailed, match=f"^{said}$"):
+        await run()
 
 
 @contextmanager
@@ -284,7 +303,7 @@ async def test_one_message_not_taken_fails_the_run_after_every_other_is_sent(
     people = [await add_person(engine) for _ in range(12)]
     with a_queue_refusing(people[0]) as (address, requests):
         dispatching.environment.setenv("AWS_ENDPOINT_URL_SQS", address)
-        with pytest.raises(RunFailed, match="1 of 12 messages were not sent"):
+        with pytest.raises(RunFailed, match="1 of 12 messages was not sent"):
             await run()
     assert [len(request) for request in requests] == [10, 2]
     assert f"person {people[0]}: message not sent: InternalError" in caplog.messages
