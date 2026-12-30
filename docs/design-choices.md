@@ -34,7 +34,7 @@ This page is for someone who reads the code and asks why it is that way. Each ch
 
 **Go, with pgx, for the fetcher.** Reading boards is a job that a schedule starts and stops, so it suits one compiled program that starts at once. The standard library brings HTTP and JSON. pgx writes a board's postings to the database as one batch in one transaction.
 
-**The scheduled work as AWS functions, described in Terraform.** Reading boards and scoring are short bursts with long gaps between them, so they run as functions, which are paid for only while they run. What little else is paid for is in [what it costs](../infra/README.md#what-it-costs). Terraform makes every permission reviewable and the deployment repeatable, its tests need no AWS account, and no secret passes through it.
+**The scheduled work as AWS functions, described in Terraform.** Reading boards and scoring are short bursts with long gaps between them, so they run as [functions](../infra/README.md) and not as a service that is always up. Terraform makes every permission reviewable and the deployment repeatable, its tests need no AWS account, and no secret passes through it.
 
 ## Resumes
 
