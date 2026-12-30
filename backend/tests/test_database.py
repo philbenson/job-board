@@ -14,8 +14,8 @@ from job_board.interview.saver import saver_pool
 SOURCE = BACKEND / "src" / "job_board"
 MIGRATIONS = BACKEND / "migrations"
 WORD = "Zanzibar"  # what a person wrote; named, since a traceback quotes the lines of the test
-# As the driver says them back. Only Linux keeps the last, so what they do to a
-# host that is gone is not tested here.
+# As the driver says them back. Only Linux keeps the last, so what they do to a host that is gone is
+# not tested here.
 GIVES_UP = {
     "connect_timeout": "10",
     "keepalives_idle": "30",
@@ -53,7 +53,7 @@ async def test_a_statement_that_fails_says_where_and_none_of_its_values(
 ) -> None:
     engine = make_engine(module_database_url)
     try:
-        async with engine.connect() as connection:  # what it writes is never committed
+        async with engine.connect() as connection:  # never committed
             await connection.execute(
                 text("INSERT INTO people (clerk_user_id) VALUES (:word)"), {"word": WORD}
             )

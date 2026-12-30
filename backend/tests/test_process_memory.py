@@ -1,7 +1,6 @@
 """The service's environment, which holds its secrets, is out of its children's reach.
 
-Each case runs in processes of its own, since a process that has closed its
-memory cannot be told apart from the tests' own afterwards.
+What closes a memory for real runs in processes of its own, or the tests' own would stay closed.
 """
 
 import ctypes
@@ -18,8 +17,8 @@ from job_board import app as app_module
 from job_board.process_memory import close_own_memory
 
 SECRET = "not-a-real-secret"
-# A parent with a secret in its environment, and a child of it with none that
-# tries to read the parent's.
+# A parent with a secret in its environment, and a child of it with none that tries to read the
+# parent's.
 PARENT = """
 import os, subprocess, sys
 {first}

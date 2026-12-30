@@ -17,7 +17,7 @@ def test_the_committed_description_matches_the_app() -> None:
 
 
 def test_no_two_operations_have_one_name() -> None:
-    # The name of the function that answers is what the description lists each by.
+    # The description lists each operation by the name of the function that answers.
     paths = json.loads(render())["paths"]
     names = Counter(operation["summary"] for path in paths.values() for operation in path.values())
 

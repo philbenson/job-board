@@ -8,7 +8,6 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.exc import OperationalError
 
 ALEMBIC_INI = BACKEND / "alembic.ini"
-# Every table the migrations create, in name order; base holds alembic_version alone.
 HEAD_TABLES = [
     "alembic_version",
     "application_updates",
@@ -38,8 +37,7 @@ HEAD_TABLES = [
     "settings_boards",
     "unrated_requests",
 ]
-# The key, unique and check constraints of the fetcher's tables, in name order,
-# each named by the models' naming convention.
+# In name order, each by the models' naming convention.
 FETCHER_CONSTRAINTS = [
     "ck_fetch_runs_outcome",
     "ck_posting_forms_counted_together",
@@ -50,14 +48,14 @@ FETCHER_CONSTRAINTS = [
     "pk_postings",
     "uq_postings_source_board_external_id",
 ]
-# Open postings, newest published first; undated ones after every dated one;
-# first sight and then the id break ties, so the order is total and stable.
+# Undated postings come after every dated one. First sight and then the id break ties, so the order
+# is total and stable.
 OPEN_POSTINGS_INDEX = (
     "CREATE INDEX ix_postings_open_newest_published ON public.postings USING btree "
     "(first_published_at DESC NULLS LAST, first_seen_at DESC, id DESC) WHERE (closed_at IS NULL)"
 )
-# Finds the postings of one job. A hash index, because its entries are of one
-# size, while an ordinary one refuses a key past about 2,700 bytes.
+# A hash index, because its entries are of one size, while an ordinary one refuses a key past about
+# 2,700 bytes.
 JOB_KEY_INDEX = "CREATE INDEX ix_postings_job_key ON public.postings USING hash (job_key)"
 
 
@@ -102,7 +100,6 @@ def fetcher_constraints(database_url: str) -> list[str]:
 def test_upgrades_to_head_back_to_base_and_to_head_again(
     database_url: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # The migrations read their URL from the settings, as the service does.
     monkeypatch.setenv("DATABASE_URL", database_url)
     config = Config(ALEMBIC_INI)
     head = ScriptDirectory.from_config(config).get_current_head()
@@ -112,8 +109,7 @@ def test_upgrades_to_head_back_to_base_and_to_head_again(
     assert recorded_revisions(database_url) == [head]
     assert public_tables(database_url) == HEAD_TABLES
 
-    # Nothing is left behind at base, so a second upgrade does not trip over a table
-    # the first one created.
+    # Nothing is left behind at base for a second upgrade to trip over.
     command.downgrade(config, "base")
     assert recorded_revisions(database_url) == []
     assert public_tables(database_url) == ["alembic_version"]
@@ -149,8 +145,8 @@ def test_the_models_match_the_migrations_at_head(
     monkeypatch.setenv("DATABASE_URL", database_url)
     config = Config(ALEMBIC_INI)
     command.upgrade(config, "head")
-    # Raises when autogenerate would write anything: a model changed without
-    # its migration, or a migration without its model.
+    # Raises when autogenerate would write anything: a model changed without its migration, or a
+    # migration without its model.
     command.check(config)
 
 
@@ -351,8 +347,8 @@ def test_the_pace_is_taken_out_of_each_profile_and_the_rest_stays_as_it_was(
     assert query(database_url, stored) == without_it
 
 
-# Boards by the days since the first run: their own first and last run, and the day
-# a link to them was pasted, removed, or deleted with its person's data.
+# Boards by the days since the first run: their own first and last run, and the day a link to them
+# was pasted, removed, or deleted with its person's data.
 SEEDED_FROM = """
 WITH had (board, first_run, last_run, pasted, removed, deleted) AS (VALUES
     ('never-linked', 1, 20, NULL, NULL, NULL),
@@ -438,8 +434,8 @@ def test_a_migration_that_cannot_have_its_table_gives_up_and_changes_nothing(
     command.upgrade(config, "d2f6b8c41a97")
     engine = create_engine(database_url)
     with engine.connect() as reader:
-        # Ends the read below, so that a migration that waits with no limit fails
-        # this test and does not hang it.
+        # Ends the read below, so that a migration that waits with no limit fails this test and does
+        # not hang it.
         reader.execute(text("SET idle_in_transaction_session_timeout = '15s'"))
         reader.execute(text("SELECT count(*) FROM model_keys"))
 

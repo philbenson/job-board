@@ -12,17 +12,16 @@ from sqlalchemy import URL, Connection, Engine, create_engine, event, make_url, 
 from job_board.evaluation.run_database import STALE_AFTER, run_database
 
 NAME = re.compile(r"job_board_test_\d{14}_[0-9a-f]+")
-# A prefix of these tests' own, so that the start of another checkout's run on
-# the same server cannot drop what they plant.
+# A prefix of these tests' own, so that the start of another checkout's run on the same server
+# cannot drop what they plant.
 SWEPT = "job_board_sweep_test_"
 
 
 @pytest.fixture
 def nobody_else_sweeps() -> Iterator[None]:
-    """Waits for the other runs of the tests that plant databases under the one prefix.
+    """Waits for the other runs of these tests, each of which would drop what another has planted.
 
-    Each would drop what another has planted. The server ends the lock with its
-    session, so a run that is killed holds up none.
+    The server ends the lock with its session, so a run that is killed holds up none.
     """
     admin = create_engine(server_url())
     with admin.connect() as connection:
@@ -33,7 +32,6 @@ def nobody_else_sweeps() -> Iterator[None]:
 
 @contextmanager
 def databases(server: URL, names: list[str]) -> Iterator[None]:
-    """Create databases by name for a test, and drop whatever is left of them after."""
     admin = create_engine(server, isolation_level="AUTOCOMMIT")
     try:
         with admin.connect() as connection:

@@ -13,8 +13,8 @@ from job_board.app import create_app
 async def test_the_built_app_writes_a_refused_sign_in_to_stderr(
     closed_port: int, capfd: pytest.CaptureFixture[str]
 ) -> None:
-    # As the service runs: this test sets no log level, so only what create_app
-    # configures decides whether the line is written.
+    # No log level is set here, so only what create_app configures decides whether the line is
+    # written.
     unreachable = f"postgresql://job_board:s3cret@127.0.0.1:{closed_port}/job_board"
     app = create_app(make_settings(database_url=unreachable))
     async with app.router.lifespan_context(app):

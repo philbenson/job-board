@@ -1,7 +1,7 @@
 """What becomes of an answer whose reader is slow, or stops reading, through uvicorn itself.
 
-The server runs the protocol the image's command names, so a command that no
-longer names the limit, or an upgrade that no longer calls it, fails here.
+The server runs the protocol the image's command names, so a command that no longer names the limit,
+or an upgrade that no longer calls it, fails here.
 """
 
 import asyncio
@@ -121,8 +121,8 @@ async def connected(
         end.setblocking(False)
         end.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, reader_keeps)
         if sys.platform == "linux":
-            # As on a network. Within one computer a packet holds 64 KB, and Linux
-            # asks for more only once there is room for a whole one.
+            # As on a network. Within one computer a packet holds 64 KB, and Linux asks for more
+            # only once there is room for a whole one.
             end.setsockopt(socket.IPPROTO_TCP, socket.TCP_MAXSEG, 1460)
         await asyncio.get_running_loop().sock_connect(end, listening.getsockname())
         assert await comes_true(lambda: bool(server.server_state.connections), within=5)
@@ -147,10 +147,9 @@ async def all_answered(server: uvicorn.Server, asked: int) -> bool:
 async def no_wait_ends_out_of_turn(monkeypatch: pytest.MonkeyPatch) -> None:
     """The loop's clock never passes the next wait that is due.
 
-    While a busy computer holds this process up, a reader's shorter wait and the service's
-    limit both come to their end, and the loop then ends them in one go: the service would
-    drop a reader who has had no turn to read. Here a halt takes the clock no further than the
-    first of them.
+    When a busy computer holds this process up, a reader's shorter wait and the service's limit can
+    both come to their end, and the loop then ends them in one go: the service would drop a reader
+    who has had no turn to read. Here a halt takes the clock no further than the first of them.
     """
     loop = asyncio.get_running_loop()
     own_clock, held_up = loop.time, 0.0
@@ -183,8 +182,8 @@ HEADERS = [(), ("connection: close",)]
 async def test_an_answer_nobody_reads_is_dropped_with_its_connection(
     too_much_to_hold: int, headers: tuple[str, ...]
 ) -> None:
-    # With the smaller amount the transport tells the server to pause. With the larger
-    # it never does, as for an answer of a few kilobytes, and only the closing waits.
+    # With the smaller amount the transport tells the server to pause. With the larger it never
+    # does, as for an answer of a few kilobytes, and only the closing waits.
     async with serving() as server, connected(server) as reader:
         reader.transport.set_write_buffer_limits(too_much_to_hold)
         await reader.ask(LARGE_ANSWER, *headers)
@@ -228,11 +227,11 @@ async def test_small_answers_still_held_are_dropped_though_a_next_request_was_be
 
 @pytest.mark.parametrize("system_keeps", [65_536, 400_000])
 async def test_a_slow_reader_gets_the_whole_answer(system_keeps: int) -> None:
-    # Bytes leave the service in steps, and each step has to take less than the limit.
-    # On macOS one is about 260 KB, whatever the reader's system may keep. On Linux it is
-    # at most about that much, so little is kept. There the service's own part stays the
-    # same until a third of what its system keeps has been read, which with the larger
-    # amount and this speed takes longer than the limit, so the system's part has to count.
+    # Bytes leave the service in steps, and each step has to take less than the limit. On macOS one
+    # is about 260 KB, whatever the reader's system may keep. On Linux it is at most about that
+    # much, so little is kept. There the service's own part stays the same until a third of what its
+    # system keeps has been read, which with the larger amount and this speed takes longer than the
+    # limit, so the system's part has to count.
     each_time, answer = (25_000, 6_000_000) if sys.platform == "darwin" else (4_000, 1_500_000)
     async with serving() as server, connected(server, system_keeps, 16_384) as reader:
         await reader.ask(answer, "connection: close")
@@ -244,7 +243,7 @@ async def test_a_slow_reader_gets_the_whole_answer(system_keeps: int) -> None:
         assert reader.left_in_the_service(), f"ended after {size} bytes"
         size += await reader.read_the_rest()
 
-    assert size > answer  # the answer and its headers
+    assert size > answer
 
 
 async def test_a_reader_who_goes_on_just_before_the_limit_gets_the_whole_answer() -> None:
@@ -263,8 +262,8 @@ async def test_a_reader_who_goes_on_just_before_the_limit_gets_the_whole_answer(
 async def test_a_reader_who_waits_before_each_of_several_answers_gets_them_all(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # Two answers can leave the same number of bytes, and then look like one that stands
-    # still. How many the systems take varies, so here every answer leaves the same number.
+    # Two answers can leave the same number of bytes, and then look like one that stands still. How
+    # many the systems take varies, so here every answer leaves the same number.
     monkeypatch.setattr(
         unread_answers, "untaken", lambda transport: min(transport.get_write_buffer_size(), 1)
     )
