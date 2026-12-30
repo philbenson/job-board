@@ -21,7 +21,6 @@ this one nothing is lost, and it starts over.
 One thing outlives the rows, in the service's memory alone: the times of the person's key
 checks in the last hour (see ``model_key/check_limits.py``).
 """
-"""
 
 import logging
 
