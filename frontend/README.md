@@ -47,7 +47,7 @@ Once a person is signed in, the page says whether the service recognised them. B
 - **Filtered out.** It holds the words they rule out of a job title and shows what a change to them would drop or let back before it is saved. Under those it lists the open postings that were left out before scoring, each with why, and says what would let each kind back.
 - **Delete my data.** The page says what goes and what stays, and asks first. From that yes on every other panel is off the page, since any request would make the person's row anew. Once the service says it is done, a message stands in their place until the person starts again.
 
-Each panel from the leads to what was filtered out ends with a link back to the links at the top. A panel's heading and the link to it are in `src/components/panel/partsOfThePage.ts`.
+Each panel from the leads to what was filtered out ends with a link back to the links at the top. A panel's heading and the link to it are in `src/components/panel/pageParts.ts`.
 
 The page reads again which key is saved as it comes back into view, in case the key was changed in another tab. It does so too after anything asked of a model fails on the key or is refused, and after the service refuses to remove the key. A reading that gets no answer says nothing, and is made again a minute later while the page is in view. Remove names the key on show by when it was checked, so that one saved since is never removed unseen.
 
@@ -74,18 +74,18 @@ Under each lead and each job applied to are two buttons, **Write a brief** and *
 
 ## Where a component goes
 
-The code of a panel is in a folder of `src/components/`, named like its client in `src/api/`, since the two are read together. A panel about another one's subject stands in that one's folder: how the leads are ranked is in `leads`, and what the key was used for in `modelKey`. The brief and the tailored resume are in `writings`, since both the leads and the jobs applied to show them. `account` puts the panels on the page, and holds what is about the account itself, such as deleting the person's data.
+The code of a panel is in a folder of `src/components/`, named like its client in `src/api/`, since the two are read together. A panel about another one's subject stands in that one's folder: how the leads are ranked is in `leads`, and what the key was used for in `modelKey`. The brief and the tailored resume are in `writings`, since both the leads and the jobs applied to show them. `account` puts the panels on the page, and holds what stands around them, and what is about the account itself, such as deleting the person's data.
 
 What several folders use is in four shared ones, and each of these imports only those before it:
 
-1. `wording`: words that several panels say
-2. `forms`: the fields, and what keeps and sends what is typed in them
-3. `panel`: what a panel is made of, such as its heading and its list
+1. `wording`: words that several panels say, and how a text, a number or a day is read and written
+2. `controls`: fields, buttons and links, what keeps and sends what is typed, and where focus goes
+3. `panel`: a panel's heading, its list, its place on the page, what shows when it breaks, and when it asks the service again
 4. `job`: one job, as every list shows and changes it
 
-A panel's folder imports any of the four, and another panel's only where `PANELS` in `src/components/folders.test.ts` names the two. So you can change a panel knowing only the few folders that it rests on. `account` alone imports them all, and `src/App.tsx` imports `account` and the shared ones. A test may import anything, and stands in the folder of what it tests.
+A panel's folder imports any of the four, and another panel's only where `PANELS` in `src/components/folders.test.ts` ties the two. A tie goes to a folder above in that list, so no two rest on each other, and you can change a panel knowing only the few folders that it rests on. A new panel's folder is added there too, with an empty list. `account` alone imports them all, and `src/App.tsx` imports `account` and the shared ones. A test may import anything, and stands in the folder of what it tests.
 
-`folders.test.ts` holds this rule. When it fails, its message names the file, what it imports, and what to do. Move the code before you think of adding to `PANELS`.
+`folders.test.ts` holds this rule. When it fails, its message says what is wrong and what to do. Move the code before you think of adding a tie to `PANELS`.
 
 ## The steps for getting a key
 
