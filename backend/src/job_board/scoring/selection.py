@@ -48,15 +48,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.job_search.search import Outside, search_for
 from job_board.models import DroppedPosting
-from job_board.postings.duplicates import asked_for_first, one_board_each
-from job_board.postings.pasted import pasted_postings
+from job_board.postings.duplicates import one_board_each
+from job_board.postings.head import PostingHead
+from job_board.postings.left_to_rate import left_to_rate
 from job_board.postings.reading import ChosenPosting, whole_postings
 from job_board.profiles import Profile
-from job_board.scoring.people import unscored_postings
 from job_board.title_filters.checks import (
     Check,
     Drop,
-    PostingHead,
     Seeker,
     by_language,
     by_level,
@@ -74,16 +73,6 @@ class Selection:
 
     postings: Sequence[ChosenPosting]
     outside: Counter[Outside]
-
-
-@dataclass(frozen=True)
-class OpenPosting(PostingHead):
-    """A posting still to be rated: what the checks read, then what the choice of a board does."""
-
-    job_key: str
-    source: str
-    board: str
-    fresh: bool
 
 
 @dataclass(frozen=True)
@@ -107,22 +96,6 @@ def drops_among(seeker: Seeker, postings: Iterable[PostingHead]) -> dict[int, Dr
                 drops[posting.id] = drop
                 break
     return drops
-
-
-async def left_to_rate(
-    session: AsyncSession, person_id: int
-) -> tuple[list[OpenPosting], list[OpenPosting]]:
-    """The postings the person pasted that are to be rated, then those to be judged.
-
-    Between them, every open posting left to rate for the person but the twins
-    of the pasted ones. Each list is newest first.
-    """
-    left = [OpenPosting(*row) for row in await unscored_postings(session, person_id)]
-    named = await pasted_postings(session, person_id)
-    return asked_for_first(
-        (head for head in left if head.id in named),
-        (head for head in left if head.id not in named),
-    )
 
 
 def within_search[Head: PostingHead](

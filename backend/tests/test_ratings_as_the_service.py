@@ -25,11 +25,11 @@ from job_board.evaluation import command as evaluation_command
 from job_board.evaluation.ratings.labeled_set import INVENTED
 from job_board.functions import scoring as scoring_function
 from job_board.models import PastedLink, Posting, SettingsBoard
+from job_board.postings.head import PostingHead
 from job_board.postings.reading import ChosenPosting
 from job_board.providers import anthropic
 from job_board.scoring import command as scoring_command
 from job_board.scoring.batch import score_person
-from job_board.title_filters.checks import PostingHead
 from job_board.title_filters.own_words import save_words
 
 KEY = f"sk-ant-api03-{secrets.token_urlsafe(48)}"

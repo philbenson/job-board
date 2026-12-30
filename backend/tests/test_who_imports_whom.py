@@ -47,7 +47,7 @@ SHARED: Order = {
     "model_key": ["models", "providers", "settings", "table_codes"],
     # What the service is about.
     "titles": ["text"],
-    "postings": ["models", "text"],
+    "postings": ["models", "text", "titles"],
     "profile_sections": ["text"],
     "profiles": ["models", "profile_sections"],
     "resumes": ["models", "table_codes", "text"],

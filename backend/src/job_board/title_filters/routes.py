@@ -27,10 +27,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.models import DroppedPosting, Person, Posting
 from job_board.postings.duplicates import shown_among
+from job_board.postings.head import PostingHead
+from job_board.postings.left_to_rate import left_to_rate
 from job_board.profiles import read_profile
-from job_board.scoring.selection import drops_among, left_to_rate, within_search
+from job_board.scoring.selection import drops_among, within_search
 from job_board.table_codes import DropKind
-from job_board.title_filters.checks import Drop, PostingHead, Seeker
+from job_board.title_filters.checks import Drop, Seeker
 from job_board.title_filters.own_words import FilterWords, save_words, stored_words
 from job_board.title_filters.preview_turns import PreviewBusy, PreviewTurns
 from job_board.web.recognized_refusals import CHECKING_BUSY, TitleCheckBusy
