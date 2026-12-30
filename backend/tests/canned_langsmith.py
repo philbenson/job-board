@@ -1,10 +1,8 @@
-"""A local HTTP server that keeps data sets and takes traces as LangSmith's API does.
+"""A local HTTP server that keeps data sets and takes traces as LangSmith's API does, for the real
+client to be pointed at.
 
-The real client is pointed at it, so the tests drive what the client really
-sends while no request leaves the machine. It takes runs in plain batches, with
-each mark posted alone, or, told to say so, both together as the parts of one
-multipart request. It never offers the compressed form, so every request it
-receives can be read.
+It takes runs in plain batches, with each mark posted alone, or, with ``multipart``, both as the
+parts of one request. It never offers the compressed form, so every request it receives can be read.
 """
 
 import json
@@ -54,11 +52,9 @@ class Received:
 
 @dataclass
 class CannedLangSmith:
-    """Its data sets and examples outlive a run, as an account's do."""
-
     url: str = ""
-    multipart: bool = False  # whether it offers to take runs and marks as multipart
-    # (method, path) to status. Marks are refused under /feedback however they come.
+    multipart: bool = False
+    # (method, path) to status. A refusal of /feedback refuses the marks of a multipart request too.
     refuse: dict[tuple[str, str], int] = field(default_factory=dict)
     received: list[Received] = field(default_factory=list)
     data_sets: dict[str, dict[str, Any]] = field(default_factory=dict)
@@ -177,12 +173,12 @@ def canned_langsmith() -> Iterator[CannedLangSmith]:
         do_GET = do_POST = do_PATCH = do_DELETE = _answer
 
         def log_message(self, format: str, *args: Any) -> None:
-            pass  # the test's own output stays readable
+            pass
 
     server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     server.daemon_threads = True
     canned.url = f"http://127.0.0.1:{server.server_address[1]}"
-    # Its own wait is half a second, which each test would then spend on stopping it.
+    # The default wait is half a second, which each test would spend on stopping the server.
     waits = {"poll_interval": 0.01}
     thread = threading.Thread(target=server.serve_forever, kwargs=waits, daemon=True)
     thread.start()

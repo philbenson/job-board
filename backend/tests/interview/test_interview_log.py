@@ -14,9 +14,8 @@ from scripted_model import calling
 
 from job_board.logging_setup import LOGGER_NAME
 
-# Sentinels: none of them may reach a log line.
 ANSWER_SENTINEL = "answer-sentinel-9b2e"
-PROFILE_SENTINEL = "profile-sentinel-7c41"  # in the profile as stored before the start
+PROFILE_SENTINEL = "profile-sentinel-7c41"  # in the profile before the start
 SAVED_SENTINEL = "saved-sentinel-e86b"  # in the profile as the interviewer's tool saves it
 
 
@@ -45,9 +44,9 @@ async def test_no_log_line_quotes_the_resume_an_answer_the_profile_or_a_reply(
 
     assert (await read(service, ready))["failure"] == "unexpected"
     profile = await service.client.get("/profile", headers=headers)
-    assert profile.json()["own_rules"] == saved_rules  # the tool's save ran before the failure
+    assert profile.json()["own_rules"] == saved_rules  # the save ran before the failure
     logged = caplog.text
-    assert "RuntimeError" in logged  # the failure is logged, by its type's name
+    assert "RuntimeError" in logged
     sentinels = (RESUME_SENTINEL, ANSWER_SENTINEL, PROFILE_SENTINEL, SAVED_SENTINEL, REPLY_SENTINEL)
     assert [sentinel for sentinel in sentinels if sentinel in logged] == []
 
@@ -56,7 +55,7 @@ async def test_a_failure_anthropic_gave_is_logged_by_its_code_and_never_its_mess
     service: Service, ready: Someone, caplog: pytest.LogCaptureFixture
 ) -> None:
     caplog.set_level(logging.DEBUG)
-    # The service sets its own loggers to info, which would drop their debug lines unread.
+    # Both levels, as above.
     caplog.set_level(logging.DEBUG, logger=LOGGER_NAME)
     said = f"overloaded while reading {RESUME_SENTINEL} and {REPLY_SENTINEL}"
     service.script(status_error(500, said))

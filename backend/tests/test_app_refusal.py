@@ -1,5 +1,3 @@
-"""The web service refuses to start while a setting could carry a person's text out."""
-
 import logging
 
 import pytest
@@ -9,8 +7,7 @@ from job_board.app import create_app
 from job_board.environment_refusal import RefusedEnvironment
 from job_board.logging_setup import LOGGER_NAME
 
-# Each setting with a value the refusal reads as on, spelled so that a message
-# repeating the value would show it.
+# Each value is one the refusal reads as on, spelled so that a message repeating it would show.
 REFUSED = [
     ("LANGSMITH_TRACING_V2", "TRUE"),
     ("LANGCHAIN_TRACING_V2", "Yes"),

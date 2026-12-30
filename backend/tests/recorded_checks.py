@@ -21,8 +21,6 @@ MODEL = {
 
 
 class Recorder:
-    """Answers every request alike and keeps each one it was sent."""
-
     def __init__(self, answer: Callable[[], httpx2.Response]) -> None:
         self.answer = answer
         self.requests: list[httpx2.Request] = []

@@ -30,7 +30,7 @@ from job_board.tailoring.runs import write_resume
     ("answered", "text", "failure"),
     [
         (lambda canned: canned.said(json.dumps(DRAFT)), AS_TEXT, None),
-        # A client that mends what was cut off makes a resume of this.
+        # A client that mends what was cut off would make a resume of this.
         (
             lambda canned: canned.cut_off('{"contact": [1], "sections": [{"heading"'),
             None,

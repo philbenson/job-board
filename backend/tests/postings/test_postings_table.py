@@ -48,12 +48,9 @@ def add_posting(connection: Connection, **given: object) -> int:
     return posting_id
 
 
-# The move, up and down
-
-
 @pytest.fixture
 def before_several_sources(database_url: str, monkeypatch: pytest.MonkeyPatch) -> Config:
-    """The test's own database, one revision before the move, holding Greenhouse rows."""
+    """One revision before the move, holding Greenhouse rows."""
     monkeypatch.setenv("DATABASE_URL", database_url)
     config = Config(ALEMBIC_INI)
     revision = ScriptDirectory.from_config(config).get_revision(SEVERAL_SOURCES)
@@ -137,9 +134,6 @@ def test_a_posting_outlives_the_level_tag_and_expiry_columns_going_and_coming_ba
     engine.dispose()
 
 
-# The tables' own rules
-
-
 @pytest.mark.parametrize("workplace", ["remote", "hybrid", "on-site", None])
 def test_the_table_takes_each_workplace(migrated_database_url: str, workplace: str | None) -> None:
     engine = create_engine(migrated_database_url)
@@ -169,9 +163,6 @@ def test_a_posting_keeps_the_sources_level_tag_and_when_it_expires(
         ).all()
     assert sorted(map(tuple, rows)) == [(told, "Senior", expires), (untold, None, None)]
     engine.dispose()
-
-
-# The key two postings of one job share
 
 
 def job_key(connection: Connection, **given: object) -> str:

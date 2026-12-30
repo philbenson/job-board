@@ -82,7 +82,8 @@ async def test_maps_each_answer_to_its_outcome(
     key = fake_key()
     recorder = Recorder(answer)
 
-    # A service built earlier in the run sets its own loggers to info, dropping their debug lines.
+    # Both levels, since a service built earlier in the run sets its own loggers to info, which
+    # drops their debug lines.
     with caplog.at_level(logging.DEBUG), caplog.at_level(logging.DEBUG, logger=LOGGER_NAME):
         assert await run_check(key, recorder) == outcome
 
@@ -96,7 +97,7 @@ async def test_warns_the_operator_when_the_model_is_not_found(
 ) -> None:
     recorder = Recorder(lambda: error(404, "not_found_error"))
 
-    # A service built earlier in the run sets its own loggers to info, dropping their debug lines.
+    # Both levels, as above.
     with caplog.at_level(logging.DEBUG), caplog.at_level(logging.DEBUG, logger=LOGGER_NAME):
         assert await run_check(fake_key(), recorder) == "model-not-found"
 
@@ -104,7 +105,7 @@ async def test_warns_the_operator_when_the_model_is_not_found(
     assert record.levelno == logging.WARNING
     assert "404" in record.getMessage()
     assert "NotFoundError" in record.getMessage()
-    assert "refused in a test" not in caplog.text  # the exception's message is never logged
+    assert "refused in a test" not in caplog.text
 
 
 @pytest.mark.parametrize("failure", FAILURES.values(), ids=FAILURES.keys())
@@ -119,7 +120,7 @@ async def test_is_unavailable_when_anthropic_cannot_be_reached(
         attempts += 1
         raise failure
 
-    # A service built earlier in the run sets its own loggers to info, dropping their debug lines.
+    # Both levels, as above.
     with caplog.at_level(logging.DEBUG), caplog.at_level(logging.DEBUG, logger=LOGGER_NAME):
         assert await run_check(key, fail) == "unavailable"
 

@@ -1,6 +1,6 @@
 """``DELETE /me``: what it answers, and what comes of other work of the person's beside it.
 
-What the deletion must reach, table by table, is ``test_deletion_reach.py``.
+``test_deletion_reach.py`` holds what the deletion must reach.
 """
 
 import asyncio
@@ -42,7 +42,7 @@ async def service(migrated_database_url: str) -> AsyncIterator[Service]:
 
 @pytest.fixture
 def left_boards(migrated_database_url: str) -> Iterator[Callable[[], dict[tuple[str, str], Any]]]:
-    """The boards kept without their people, by source and board; emptied after the test."""
+    """The boards kept without their people; emptied after the test."""
 
     def read() -> dict[tuple[str, str], Any]:
         rows = run(migrated_database_url, "SELECT source, board, left_at FROM left_boards")
@@ -87,7 +87,7 @@ async def test_removes_the_person_and_their_resume_and_a_second_press_is_no_erro
 async def test_a_deletion_is_logged_by_the_persons_number_alone(
     service: Service, someone: Someone, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """The one way to know whom to delete again in a database put back from a backup."""
+    """The log is the one way to know whom to delete again in a database put back from a backup."""
     caplog.set_level("INFO", LOGGER_NAME)
     await service.client.get("/me", headers=someone.headers)
     number = someone.person_id()
@@ -107,7 +107,7 @@ async def test_needs_sign_in(service: Service) -> None:
 async def test_a_resume_being_replaced_as_the_person_goes_is_waited_for(
     service: Service, someone: Someone
 ) -> None:
-    """The upload replaces a row, so it holds no lock on the person, only on that row."""
+    """The upload replaces a row, so it locks only that row and not the person."""
     await upload(service, someone)
     with another_connection(someone.database_url) as uploading:
         uploading.execute(
@@ -155,9 +155,9 @@ async def test_a_deadlock_with_an_interviews_pruning_is_one_of_the_tries(
     prunings: list[asyncio.Task[None]] = []
 
     async def prune(begun: asyncio.Event) -> None:
-        """Delete from the saver's tables in its pruning's order, the reverse of the cascade's."""
+        """Deletes from the saver's tables in its pruning's order, the reverse of the cascade's."""
         with another_connection(someone.database_url) as saver:
-            # The deletion waits first and is ended first, as long as this one is slow to look.
+            # The deletion looks for a deadlock first, and so is the one ended.
             saver.execute(text("SET LOCAL deadlock_timeout = '10s'"))
             writes, steps = (
                 text(f"DELETE FROM {table} WHERE thread_id = :thread").bindparams(thread=thread)
@@ -221,7 +221,7 @@ def give_an_interview(person: Someone) -> str:
 
 
 def paste(person: Someone, board: str, removed: str | None = None) -> None:
-    """A link of the person's to a job on the board, removed at that moment if one is given."""
+    """A link of the person's to a job on the board, removed at ``removed`` if that is given."""
     run(
         person.database_url,
         "INSERT INTO pasted_links (person_id, source, board, external_id, removed_at) "
@@ -233,12 +233,11 @@ def paste(person: Someone, board: str, removed: str | None = None) -> None:
 
 
 def end_of_the_day(moment: datetime) -> datetime:
-    """The midnight, in UTC, that ends the day the moment is in."""
     return datetime.combine(moment.astimezone(UTC).date() + timedelta(days=1), time.min, UTC)
 
 
 async def leave(service: Service, *people: Someone) -> set[datetime]:
-    """Delete each one's data. Gives the end of that day, or of both when midnight passes."""
+    """Gives the end of that day, in UTC, or of both when midnight passes."""
     database_url = people[0].database_url
     (before,) = run(database_url, "SELECT now() AS moment")
     for person in people:

@@ -38,8 +38,7 @@ def statements_sent(holding: str = "") -> Iterator[list[Sent]]:
 async def pages_read(engine: AsyncEngine, sent: Sent) -> int:
     """The pages of 8 kB that PostgreSQL goes through to answer a statement, asked again now.
 
-    One that is read twice is counted twice, and it makes no difference whether
-    it was in memory already.
+    One read twice counts twice, whether or not it was in memory already.
     """
     async with engine.connect() as connection:
         [[plan]] = await connection.exec_driver_sql(

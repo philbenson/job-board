@@ -1,5 +1,3 @@
-"""The table of the questions a person asked about their leads."""
-
 from typing import Any
 
 import pytest

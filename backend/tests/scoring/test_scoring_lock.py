@@ -1,5 +1,3 @@
-"""The lock that keeps two batches of one person apart, and what a batch does without it."""
-
 import logging
 from contextlib import nullcontext
 
@@ -126,7 +124,7 @@ async def test_a_session_that_does_not_hold_the_lock_asks_for_no_rating(
     fake = Fake(GOOD)
     async with engine.connect() as holder, engine.connect() as another:
         await holder.execute(TRY_LOCK, {"lock_class": LOCK_CLASS, "id": person})
-        # Private names, since `score_person` opens the lock's session itself and takes none.
+        # Private names, as above.
         with pytest.raises(batch._Stopped, match="lost-the-lock"):  # noqa: SLF001 (caught in batch)
             await batch._rate_batch(  # noqa: SLF001 (given the session)
                 another,

@@ -72,10 +72,7 @@ async def add_posting(
     workplace: str | None = None,
     named: bool = True,
 ) -> int:
-    """An open posting, published this many days after the start.
-
-    ``named`` says whether the settings name its board.
-    """
+    """Published ``day`` days after the start; ``named``: the settings name its board."""
     rows = await run(
         engine,
         "WITH named AS (INSERT INTO settings_boards (source, board) "
@@ -354,7 +351,6 @@ async def test_a_pasted_posting_comes_first_whatever_its_title_says(engine: Asyn
 
     assert await select(engine, person) == [kept, sales, newest]
     assert await dropped(engine, person) == {}
-    # It takes a place in the batch like any other.
     assert await select(engine, person, limit=2) == [kept, sales]
 
 
@@ -588,7 +584,8 @@ async def test_a_job_rated_by_a_link_taken_back_since_is_not_paid_for_again(
 async def test_more_drops_than_one_statement_can_carry_are_all_recorded(
     engine: AsyncEngine,
 ) -> None:
-    # PostgreSQL takes at most 65,535 parameters in one statement.
+    # Each drop is four values, so these are 68,000 in all. PostgreSQL takes at most 65,535
+    # parameters in one statement.
     many = 17_000
     person = await add_person(engine, "sales")
     await run(

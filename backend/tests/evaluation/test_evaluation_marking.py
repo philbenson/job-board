@@ -13,7 +13,6 @@ def outcome(expected: Expected, found: Found, *, given: bool = True) -> Outcome:
 @pytest.mark.parametrize(
     ("expected", "found", "is_marked"),
     [
-        # Names and numbers, exactly.
         ("boston", "boston", "right"),
         ("boston", "salem", "wrong"),
         (0, 0, "right"),
@@ -23,7 +22,6 @@ def outcome(expected: Expected, found: Found, *, given: bool = True) -> Outcome:
         (4, None, "missing"),
         (None, None, "right"),
         (None, 4, "guess"),
-        # Lists, as sets.
         (frozenset({"a", "b"}), frozenset({"b", "a"}), "right"),
         (frozenset({"a", "b"}), frozenset({"a"}), "wrong"),
         (frozenset({"a", "b"}), frozenset({"a", "c"}), "wrong"),

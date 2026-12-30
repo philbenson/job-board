@@ -22,8 +22,7 @@ from job_board.providers.anthropic import MODEL as CHECK_MODEL
 
 RESUME = "Staff engineer at Example Co since 2019, writing Python and Go."
 GAPS = {"apply_with": ["Kubernetes"], "trade_offs": []}
-# A conversation as the graph keeps it: the opener, a question, the service's
-# notice and the answer that follows it.
+# As the graph keeps one: the opener, a question, the service's notice and the answer to it.
 CONVERSATION: list[BaseMessage] = [
     opening_message('{"target_titles": []}'),
     AIMessage("Which titles are you after?"),

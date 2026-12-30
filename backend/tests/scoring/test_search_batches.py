@@ -1,7 +1,7 @@
 """A whole batch for each made-up person: only what their search reaches is sent to the model.
 
-The model is a fake that keeps what it is sent. Each test starts from empty
-tables in this module's own database, since a batch reads every open posting.
+Each test starts from empty tables in this module's own database, since a batch reads every open
+posting.
 """
 
 import base64

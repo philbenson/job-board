@@ -11,9 +11,9 @@ CALL_ID = "call_canned"
 # Each reply has a name of its own, as OpenAI's do: a conversation that is kept takes
 # two of one name for one.
 _NUMBERS = count(1)
-# What the model thought, as OpenAI hands it over to be brought back, and to nobody to read.
+# What the model thought, for OpenAI alone to read: it is handed over to be sent back.
 SEALED = "sealed by OpenAI"
-# Four counts that all differ, so none can stand in another's place unseen.
+# Counts that all differ, so none can stand in another's place unseen.
 REPORTED = {
     "input_tokens": 1337,
     "input_tokens_details": {"cached_tokens": 1100, "cache_write_tokens": 230},
@@ -33,7 +33,7 @@ def reasoning() -> dict[str, Any]:
 
 
 def response(*output: dict[str, Any], **changes: Any) -> Reply:
-    """A reply holding ``output``, after the reasoning every reply of this model opens with."""
+    """A reply holding ``output``, after the reasoning that opens every reply of this model."""
     return Reply(
         200,
         {
@@ -74,14 +74,12 @@ def said(text: str) -> Reply:
 
 
 def cut_off(text: str) -> Reply:
-    """A reply that reached the token limit, with what it had written by then."""
     reply = said(text)
     reply.body.update(status="incomplete", incomplete_details={"reason": "max_output_tokens"})
     return reply
 
 
 def filtered(text: str) -> Reply:
-    """A reply that OpenAI's content filter ended."""
     reply = said(text)
     reply.body.update(status="incomplete", incomplete_details={"reason": "content_filter"})
     return reply
@@ -92,7 +90,6 @@ def declined() -> Reply:
 
 
 def calling(name: str, arguments: str) -> Reply:
-    """A reply calling the tool ``name`` with ``arguments``, which are JSON in a text."""
     return response(
         {
             "id": "fc_canned",

@@ -11,9 +11,9 @@ from sqlalchemy import create_engine
 from job_board.models import Base
 
 
-# Beside alembic check, which never compares a partial index's WHERE or a check
-# constraint's expression, and skips server defaults, identity kinds and generated
-# columns' expressions because migrations/env.py leaves compare_server_default off.
+# Needed beside alembic check, which never compares a partial index's WHERE or a check constraint's
+# expression, and skips server defaults, identity kinds and generated columns' expressions because
+# migrations/env.py leaves compare_server_default off.
 def test_the_models_and_the_migrations_build_the_same_catalog(migrated_database_url: str) -> None:
     with per_run_database(server_url()) as models_database_url:
         engine = create_engine(models_database_url)

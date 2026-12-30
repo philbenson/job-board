@@ -49,7 +49,7 @@ class Fake:
 
 
 class ByCompany(Fake):
-    """A model factory whose answer is the company's own, or a good rating of any other's."""
+    """Gives a company its own answer, and any other a good rating."""
 
     def __init__(self, **replies: Exception) -> None:
         super().__init__(GOOD)

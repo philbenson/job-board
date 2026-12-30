@@ -1,7 +1,7 @@
 """An interview on the graph itself, driven one step at a time, with no service around it.
 
-Each person has an interview row holding a live claim, and is removed after the test with
-every step the saver kept of it.
+Each person has an interview row holding a live claim, and is removed after the test with every step
+the saver kept.
 """
 
 import secrets
@@ -74,12 +74,11 @@ async def pool(migrated_database_url: str) -> AsyncIterator[SaverPool]:
 
 @pytest.fixture
 async def graph(pool: SaverPool) -> InterviewGraph:
-    # The saver takes the running loop when it is built.
+    # The saver takes the running loop when it is built, so this fixture is async.
     return build_interview_graph(interview_saver(pool))
 
 
 async def add_interviewee(engine: AsyncEngine) -> Interviewee:
-    """A person whose interview row holds a live claim, by a run of this test's."""
     who = Interviewee(0, str(uuid.uuid4()), str(uuid.uuid4()))
     async with engine.begin() as connection:
         person: int = (
@@ -99,7 +98,6 @@ async def add_interviewee(engine: AsyncEngine) -> Interviewee:
 
 
 async def save_key(engine: AsyncEngine, who: Interviewee, sealed: bytes) -> SavedKey:
-    """The person's key from now on, in place of any other."""
     async with engine.begin() as connection:
         await connection.execute(
             text("DELETE FROM model_keys WHERE person_id = :id"), {"id": who.person_id}
@@ -136,8 +134,6 @@ async def someone_else(engine: AsyncEngine) -> AsyncIterator[Interviewee]:
 
 @dataclass
 class Run:
-    """One interview driven the way the service drives it, one invocation at a time."""
-
     graph: InterviewGraph
     who: Interviewee
     model: ScriptedModel

@@ -1,8 +1,9 @@
-"""The evaluation's shared modules load nothing of interviews, by themselves or through another.
+"""The evaluation's shared modules load nothing of interviews, by themselves or through another, so
+another part of the service can be measured with them.
 
-So another part of the service can be measured with them. Of the evaluation they load each
-other and no more, since most of its other modules are of interviews without the word in their
-names. An import inside a function is not seen here, since nothing calls one.
+Of the evaluation they load each other and no more, since most of its other modules are of
+interviews without the word in their names. An import inside a function is not seen here, since
+nothing calls one.
 """
 
 import subprocess
@@ -22,7 +23,7 @@ for name in sys.argv[1:]:
 
 
 def test_the_shared_modules_load_nothing_of_interviews() -> None:
-    """One process loads them in turn, so the first line with more names who brought it in."""
+    """One process loads them in turn, so the first line that names more says who brought it in."""
     loaded = subprocess.run(
         [sys.executable, "-c", LOADED, *SHARED], capture_output=True, text=True, check=True
     )

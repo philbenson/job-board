@@ -53,7 +53,7 @@ async def test_a_statement_that_fails_says_where_and_none_of_its_values(
 ) -> None:
     engine = make_engine(module_database_url)
     try:
-        async with engine.connect() as connection:  # what it writes is never committed
+        async with engine.connect() as connection:  # never committed
             await connection.execute(
                 text("INSERT INTO people (clerk_user_id) VALUES (:word)"), {"word": WORD}
             )

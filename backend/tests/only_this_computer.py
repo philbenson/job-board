@@ -1,11 +1,11 @@
 """Keeps the tests on this computer.
 
-A look-up of any other computer, or a connection to one, is refused and written
-down. The refusal alone would not do: the service answers one as it answers a
-company that is down, so a test that expects a failure passes on it.
+A look-up of any other computer, or a connection to one, is refused and written down. The refusal
+alone would not do: the service answers it as it answers a company that is down, so a test that
+expects a failure would pass on it.
 
-It is an audit hook of Python's, which a test cannot take off, and which sees
-what a library written in C asks through Python's sockets. What it does not see:
+It is an audit hook of Python's, which a test cannot take off, and which sees what a library written
+in C asks through Python's sockets. It does not see:
 
 - a connection the PostgreSQL driver makes to a number, by its own C library;
 - a look-up by ``socket.gethostbyaddr`` or ``socket.getnameinfo``;
@@ -35,7 +35,7 @@ def refuse_every_other_computer(but: str | None = None) -> None:
     """
     allowed = set()
     if but is not None and not _is_this_computer(but):
-        with suppress(OSError):  # one that is not found is told of when it is used
+        with suppress(OSError):  # one that is not found fails when it is used
             allowed = {but, *(str(found[4][0]) for found in socket.getaddrinfo(but, None))}
 
     def refuse(event: str, given: tuple[object, ...]) -> None:

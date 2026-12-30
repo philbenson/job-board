@@ -1,7 +1,6 @@
 """The service's environment, which holds its secrets, is out of its children's reach.
 
-Each case runs in processes of its own, since a process that has closed its
-memory cannot be told apart from the tests' own afterwards.
+What closes a memory for real runs in processes of its own, or the tests' own would stay closed.
 """
 
 import ctypes

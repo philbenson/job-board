@@ -239,7 +239,7 @@ def test_refuses_an_encryption_key_that_is_not_32_bytes_of_base64_without_repeat
         make_settings(model_key_encryption_key=value)
     message = str(raised.value)
     assert "MODEL_KEY_ENCRYPTION_KEY must be" in message
-    assert "secrets.token_bytes(32)" in message  # says how to make one
+    assert "secrets.token_bytes(32)" in message
     if value:
         assert value not in message
 

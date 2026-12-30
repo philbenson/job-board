@@ -29,7 +29,7 @@ from job_board.providers.anthropic import ANTHROPIC, ANTHROPIC_API
     ("answered", "first_line", "failure"),
     [
         (lambda canned: canned.said(json.dumps(DRAFT)), "You would build the platform.", None),
-        # A client that mends what was cut off makes a brief of this.
+        # A client that mends what was cut off would make a brief of this.
         (lambda canned: canned.cut_off('{"job": ["You would build'), None, "cut-off"),
         (lambda canned: canned.declined(), None, "declined"),
         (lambda canned: canned.said("I would rather talk."), None, "empty-reply"),

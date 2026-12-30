@@ -1,5 +1,3 @@
-"""When a resume may be cut for a job, what it is written from, and what becomes of its changes."""
-
 import asyncio
 import threading
 from collections.abc import AsyncIterator, Iterator
@@ -98,7 +96,7 @@ async def write(sessions: Sessions, reader: Reader, posting: int, **fields: obje
 async def save(
     sessions: Sessions, reader: Reader, posting: int, shown: AsShown, text: str | None
 ) -> AsShown:
-    """Saves their own text, and gives what a page then shows."""
+    """Gives what a page then shows."""
     async with sessions() as session:
         await save_edit(session, reader.id, posting, shown, text)
         await session.commit()
@@ -239,9 +237,6 @@ async def test_it_says_so_too_when_there_is_no_text_they_checked_any_more(
     run(planted.database_url, becomes, p=reader.id)
 
     assert (await standing(sessions, reader, job)).changed
-
-
-# The person's own changes
 
 
 async def test_their_own_text_is_kept_beside_what_was_written_until_they_go_back_to_it(

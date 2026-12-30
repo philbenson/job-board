@@ -1,8 +1,7 @@
 """What the service counts on from a provider, asked of each through its real client.
 
-A provider's own answers are in its own module of canned ones; what each test
-says of them is the same for all. What only one provider does is in a file of
-its own beside this one.
+Each provider's answers are in its module of canned ones. What only one does is in a file of its own
+beside this one.
 """
 
 import asyncio
@@ -54,7 +53,7 @@ async def rated(canned: Canned, *replies: Reply) -> object:
 
 
 def places_of(key: str, sent: Received) -> list[str]:
-    """Where in a request the key is, by the name of each header, and its path or body."""
+    """Where in a request the key is: the name of each header, and its path or body."""
     return [
         *(name for name, value in sent.headers.items() if key in value),
         *(["path"] if key in sent.path else []),
@@ -106,7 +105,7 @@ async def test_a_reply_says_how_it_ended(canned: Canned) -> None:
 
 @every_provider
 def test_a_reply_with_a_broken_call_and_no_whole_one_counts_as_cut_off(canned: Canned) -> None:
-    """Its words alone would read as an answer, or as a question, that the model never gave."""
+    """Its words alone would read as an answer, or a question, that the model never gave."""
     broken = invalid_tool_call(name="save_gaps", args='{"apply_with": ["Ku', id="call_1")
     whole = ToolCall(name="save_gaps", args=GAPS, id="call_2")
     for calls, ending in (([], "cut-off"), ([whole], "whole")):
@@ -187,8 +186,7 @@ async def test_json_that_is_no_reply_has_a_reason_of_its_own_and_its_error_is_lo
         assert str(failure.value).isidentifier()  # the kind of the error, and no word of it
 
 
-# What something in front of a provider's API may answer in its place. It judges the address
-# that asked, and never saw a key.
+# What something in front of a provider's API may answer in its place, never having seen a key.
 NOT_THE_PROVIDERS = (
     Reply(0, {}, {"Content-Type": "text/html"}, raw=b"<html>Access denied.</html>"),
     Reply(0, {}, raw=b""),

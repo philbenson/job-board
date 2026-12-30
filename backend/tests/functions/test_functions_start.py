@@ -146,7 +146,7 @@ def test_an_unreachable_database_is_named_by_kind_alone(
     with pytest.raises(RunFailed) as failure:
         run()
     assert str(failure.value) == said
-    # What Lambda logs of it, whose driver's own text names the server and the user.
+    # What Lambda logs of it, where the driver's own text names the server and the user.
     logged = "".join(traceback.format_exception(failure.value)) + caplog.text
     assert str(closed_port) not in logged and "scorer" not in logged
 

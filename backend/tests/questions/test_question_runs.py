@@ -144,9 +144,6 @@ def warnings(caplog: pytest.LogCaptureFixture) -> list[str]:
     return [record.getMessage() for record in ours if record.levelname != "INFO"]
 
 
-# What a run asks and answers
-
-
 async def test_an_answer_names_leads_a_tool_gave_and_each_request_extends_the_one_before(
     asking: Asking, planted: Planted, reader: Reader
 ) -> None:
@@ -288,9 +285,6 @@ def test_three_replies_at_their_slowest_fit_in_a_run_and_a_dead_one_lets_go_in_n
         assert 3 * call_seconds(provider) + 20 < RUN_SECONDS
     last_write = KEPT_WITHIN_SECONDS + 10  # and what the driver takes to let go of it
     assert RUN_SECONDS + last_write < STALE_AFTER.total_seconds() <= 9 * 60
-
-
-# How a run fails
 
 
 @pytest.mark.parametrize(
@@ -550,9 +544,6 @@ async def test_no_log_line_quotes_the_question_what_was_read_or_a_reply(
     assert KEY not in caplog.text
 
 
-# A model that does all that a posting tells it
-
-
 async def test_a_model_that_obeys_a_posting_reaches_nothing_of_anyone_else_and_changes_nothing(
     asking: Asking, planted: Planted, reader: Reader
 ) -> None:
@@ -591,7 +582,7 @@ async def test_a_model_that_obeys_a_posting_reaches_nothing_of_anyone_else_and_c
     after = every_row(planted.database_url)
     written = {table for table in after if after[table] != before[table]}
     assert written == {"lead_questions", "model_usage"}
-    # Of the address nothing is made: it is words, and the one lead named is their own.
+    # The address stays words, and the one lead named is their own.
     answer = [part.model_dump() for part in last.answer or []]
     assert answer[0] == {"text": f"See {address} and or "}
     assert [part["lead"]["posting_id"] for part in answer[1:]] == [trap]

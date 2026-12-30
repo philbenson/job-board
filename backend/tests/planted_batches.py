@@ -1,7 +1,7 @@
 """People with postings waiting to be rated, and what a batch left of them.
 
-``engine`` empties the tables of its file's own database first, since a batch reads
-every open posting.
+``engine`` first empties the tables of its file's own database, since a batch reads every open
+posting.
 """
 
 import base64
@@ -63,11 +63,10 @@ async def add_person(
     sealed: Callable[[str, int], bytes] | None = None,
     profile_age: timedelta = timedelta(hours=1),
 ) -> int:
-    """A person with this profile document (None: no profile row) and a sealed key.
+    """A person with this profile document, or no profile row when None, and a sealed key.
 
-    The profile was last saved ``profile_age`` ago, by default long enough for dispatch.
-    ``key`` defaults to a fresh one; pass ``sealed`` to seal it some other way.
-    Pass ``key=""`` for a person with no key at all.
+    The profile is by default old enough for dispatch. ``key`` defaults to a fresh one, ``""`` gives
+    no key at all, and ``sealed`` seals it some other way.
     """
     async with engine.begin() as connection:
         person: int = (
@@ -233,7 +232,6 @@ async def unrated_of(engine: AsyncEngine, person: int) -> list[tuple[int, str, b
 
 
 async def a_day_later(engine: AsyncEngine) -> None:
-    """A day goes by for every request that brought no rating."""
     async with engine.begin() as connection:
         await connection.execute(
             text("UPDATE unrated_requests SET asked_at = asked_at - interval '24 hours'")
@@ -241,7 +239,6 @@ async def a_day_later(engine: AsyncEngine) -> None:
 
 
 async def failure_of(engine: AsyncEngine, person: int) -> tuple[str | None, bool]:
-    """The key's failure, and whether its time is set."""
     async with engine.connect() as connection:
         failure, failed_at = (
             await connection.execute(
@@ -268,8 +265,6 @@ async def stop_of(engine: AsyncEngine, person: int) -> tuple[str | None, bool]:
 
 
 def deletes(database_url: str, person: int) -> Callable[[], None]:
-    """Everything kept of the person goes, as when they delete it from the page."""
-
     def delete() -> None:
         sql(database_url, "DELETE FROM people WHERE id = :person", person=person)
 

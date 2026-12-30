@@ -33,19 +33,19 @@ def refusal(text: str) -> tuple[str, str]:
         ("one\r\ntwo\rthree", "one\ntwo\nthree"),
         ("one\r\r\ntwo", "one\n\ntwo"),
         ("a\x00b\x07c\x7fd\x85e\x9ff", "abcdef"),
-        ("left‮right⁦mid⁩", "leftrightmid"),
+        ("left\u202eright\u2066mid\u2069", "leftrightmid"),
         ("half\ud800pair\udfff", "halfpair"),
         ("tab\tand\nline", "tab\tand\nline"),
         ("Café", "Café"),
-        ("e\x00́", "é"),
+        ("e\x00\u0301", "é"),
         ("Cafe\u202e\u0301", "Caf\u00e9"),
         ("Cafe\x07\u0301", "Caf\u00e9"),
         ("end of line \t\nnext", "end of line\nnext"),
         ("one\n\n\n\ntwo", "one\n\ntwo"),
         ("one\n \n\t\n \ntwo", "one\n\ntwo"),
         ("one\n\ntwo", "one\n\ntwo"),
-        ("​﻿ \n\t text ​\n", "text"),
-        ("in​side", "in​side"),
+        ("\u200b\ufeff \n\t text \u200b\n", "text"),
+        ("in\u200bside", "in\u200bside"),
     ],
     ids=[
         "line breaks",
@@ -73,13 +73,13 @@ def test_each_rule_cleans_the_text(raw: str, clean: str) -> None:
 @pytest.mark.parametrize(
     "raw",
     [
-        "e\x00́ and a‮̈",
-        "́ starts with a mark",
+        "e\x00\u0301 and a\u202e\u0308",
+        "\u0301 starts with a mark",
         "a\rb\r",
         "x\t\n\ty\t\n\t",
-        "le⁧ft",
-        "x ​",
-        "a \n \n \n b ​ \n\n\n",
+        "le\u2067ft",
+        "x \u200b",
+        "a \n \n \n b \u200b \n\n\n",
         "\r\n\r\n\r\n",
         "😀 split pair",
         "Å and क़ change under composition",
@@ -91,7 +91,12 @@ def test_cleaning_twice_changes_nothing_more(raw: str) -> None:
 
 
 def test_an_extraction_drops_exactly_the_characters_a_save_refuses() -> None:
-    candidates = [*map(chr, range(0x3000)), *map(chr, range(0xD800, 0xE000)), "﻿", "\U0001f600"]
+    candidates = [
+        *map(chr, range(0x3000)),
+        *map(chr, range(0xD800, 0xE000)),
+        "\ufeff",
+        "\U0001f600",
+    ]
     for character in candidates:
         # Digits around it, which compose with no mark, so only a drop removes it.
         sent = f"12{character}34"
@@ -114,11 +119,11 @@ def test_an_extraction_drops_exactly_the_characters_a_save_refuses() -> None:
             "The resume text cannot contain control characters other than line breaks and tabs",
         ),
         (
-            f"{WORDS}‮",
+            f"{WORDS}\u202e",
             "resume_text_direction_control",
             "The resume text cannot contain text direction controls",
         ),
-        (" ​\n\t́ ", "resume_text_blank", "The resume text cannot be blank"),
+        (" \u200b\n\t\u0301 ", "resume_text_blank", "The resume text cannot be blank"),
         (
             "x" * (MAX_RESUME_TEXT_LENGTH + 1),
             "resume_text_too_long",
@@ -183,7 +188,7 @@ def test_a_cut_with_too_few_letters_left_is_none_found() -> None:
 
 
 def test_a_reading_always_passes_the_save_unchanged() -> None:
-    raw = f"‮{WORDS}\r\n\x00é \t\n\n\n\n" * 400
+    raw = f"\u202e{WORDS}\r\n\x00é \t\n\n\n\n" * 400
     reading = reading_of(cleaned(raw))
     assert reading.text is not None
     assert checked_resume_text(reading.text) == reading.text

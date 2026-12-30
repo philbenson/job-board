@@ -43,7 +43,7 @@ def pages(tmp_path: Path) -> Path:
 
 @asynccontextmanager
 async def browsing(site: Starlette) -> AsyncIterator[httpx.AsyncClient]:
-    """A client of the running site: its lifespan entered, as uvicorn enters it."""
+    """Its lifespan is entered, as uvicorn enters it."""
     async with site.router.lifespan_context(site):
         transport = httpx.ASGITransport(app=site)
         async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:

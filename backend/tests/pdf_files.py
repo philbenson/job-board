@@ -1,7 +1,7 @@
-"""PDF files built for the tests, from raw objects, holding only invented text.
+"""PDF files built for the tests from raw objects, holding only invented text.
 
-Each text page draws its lines in Helvetica, one ``Tj`` a line, top to bottom,
-the way a word processor stores a single column.
+Each text page draws its lines in Helvetica, one ``Tj`` a line, top to bottom, as a word processor
+stores a single column.
 """
 
 import io
@@ -90,23 +90,21 @@ def one_page_many_times(times: int) -> bytes:
 
 
 def image_page() -> bytes:
-    """A page's content that paints one image and draws no text, as a scanned page does."""
+    """A page that paints one image and draws no text, as a scanned page does."""
     return _stream(b"q 612 0 0 792 0 0 cm /Im1 Do Q")
 
 
 def costly_page() -> bytes:
-    """A page's content stream of 640,000 text moves, under 5 MiB, that pypdf
-    spends seconds of processor time walking and finds no text in."""
+    """640,000 text moves, under 5 MiB, that pypdf walks for seconds and finds no text in."""
     return _stream(b"BT /F1 11 Tf 50 780 Td\n" + b"0 0 Td\n" * 640_000 + b"ET")
 
 
 def bomb_page() -> bytes:
-    """A page's content stream that inflates past pypdf's cap."""
+    """A content stream that inflates past pypdf's cap."""
     return _stream(_bomb(), b"/Filter /FlateDecode ")
 
 
 def encrypted(file: bytes, user_password: str) -> bytes:
-    """``file`` encrypted with AES under an owner password and ``user_password``."""
     writer = PdfWriter(clone_from=PdfReader(io.BytesIO(file)))
     writer.encrypt(user_password=user_password, owner_password="owner-only", algorithm="AES-128")
     out = io.BytesIO()

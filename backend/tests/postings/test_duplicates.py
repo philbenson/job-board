@@ -54,8 +54,6 @@ class Listed(NamedTuple):
 
 
 class Jobs:
-    """The postings, people and scores of one test."""
-
     def __init__(self, engine: AsyncEngine) -> None:
         self.engine = engine
 
@@ -82,7 +80,7 @@ class Jobs:
         last_seen: datetime | None = None,
         named: bool = True,
     ) -> int:
-        """A posting first seen at ``seen``, and last seen then too unless said otherwise.
+        """First seen at ``seen``, and last seen then too unless said otherwise.
 
         ``named`` says whether the settings name its board.
         """
@@ -112,7 +110,7 @@ class Jobs:
         )
 
     async def rate(self, person: int, posting: int, score: int | None = 3) -> None:
-        """A rating, or with no score an answer that could not be read."""
+        """With no score, an answer that could not be read."""
         await self._run(
             "INSERT INTO scores (person_id, posting_id, outcome, score, reason, model) VALUES "
             "(:person, :posting, :outcome, :score, :reason, 'a-model') RETURNING id",
@@ -172,7 +170,6 @@ class Jobs:
             return await connection.scalar(read) is not None
 
     async def leads(self, person: int) -> list[tuple[int, int]]:
-        """Each lead's posting and score, best first."""
         rank = lead_rank(DEFAULT_WEIGHTS, pay=None, places=None, now=START)
         async with self.engine.connect() as connection:
             statement = leads_statement(

@@ -33,7 +33,6 @@ class Relay:
         self._away = False
 
     def hang_up(self) -> None:
-        """Closes each connection held, so that what waits on it ends."""
         self._over.set()
 
     @asynccontextmanager

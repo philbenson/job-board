@@ -1,5 +1,3 @@
-"""The tables behind the filters: one list per person, and one drop per person and posting."""
-
 import pytest
 from sqlalchemy import Connection, text
 from sqlalchemy.exc import IntegrityError

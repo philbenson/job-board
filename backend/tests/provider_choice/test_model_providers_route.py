@@ -1,5 +1,3 @@
-"""``GET /model-providers``: whose keys can be saved, their pages, and about their costs."""
-
 from collections.abc import Iterator
 
 import pytest
@@ -67,7 +65,7 @@ async def test_gives_each_provider_with_its_pages_its_model_and_its_likely_costs
         },
         "prices_read_on": "2026-12-24",
     }
-    # What a refusal at the save says is what the page says of one later.
+    # A refusal at the save says what the page says of one later.
     assert answer["providers"][2]["not_permitted_advice"] == GOOGLE.not_permitted_advice != ""
     # Google's documentation makes a key in one place and turns it off in another.
     assert answer["providers"][2]["turn_off_page"] == {

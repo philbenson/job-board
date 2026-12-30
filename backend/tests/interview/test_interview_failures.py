@@ -168,7 +168,7 @@ async def test_an_answer_whose_run_failed_on_arrival_takes_a_retry_and_no_second
     await service.settled()
     assert (await read(service, ready))["entries"] == [
         said("interviewer", FIRST_QUESTION),
-        said("person", ANSWER),  # the answer saved before the failure, sent once
+        said("person", ANSWER),  # saved before the failure, sent once
         said("interviewer", NEXT_QUESTION),
     ]
 

@@ -82,4 +82,4 @@ def test_a_line_of_many_titles_and_no_mark_is_not_read_again_from_each_of_them()
     took = time.perf_counter() - began
 
     assert (lowered, denied) == ({"ba": {frozenset()}, "md": {frozenset()}}, False)
-    assert took < 1  # it takes a hundredth, and a reading from each title takes seconds
+    assert took < 1  # a hundredth; a reading from each title would take seconds

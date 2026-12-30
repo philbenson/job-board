@@ -10,13 +10,13 @@ CHUNK = 64 * 1024
 
 
 def arriving(length: int) -> Request:
-    """A request whose body of ``length`` bytes arrives a chunk at a time, each made as it comes."""
+    """A request whose body of ``length`` bytes arrives a chunk at a time."""
     left = length
 
     async def receive() -> Message:
         nonlocal left
         size = min(CHUNK, left)
-        # Made here, as a server makes each chunk it reads off the socket.
+        # Made as it is asked for, as a server makes each chunk it reads off the socket.
         first = left == length
         chunk = PDF_SIGNATURE + bytes(size - len(PDF_SIGNATURE)) if first else bytes(size)
         left -= size

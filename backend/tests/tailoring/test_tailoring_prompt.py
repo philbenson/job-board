@@ -1,5 +1,3 @@
-"""What the model that tailors a resume is sent, and that no tag inside it closes a block."""
-
 import re
 
 import pytest

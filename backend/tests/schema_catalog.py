@@ -1,14 +1,11 @@
 """What a database's schema holds, read from PostgreSQL's own catalog, to compare it with another's.
 
-One server renders every definition in its canonical form, so most spellings compare
-equal ('{}' and '{}'::jsonb, 'false' and false). A few stay as written, such as
-CURRENT_TIMESTAMP against now(), and differ.
-
-Read: each table's columns (type, collation, nullability, default, identity
-kind and its sequence's options, generated expression), constraints and
-indexes, and each enum type's labels in order.
+One server renders every definition in its canonical form, so most spellings compare equal ('{}' and
+'{}'::jsonb, 'false' and false). A few stay as written, such as CURRENT_TIMESTAMP against now(), and
+differ.
 
 Not read:
+
 - schemas other than public
 - privileges
 - comments
@@ -18,9 +15,8 @@ Not read:
 
 from sqlalchemy import create_engine, text
 
-# What one database holds, keyed by table (or enum type), kind ("column",
-# "constraint", "index" or "enum") and name, each mapped to its definition as
-# the server renders it.
+# Keyed by table (or enum type), kind ("column", "constraint", "index" or "enum") and name, each
+# mapped to its definition as the server renders it.
 type Catalog = dict[tuple[str, str, str], str]
 
 # The migrations' own bookkeeping, which the models never describe.
@@ -28,8 +24,8 @@ MIGRATIONS_TABLE = "alembic_version"
 IDENTITY_KINDS = {"a": "always", "d": "by default"}  # pg_attribute.attidentity
 GENERATED_KINDS = {"s": "stored", "v": "virtual"}  # pg_attribute.attgenerated
 
-# A collation is read only where it differs from its type's default; an
-# identity column's sequence is read by its options, never its name.
+# A collation is read only where it differs from its type's default, and an identity column's
+# sequence by its options, never its name.
 COLUMNS = """
 SELECT t.relname, a.attname, format_type(a.atttypid, a.atttypmod), co.collname,
        a.attnotnull, pg_get_expr(d.adbin, d.adrelid), a.attidentity, a.attgenerated,
@@ -49,9 +45,8 @@ LEFT JOIN pg_sequence s ON a.attidentity <> '' AND s.seqrelid =
 WHERE n.nspname = 'public' AND t.relkind IN ('r', 'p') AND t.relname <> :skipped
   AND a.attnum > 0 AND NOT a.attisdropped
 """
-# PostgreSQL 18 lists each NOT NULL as a constraint too; those are left out,
-# because nullability is already compared on the column and their names are
-# chosen by the server, not by the models or the migrations.
+# PostgreSQL 18 lists each NOT NULL as a constraint too. Those are left out: nullability is compared
+# on the column, and the server chose their names.
 CONSTRAINTS = """
 SELECT t.relname, c.conname, pg_get_constraintdef(c.oid)
 FROM pg_constraint c
@@ -102,7 +97,6 @@ def column_definition(
 
 
 def catalog(database_url: str) -> Catalog:
-    """Every column, constraint and index of the public schema's tables, and its enum types."""
     found: Catalog = {}
     engine = create_engine(database_url)
     with engine.connect() as connection:

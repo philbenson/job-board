@@ -1,8 +1,7 @@
 """A conversation goes on with another key, of the same provider or of another.
 
-Each reply here is one the provider's real client read from a canned answer that
-holds what only its maker can read, and each request is what the real client of
-the provider asked next sent for it.
+Each reply is one the provider's real client read, holding what only its maker can read, and each
+request is what the real client of the provider asked next sent for it.
 """
 
 import json
@@ -100,7 +99,7 @@ async def test_another_providers_replies_go_as_their_words_and_tool_calls_alone(
         assert words in said.replace('\\"', '"')
     for mark in OF_THE_MAKER[maker.provider.code]:
         assert mark not in said
-    assert [calling, asking] == kept  # what is saved of the conversation stays as it was
+    assert [calling, asking] == kept
 
 
 @pytest.mark.parametrize("reader", [ANTHROPICS, GOOGLES], ids=lambda one: one.provider.code)
@@ -172,7 +171,7 @@ async def test_anthropics_replies_go_back_whole_whichever_of_its_keys_made_them(
 
 
 async def with_an_unread_call() -> AIMessage:
-    """A reply whose first call can be read, and whose second one's input is not whole."""
+    """A reply with a call that can be read, and a second whose input is not whole."""
     unread = canned_openai.calling("save_gaps", '{"apply_with": ["Kub')
     whole = canned_openai.calling("save_gaps", json.dumps(GAPS))
     unread.body["output"][-1]["call_id"] = "call_unread"

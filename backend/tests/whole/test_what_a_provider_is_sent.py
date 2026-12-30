@@ -145,7 +145,8 @@ async def engine(module_database_url: str) -> AsyncIterator[AsyncEngine]:
 @each_provider
 async def test_the_scoring(module_database_url: str, engine: AsyncEngine, canned: Canned) -> None:
     provider = canned.provider
-    run(module_database_url, "TRUNCATE postings CASCADE")  # another provider's rated them
+    # Or this person would be given the postings added for another provider too.
+    run(module_database_url, "TRUNCATE postings CASCADE")
     person = await add_person(engine, WHOLE_PROFILE, key=KEY, provider=provider.code)
     await add_posting(engine, workplace="remote", pay="$180,000 - $200,000", level="Senior")
     await add_posting(engine, title="Platform Lead", company=None, content=None)

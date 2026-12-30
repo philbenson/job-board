@@ -22,7 +22,7 @@ A_PDF_TEXT = "\n".join(resume_lines())
 
 
 class Someone:
-    """A person with a session token, whose rows the test removes after."""
+    """A person with a session token, whose row the test removes after, and the resume with it."""
 
     def __init__(self, database_url: str) -> None:
         self.database_url = database_url
@@ -56,7 +56,6 @@ class Someone:
         return row
 
     def check_text(self) -> None:
-        """Mark the text checked, as a save would."""
         run(
             self.database_url,
             "UPDATE resumes SET text = coalesce(text, 'typed in'), text_checked_at = now() "
@@ -65,7 +64,6 @@ class Someone:
         )
 
     def remove(self) -> None:
-        # The resume row goes with the person.
         run(
             self.database_url,
             "DELETE FROM people WHERE clerk_user_id = :user",
@@ -86,8 +84,8 @@ async def service_for(database_url: str) -> AsyncIterator[Service]:
     sessions: list[AsyncSession] = []
 
     async def recorded_session(request: Request) -> AsyncIterator[AsyncSession]:
-        # The session get_session gives, opened here rather than by iterating
-        # get_session, which would leave its session open when a route refuses.
+        # What get_session gives, opened here: to iterate over get_session would leave its session
+        # open when a route refuses.
         async with request.app.state.sessionmaker() as session:
             sessions.append(session)
             yield session

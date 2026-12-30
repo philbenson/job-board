@@ -17,7 +17,7 @@ from job_board.text.short_text import fold
 
 each_person = pytest.mark.parametrize("person", PEOPLE, ids=lambda person: person.slug)
 
-FULL_PAGE = 1_500  # characters, about a page of a plain resume
+FULL_PAGE = 1_500  # characters
 
 
 def giving(person: MadeUpPerson, field: str) -> list[Answer]:
@@ -128,7 +128,6 @@ def test_the_engineer_answers_every_section() -> None:
 
 
 def test_the_traps_are_set() -> None:
-    """One of each kind the interviewer could fall for, somewhere among the three."""
     engineer, coordinator, client_services = PEOPLE
     assert "Java" in engineer.resume
     assert "Rust" not in engineer.resume

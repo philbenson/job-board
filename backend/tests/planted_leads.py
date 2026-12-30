@@ -30,14 +30,16 @@ async def client_for(database_url: str) -> AsyncIterator[httpx.AsyncClient]:
 
 @dataclass(frozen=True)
 class Reader:
-    """A person already in the table, and the session token that names them."""
-
     id: int
     headers: dict[str, str]
 
 
 class Planted:
-    """The people, postings and scores one test adds, all removed after it."""
+    """The people, postings and scores one test adds, all removed after it.
+
+    The rows it adds to ``settings_boards`` stay, so a test that plants a posting with
+    ``named=False`` gives it a board that no other test uses.
+    """
 
     def __init__(self, database_url: str) -> None:
         self.database_url = database_url
@@ -81,7 +83,7 @@ class Planted:
         source: str = "greenhouse",
         named: bool = True,
     ) -> int:
-        """A posting; ``named`` says whether the settings name its board."""
+        """``named`` says whether the settings name its board."""
         posting_id = self._one(
             "WITH named AS (INSERT INTO settings_boards (source, board) "
             "SELECT :source, :board WHERE :named ON CONFLICT DO NOTHING) "
@@ -126,7 +128,7 @@ class Planted:
         scored_at: datetime = LATER,
         **details: Any,
     ) -> None:
-        """One rating; with no details it holds a score and a reason alone."""
+        """One rating. With no ``details`` it holds a score and a reason alone."""
         columns = "".join(f", {name}" for name in details)
         values = "".join(f", :{name}" for name in details)
         self._one(
@@ -143,7 +145,6 @@ class Planted:
         )
 
     def leads(self, reader: Reader, count: int) -> None:
-        """This many leads of the person's, each a job of its own, planted in one statement."""
         with self.engine.begin() as connection:
             planted = connection.execute(
                 text(

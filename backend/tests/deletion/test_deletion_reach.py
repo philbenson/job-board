@@ -1,9 +1,8 @@
 """Deleting a person reaches everything the database holds of theirs.
 
-The tables, their columns and their foreign keys are read from the migrated
-database's own catalog, so what a migration adds is judged here with no model
-naming it. A new table fails until it is either named as shared, or tied to its
-person and planted with a row. A new column of a shared table fails until it is
+The tables, columns and foreign keys are read from the migrated database's own catalog, so what a
+migration adds is judged with no model naming it. A new table fails until it is either named as
+shared, or tied to its person and planted with a row, and a new column of a shared table until it is
 named there. Each failure says which is owed.
 """
 
@@ -20,7 +19,6 @@ SHARED = {
     # Which migrations have run: the service's own, and the interview saver's.
     "alembic_version": {"version_num"},
     "checkpoint_migrations": {"v"},
-    # Each reading of a job board.
     "fetch_runs": {
         "id",
         "source",
@@ -45,7 +43,6 @@ SHARED = {
         "written_answers",
         "long_answers",
     },
-    # The jobs themselves.
     "postings": {
         "id",
         "source",
@@ -87,7 +84,7 @@ class ForeignKey:
     table: str
     refers_to: str
     cascades: bool
-    always_set: bool  # every column of it is declared never null
+    always_set: bool  # every column of it is NOT NULL
 
 
 def foreign_keys_of(database_url: str) -> list[ForeignKey]:
@@ -103,7 +100,7 @@ def foreign_keys_of(database_url: str) -> list[ForeignKey]:
 
 
 def gone_with_a_person(keys: list[ForeignKey]) -> set[str]:
-    """Every table whose rows all go when their person's row does, that row's own included."""
+    """Every table whose rows all go when their person's row does, ``people`` included."""
     tied = {(key.table, key.refers_to) for key in keys if key.cascades and key.always_set}
     gone = {"people"}
     while more := {table for table, refers_to in tied if refers_to in gone} - gone:
@@ -123,7 +120,7 @@ def test_everything_kept_is_shared_or_goes_with_its_person(module_database_url: 
         "A table in SHARED refers to one that is deleted with a person. " + A_NEW_COLUMN
     )
     assert {table: columns[table] for table in SHARED} == SHARED, A_NEW_COLUMN
-    # Any other kind of key between a person's tables would refuse the deletion, or leave a row.
+    # Any other kind of key would refuse the deletion, or leave a row.
     assert [
         key.name for key in keys if key.table in gone and key.refers_to in gone and not key.cascades
     ] == [], "Every foreign key from one table of a person's to another must be ON DELETE CASCADE"

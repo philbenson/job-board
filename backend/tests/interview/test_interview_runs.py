@@ -173,7 +173,7 @@ async def test_a_stale_claim_is_taken_over_and_the_run_that_held_it_stops_keepin
         quiet_ended.set()
 
     monkeypatch.setattr(runs, "release_claim", released)
-    quiet.released.set()  # the quiet run first, so its release meets the claim that took over
+    quiet.released.set()  # first, so its release meets the claim that took over
     await quiet_ended.wait()
     row = interview_row(ready)
     assert (row.run_id, row.failure) == (taken, None)
@@ -347,7 +347,7 @@ def test_a_claim_goes_stale_only_after_the_longest_model_call_and_a_tool_step() 
 
 
 def number_in(name: str, setting: str) -> int:
-    """The number a file at the root of the repository gives a setting."""
+    """The number that a file at the root of the repository gives a setting."""
     [number] = re.findall(rf"{setting} (\d+)", (REPOSITORY / name).read_text())
     return int(number)
 

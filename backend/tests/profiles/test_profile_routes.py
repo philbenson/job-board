@@ -95,7 +95,7 @@ async def test_a_kept_profile_that_no_longer_reads_is_logged_without_its_words(
     someone: Someone, migrated_database_url: str
 ) -> None:
     async with client_for(migrated_database_url) as client:
-        await client.get("/me", headers=someone.headers)  # adds the person's row
+        await client.get("/me", headers=someone.headers)
         run(
             migrated_database_url,
             "INSERT INTO profiles (person_id, document) VALUES (:person, CAST(:kept AS jsonb))",
@@ -108,7 +108,7 @@ async def test_a_kept_profile_that_no_longer_reads_is_logged_without_its_words(
     logged = "".join(traceback.format_exception(failure.value))
     assert "Zanzibar" not in logged
     assert "61234" not in logged
-    assert "in stored_profile" in logged  # where it was read
+    assert "in stored_profile" in logged
     assert "own_rules.rules (list_type)" in str(failure.value)
 
 
@@ -127,8 +127,8 @@ async def test_each_person_reads_and_saves_only_their_own_profile(
         )
         mine = await client.get("/profile", headers=someone.headers)
         theirs = await client.get("/profile", headers=someone_else.headers)
-        # The third person has saved nothing while two rows exist, so a read
-        # that lost its filter answers them someone else's titles.
+        # Saved nothing, while two rows exist: a read without its filter would answer someone
+        # else's.
         none_yet = await client.get("/profile", headers=a_third_person.headers)
 
     assert mine.json() == {**NEW_PROFILE, "target_titles": ["Mine, again"]}
@@ -179,7 +179,7 @@ async def test_saving_an_empty_list_clears_the_titles(
         ("   ", "A target title cannot be blank"),
         ("Quoted " + "x" * 100, "A target title can be at most 100 characters"),
         ("Quoted\tanalyst", "A target title cannot contain control characters"),
-        ("‮Quoted", "A target title cannot contain text direction controls"),
+        ("\u202eQuoted", "A target title cannot contain text direction controls"),
     ],
     ids=["blank", "too long", "a control character", "a direction control"],
 )
@@ -195,7 +195,6 @@ async def test_refuses_a_title_breaking_a_rule_quoting_nothing_that_was_sent(
 
     assert response.status_code == 422
     (error,) = response.json()["detail"]
-    # The rule and where it applies, and no input or context to quote the body.
     assert set(error) == {"type", "loc", "msg"}
     assert error["msg"] == rule
     assert error["loc"] == ["body", "titles", 1]
@@ -270,8 +269,7 @@ async def test_refuses_a_body_that_is_not_json_before_the_sign_in_saying_nothing
     async with client_for(unreachable) as client:
         response = await client.put("/profile/target-titles", content=b"{", headers=headers)
 
-    # FastAPI decodes the body before any dependency runs, so this answer comes
-    # first; it names the decoding error and its place, and nothing else.
+    # FastAPI decodes the body before any dependency runs, so this answer comes first.
     assert response.status_code == 422
     (error,) = response.json()["detail"]
     assert error["type"] == "json_invalid"

@@ -408,8 +408,8 @@ async def test_the_real_model_lets_a_refusal_through_as_a_refusal() -> None:
             await model.ainvoke("Rate this.")
 
 
-# The parser mends unclosed JSON, so the first of these would read as a rating
-# whose reason stops mid-word were the stop reason not checked.
+# The parser mends unclosed JSON, so but for the check of the stop reason the first of these would
+# read as a rating whose reason stops mid-word.
 @pytest.mark.parametrize(
     "text",
     ['{"score": 4, "reason": "A close mat', '{"score": 4, "rea', None],
@@ -454,7 +454,7 @@ async def test_the_real_model_refuses_a_reply_that_is_not_whole_json_as_unreadab
     with canned_anthropic(broken) as server, pytest.raises(OutputParserException) as raised:
         async with anthropic_model(fake_key(), base_url=server.url) as model:
             await model.ainvoke("Rate this.")
-    assert "A close ma" not in str(raised.value)  # it quotes none of the reply
+    assert "A close ma" not in str(raised.value)
 
 
 def chat_model_of(model: object) -> BaseChatModel:
@@ -476,9 +476,8 @@ async def test_the_real_model_shows_the_key_in_none_of_its_text_or_serialized_fo
 
 
 async def test_the_timeout_covers_every_token_at_the_slowest_speed_and_reading_the_input() -> None:
-    # A rating that times out is passed over, or stops the batch, and records
-    # nothing, so a limit raised without the timeout would ask for, and charge
-    # for, the same posting on every run.
+    # A rating that times out is passed over, or stops the batch, and records nothing. So a limit
+    # raised without the timeout would ask for, and charge for, the same posting on every run.
     for tokens_per_second, seconds in ((25, 234.8), (10, 542.0)):
         provider = replace(ANTHROPIC, slowest_tokens_per_second=tokens_per_second)
         async with rating_model(provider, fake_key(), base_url="http://127.0.0.1:9") as model:

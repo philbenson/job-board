@@ -1,9 +1,4 @@
-"""A local HTTP server that answers a provider's client from canned replies.
-
-A real model factory is pointed at it through its base URL, so the tests drive
-the real client and LangChain's handling of each answer while no request leaves
-the machine.
-"""
+"""A local HTTP server that gives a provider's real client canned replies, through its base URL."""
 
 import asyncio
 import json
@@ -33,12 +28,12 @@ class Reply:
 
 @dataclass
 class CannedServer:
-    """Answers each request with the next reply, the last one again once they run out."""
+    """Answers each request with the next reply, and with the last one again once they run out."""
 
     url: str
     replies: list[Reply] = field(default_factory=list)
     received: list[Received] = field(default_factory=list)
-    connections: set[int] = field(default_factory=set)  # the ports of those now open to it
+    connections: set[int] = field(default_factory=set)  # the ports of those open now
 
     def answer(self, request: Received) -> Reply:
         self.received.append(request)
@@ -55,9 +50,7 @@ class CannedServer:
     def hold_none_open(self) -> None:
         """Fails when a connection is still open once the test has all its answers.
 
-        The wait is for the server's own threads, which end a moment after the reply
-        that closes a connection. It stops at the last of them, so only a test that
-        fails waits for the whole of it.
+        The server's threads end a moment after the reply that closes a connection, hence the wait.
         """
         ends = time.monotonic() + 5
         while self.connections and time.monotonic() < ends:
@@ -72,11 +65,10 @@ class CannedServer:
 def canned_server(*replies: Reply, keeps_open: bool = False) -> Iterator[CannedServer]:
     """Serve ``replies`` in turn.
 
-    With ``keeps_open`` each connection is left open for another request, as a
-    provider leaves it, unless the request asks for it to be closed. LangChain keeps
-    Anthropic's connections for the whole process, past the event loop of the test
-    that opened them, so a test of Anthropic's model keeps one open only when its
-    requests ask for the close. One still open at the end fails the test.
+    With ``keeps_open`` each connection stays open for another request, as a provider leaves it,
+    unless the request asks for the close. One still open at the end fails the test. LangChain keeps
+    Anthropic's connections for the whole process, past the event loop of the test that opened them,
+    so a test of Anthropic's model may keep one open only when its requests ask for the close.
     """
     canned = CannedServer(url="", replies=list(replies))
 
@@ -110,11 +102,11 @@ def canned_server(*replies: Reply, keeps_open: bool = False) -> Iterator[CannedS
         do_GET = do_POST
 
         def log_message(self, format: str, *args: Any) -> None:
-            pass  # the test's own output stays readable
+            pass
 
     server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     canned.url = f"http://127.0.0.1:{server.server_address[1]}"
-    # Its own wait is half a second, which each test would then spend on stopping it.
+    # The default wait is half a second, which each test would spend on stopping the server.
     waits = {"poll_interval": 0.01}
     thread = threading.Thread(target=server.serve_forever, kwargs=waits, daemon=True)
     thread.start()

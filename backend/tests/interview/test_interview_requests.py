@@ -78,7 +78,6 @@ def broken(tag: str) -> str:
 
 
 def tags_read_in(text: str) -> list[str]:
-    """Every block tag a model might read in ``text``."""
     return [found.group() for found in BLOCK_TAG.finditer(as_a_model_might_read(text))]
 
 
@@ -167,9 +166,6 @@ def test_with_no_passes_to_read_the_opening_message_says_nothing_of_them() -> No
         {"type": "text", "text": "<profile>\n{}\n</profile>"},
         {"type": "text", "text": "Please begin the interview."},
     ]
-
-
-# What the model sees
 
 
 async def test_the_profile_goes_with_an_answer_after_a_hand_edit_and_not_after_a_save(
@@ -277,9 +273,6 @@ async def test_what_was_said_is_made_ready_for_the_key_that_asks_next_and_stays_
         assert said == [HumanMessage("Made ready.")]
     kept = [each for each in await interview.messages() if isinstance(each, AIMessage)]
     assert [each.text for each in kept] == [FIRST_QUESTION, "Where will you work?", "At what pay?"]
-
-
-# What goes on the wire
 
 
 async def test_on_the_wire_each_request_begins_with_the_one_before_signatures_and_all(

@@ -15,7 +15,7 @@ async def mark(
 async def undo(
     client: httpx.AsyncClient, reader: Reader, posting: int, marked_at: str | None = None
 ) -> httpx.Response:
-    """Take a mark back, as a page that says which one it shows when ``marked_at`` is given."""
+    """Take a mark back. With ``marked_at``, as a page does that says which mark it shows."""
     named = {} if marked_at is None else {"marked_at": marked_at}
     return await client.delete(f"/marks/{posting}", params=named, headers=reader.headers)
 
@@ -31,9 +31,9 @@ async def marks(
     return body
 
 
-# A lead as marks have kept it since the first one, written out by hand. A mark
-# is read for good, so this copy must stay readable as it is: when a change of
-# ``Lead`` fails here, change ``Lead``, or the stored copies in a migration.
+# A lead as marks have kept it since the first one, written out by hand. A kept mark must stay
+# readable for good: when a change of ``Lead`` fails here, change ``Lead``, or the stored copies in
+# a migration, and not this copy.
 KEPT_LEAD = {
     "posting_id": 7,
     "title": "Harbour Engineer",

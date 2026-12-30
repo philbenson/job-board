@@ -40,8 +40,8 @@ def test_equal_and_within_one_of_the_label() -> None:
 
 
 def test_the_best_that_one_answer_given_every_time_would_do() -> None:
-    # Labels 5, 4, 3, 2, 1, 4 and 3. Always 3 or always 4 equals two of them and is
-    # within one of five; of two that do as well, the lower one is named.
+    # Labels 5, 4, 3, 2, 1, 4 and 3. Always 3 or always 4 equals two of them and is within one of
+    # five; of two that do as well, the lower is named.
     assert best_fixed_answer(TABLE, equal) == (3, Share(2, 7))
     assert best_fixed_answer(TABLE, within_one) == (3, Share(5, 7))
     low = [rated(number, label, score=5, fit=90) for number, label in enumerate((1, 1, 2, 3), 1)]

@@ -23,7 +23,7 @@ from job_board.logging_setup import LOGGER_NAME
 from job_board.scoring.daily_limit import DAILY_LIMIT
 from job_board.scoring.people import SETTLED_AFTER
 
-NOBODY = 0  # the number of no person
+NOBODY = 0
 
 
 @pytest.fixture
@@ -276,10 +276,10 @@ def a_queue_refusing(person: int) -> Iterator[tuple[str, list[list[str]]]]:
             self.wfile.write(encoded)
 
         def log_message(self, format: str, *args: object) -> None:
-            """Nothing: the tests' output is theirs."""
+            """Nothing."""
 
     server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-    # Its own wait is half a second, which each test would then spend on stopping it.
+    # The default wait is half a second, which each test would spend on stopping the server.
     thread = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01})
     thread.start()
     try:
@@ -330,7 +330,7 @@ async def test_a_run_asks_the_database_once_for_each_person_and_the_queue_once_f
     with a_queue_refusing(NOBODY) as (address, requests), statements_sent() as statements:
         dispatching.environment.setenv("AWS_ENDPOINT_URL_SQS", address)
         await run()
-    # The two before ask who can be rated and whose profile changed lately, of everyone at once.
+    # The two before ask of everyone at once who can be rated and whose profile changed lately.
     assert len(statements) == 2 + people
     assert [len(request) for request in requests] == [10] * (people // 10)
 
@@ -359,8 +359,8 @@ async def test_asking_what_a_person_has_left_reads_far_fewer_pages_than_there_ar
             ),
             {"stored": stored, "person": person},
         )
-        # Without it the case of 1,000 passes however the question is asked:
-        # PostgreSQL plans for tables it has not counted.
+        # PostgreSQL plans for tables it has not counted. Without this the case of 1,000 passes
+        # however the question is asked.
         await connection.execute(text("ANALYZE postings, scores, settings_boards"))
     with statements_sent(holding="scores") as statements:
         await run()

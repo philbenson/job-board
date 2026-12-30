@@ -119,7 +119,7 @@ def test_fails_when_something_of_the_persons_is_still_being_saved(
         ["--someone@example.com"],
         ["--person", "0"],
         ["--person", "-7"],
-        ["--person", "\u0667"],  # a seven, but not one of ASCII
+        ["--person", "\u0667"],  # a seven, but not ASCII's
         ["--person", "9" * 19],  # more than the database's numbers hold
         ["--person", "user_"],
         ["--person", "user_someone@example.com"],

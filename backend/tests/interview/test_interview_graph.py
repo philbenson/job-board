@@ -1,8 +1,4 @@
-"""The interview graph, through a scripted model, against the saver on this run's database.
-
-Each test has a person of its own, with an interview row holding a live
-claim, removed after with every step the saver kept of it.
-"""
+"""The interview graph, through a scripted model, against the saver on this run's database."""
 
 import asyncio
 import secrets
@@ -61,8 +57,6 @@ from job_board.model_runs.run_errors import EmptyReply, LostClaim, ModelDeclined
 from job_board.providers.anthropic import ANTHROPIC
 from job_board.providers.anthropic import MODEL as INTERVIEW_MODEL
 
-# Asking and answering
-
 
 async def test_a_start_sends_the_resume_and_the_profile_and_waits_on_the_first_question(
     interview: Run,
@@ -90,8 +84,7 @@ async def test_an_answer_arrives_once_as_the_first_block_of_the_next_request(
     await interview.start()
     await interview.answer("Staff engineer, or platform lead.")
 
-    # The ask node ran again from its first line when the answer came, and
-    # added the answer once, with no second call to the model.
+    # The ask node ran again from its first line when the answer came, and added the answer once.
     assert len(interview.model.requests) == 2
     answer = interview.model.requests[1][-1]
     assert isinstance(answer, HumanMessage)
@@ -103,16 +96,13 @@ async def test_an_answer_arrives_once_as_the_first_block_of_the_next_request(
     assert await interview.question() == "And the pay you are after?"
 
 
-# Limits and endings
-
-
 def test_the_limits_are_the_ones_the_pages_state() -> None:
     assert INTERVIEW_MODEL_CALLS == 60  # for each section, a save with a correction or two
     assert ANSWER_MODEL_CALLS == 4  # a save, a correction and the next question, and one to spare
 
 
 def four_saves(text: str = "") -> list[AIMessage]:
-    """Four replies that each save another section, ``text`` said beside the last."""
+    """Four replies that each save another section, with ``text`` beside the last."""
     return [
         calling(("save_gaps", GAPS)),
         calling(("save_own_rules", {"rules": ["No ads."]})),
@@ -325,7 +315,6 @@ async def test_a_reply_that_ends_beside_a_call_that_was_not_whole_goes_on(interv
 CUT_OFF_SAVE = calling(("save_gaps", GAPS), text="Saving")
 CUT_OFF_SAVE.response_metadata = {"stop_reason": "max_tokens"}
 ONLY_UNREAD = with_an_unread_call(AIMessage("Noted. What pay?"), "save_gaps")
-# A reply the model stopped by declining, part way through a save.
 DECLINED_SAVE = calling(("save_target_titles", {"titles": ["Staff"]}), text="Saving")
 DECLINED_SAVE.response_metadata = {"stop_reason": "refusal"}
 
@@ -364,7 +353,7 @@ async def test_an_empty_reply_after_a_save_that_asked_waits_on_that_question(
         interview,
         AIMessage(FIRST_QUESTION),
         calling(("save_gaps", GAPS), text=SAVED_AND_ASKED),
-        AIMessage(""),  # the model had nothing to add after the save's result
+        AIMessage(""),  # nothing to add after the save's result
         AIMessage("And your skills?"),
     )
     await interview.start()
@@ -468,8 +457,8 @@ async def test_a_tool_step_whose_interview_was_removed_under_a_stale_claim_saves
     )
 
     async def removed_first(*arguments: Any) -> bool:
-        # The person removed the interview while its quiet run's claim was
-        # stale, and its saved steps with it; the run, waking, still holds them.
+        # The person removed the interview, and its saved steps with it, while its quiet run's claim
+        # was stale. The run, waking, still holds them.
         async with engine.begin() as connection:
             await connection.execute(
                 text("DELETE FROM interviews WHERE person_id = :person"),
@@ -482,9 +471,6 @@ async def test_a_tool_step_whose_interview_was_removed_under_a_stale_claim_saves
         await interview.graph.ainvoke(None, interview.who.config, context=interview.context)
     assert await document_of(engine, interview.who.person_id) is None
     assert interview.model.requests == []
-
-
-# What a reply came to
 
 
 @pytest.mark.parametrize(

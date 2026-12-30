@@ -33,7 +33,7 @@ from job_board.scoring import graph
 from job_board.scoring.model import Rating, RatingModel
 
 KEY = f"sk-ant-api03-{secrets.token_urlsafe(48)}"
-# The two postings of the invented set the service's own search leaves out.
+# The two of the invented set that the service's own search leaves out.
 OUTSIDE = {23, 24}
 
 
@@ -103,9 +103,6 @@ def labels_file(folder: Path, *labels: int) -> str:
     profile = {"target_titles": ["Backend Engineer"]}
     path.write_text(json.dumps({"profile": profile, "postings": postings}))
     return str(path)
-
-
-# Refusing to start
 
 
 @pytest.mark.parametrize("value", [None, "", " "], ids=["unset", "empty", "blank"])
@@ -184,9 +181,6 @@ def test_help_says_where_a_real_file_belongs_and_what_a_run_costs(
     assert "one call to the model for each posting" in said
 
 
-# The run
-
-
 def test_the_invented_set_is_sent_as_the_service_would_send_it(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
@@ -217,7 +211,7 @@ def test_a_flag_allows_more_calls_and_each_posting_is_rated_that_many_times(
 
 
 def canned_run(*replies: Any, arguments: list[str]) -> tuple[int, int]:
-    """The exit code and the requests made, through the real client and a local server."""
+    """The exit code and the count of requests, through the real client and a local server."""
     with canned_anthropic(*replies) as server:
         code = main(arguments, rating_model_factory=partial(anthropic_model, base_url=server.url))
         assert all(each.headers["authorization"] == f"Bearer {KEY}" for each in server.received)
@@ -274,7 +268,7 @@ def test_a_connection_that_never_completes_is_told_from_a_slow_reply(
     silent_port: int,
 ) -> None:
     monkeypatch.setattr(anthropic_chat, "CONNECT_SECONDS", 0.5)
-    url = f"https://127.0.0.1:{silent_port}"  # accepted, its encryption never agreed
+    url = f"https://127.0.0.1:{silent_port}"  # accepts, and never agrees on encryption
     factory = partial(anthropic_model, base_url=url, timeout_seconds=1.0)
     assert main(["ratings", labels_file(tmp_path, 3)], rating_model_factory=factory) == EXIT_STOPPED
     assert "request failed: 1 (1 connection-error)" in " ".join(capsys.readouterr().out.split())
@@ -333,9 +327,6 @@ def test_what_was_paid_for_is_printed_when_the_run_is_interrupted(
     assert "never answered: 1" in printed
 
 
-# Nothing of a person's reaches LangSmith
-
-
 def test_it_sends_langsmith_nothing_though_everything_around_it_is_traced(
     tmp_path: Path, environment: pytest.MonkeyPatch, langsmith: CannedLangSmith
 ) -> None:
@@ -371,7 +362,7 @@ def test_interviews_kept_in_langsmith_leave_the_ratings_after_them_untraced(
     )
     assert ended == EXIT_FINISHED
     sent = len(langsmith.received)
-    assert sent > 0  # the interviews were traced, so the server would have seen a rating's
+    assert sent > 0  # the interviews were traced, so a rating's trace would have been seen
     code, _ = canned_run(
         rating(3, "Good.", fit=50), arguments=["ratings", labels_file(tmp_path, 3)]
     )

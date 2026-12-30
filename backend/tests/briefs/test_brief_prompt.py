@@ -25,7 +25,7 @@ def sent(*, posting: str = "A job", profile: str = "A search", resume: str = "A 
 
 
 def tags_in(text: str) -> list[str]:
-    """The blocks' tags a model might still read there, in any case or spacing."""
+    """The blocks' tags a model might still read there, however they are cased or spaced."""
     return re.findall(r"<\s*/?\s*(?:posting|profile|resume)\b", as_a_model_might_read(text), re.I)
 
 

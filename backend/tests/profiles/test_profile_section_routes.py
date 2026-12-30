@@ -1,5 +1,3 @@
-"""Saving and reading the profile's sections through their routes."""
-
 import asyncio
 import json
 from collections.abc import Iterator
@@ -18,7 +16,7 @@ from job_board.profiles.profile import Profile
 @dataclass(frozen=True)
 class Section:
     path: str
-    key: str  # where the section sits in the document and the answer
+    key: str  # its place in the document and the answer
     sent: dict[str, Any]
     answer: dict[str, Any]  # what the rules leave of what was sent
 
@@ -108,7 +106,6 @@ SECTIONS = {
 
 
 def test_every_section_but_the_target_titles_is_in_these_tests() -> None:
-    # The target titles have their own route tests.
     assert {section.key for section in SECTIONS.values()} == (
         set(Profile.model_fields) - {"target_titles"}
     )
@@ -179,7 +176,7 @@ async def test_saves_of_every_section_at_once_all_survive_in_the_one_row(
 ) -> None:
     before = {"later": {"anything": [1, 2]}} if stored_first else {}
     async with client_for(migrated_database_url) as client:
-        await client.get("/me", headers=someone.headers)  # adds the person's row
+        await client.get("/me", headers=someone.headers)
         if stored_first:
             store(someone, before)
         answers = await asyncio.gather(
@@ -202,7 +199,7 @@ async def test_saves_of_every_section_at_once_all_survive_in_the_one_row(
 async def test_a_stored_text_that_shows_nothing_reads_and_its_section_saves_once_it_is_gone(
     someone: Someone, migrated_database_url: str
 ) -> None:
-    # Such a text was taken before the characters that show nothing were known to the check.
+    # Saved before the check knew the characters that show nothing.
     python = {"name": "Python", "years": 5}
     unseen = {"name": "\u3164", "years": 2}
     before = {
@@ -234,8 +231,8 @@ async def test_a_stored_text_that_shows_nothing_reads_and_its_section_saves_once
 async def test_a_stored_text_keeps_a_long_run_of_marks_until_its_section_is_saved_again(
     someone: Someone, migrated_database_url: str
 ) -> None:
-    # The checks once took any number of marks in a row. Of the second text a save keeps
-    # thirty marks that show nothing alone, and drops the one that does.
+    # As stored when the checks took any number of marks in a row. Only the first text is saved
+    # again. A save would cut the second to thirty marks that show nothing alone, and refuse it.
     marked = "G\u00f3" + "\u0301" * 60
     alone = "\u0316" * 30 + "\u302e"
     before = {"own_rules": {"rules": [marked, alone]}}
@@ -255,8 +252,7 @@ async def test_a_stored_text_keeps_a_long_run_of_marks_until_its_section_is_save
 async def test_a_save_beside_a_stored_section_todays_rules_refuse_fails_and_stores_nothing(
     someone: Someone, migrated_database_url: str
 ) -> None:
-    # Written under a looser rule, say, before a limit was tightened without
-    # migrating the stored documents.
+    # As if a limit was tightened without migrating the stored documents.
     before = {"skills": {"skills": [{"name": "Python", "years": 61}]}}
     async with client_for(migrated_database_url, raise_app_exceptions=False) as client:
         await client.get("/me", headers=someone.headers)
@@ -300,7 +296,7 @@ def section_body(name: str, **changes: Any) -> dict[str, Any]:
     [
         (
             "/profile/title-range",
-            section_body("title range", nearby_titles=["Quoted", "​"]),
+            section_body("title range", nearby_titles=["Quoted", "\u200b"]),
             ["body", "nearby_titles", 1],
             "A nearby title cannot be blank",
         ),

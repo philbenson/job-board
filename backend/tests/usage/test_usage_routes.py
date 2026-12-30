@@ -1,5 +1,3 @@
-"""``GET /usage``: what a person's own key was used for lately, and about what that cost."""
-
 from collections.abc import Iterator
 from datetime import date, timedelta
 from typing import Any
@@ -62,7 +60,7 @@ def count(
     calls: int = 1,
     days_ago: int = 0,
 ) -> date:
-    """Plants one day's row; the kinds of token are in the order the table has them."""
+    """The kinds of token are in the order the table has them."""
     plain, read, written, output = tokens
     (row,) = run(
         someone.database_url,

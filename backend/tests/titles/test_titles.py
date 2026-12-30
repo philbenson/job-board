@@ -1,5 +1,3 @@
-"""Reading a job title: its whole words, the part that names the role, and phrases in it."""
-
 import pytest
 
 from job_board.text.unseen_characters import UNSEEN

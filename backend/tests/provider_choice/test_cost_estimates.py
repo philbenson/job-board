@@ -31,8 +31,7 @@ from job_board.tailoring.prompt import INSTRUCTIONS as TAILORING_INSTRUCTIONS
 
 EACH_PROVIDER = pytest.mark.parametrize("provider", PROVIDERS.values(), ids=PROVIDERS)
 
-# What the page for getting a key is told of each use of it: what it mostly costs,
-# and the most it can where that differs.
+# By each use of a key: what it mostly costs, and the most it can where that differs.
 ESTIMATES_OF: dict[Purpose, set[str]] = {
     "scoring": {"hundred_ratings", "longest_day"},
     "interview": {"interview"},
@@ -165,7 +164,7 @@ def test_a_question_sends_again_all_that_was_read_and_answered_before(provider: 
         opening = provider.tool_tokens + bill.tokens(QUESTION_INSTRUCTIONS, QUESTION_TOOLS)
         for before in range(requests):
             bill.opening(opening, sent_before=before > 0)
-            # All that is read is read after the first request.
+            # Nothing is read before the first request.
             bill.reads(before * reply_tokens + (bill.tokens(read_characters) if before else 0))
             bill.writes(reply_tokens)
         return bill.cents

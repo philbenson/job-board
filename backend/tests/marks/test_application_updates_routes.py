@@ -29,7 +29,6 @@ def planted(migrated_database_url: str) -> Iterator[Planted]:
 async def applied(
     client: httpx.AsyncClient, planted: Planted, reader: Reader, kind: str = "applied"
 ) -> int:
-    """A posting the person has marked, as applied for unless it says otherwise."""
     # A title of its own, since postings alike in company, title and place are one job.
     posting = planted.posting(title=f"Engineer {len(planted.postings)}")
     planted.score(reader, posting)
@@ -59,7 +58,7 @@ async def remove(
 async def undo(
     client: httpx.AsyncClient, reader: Reader, posting: int, losing: int | None = None
 ) -> httpx.Response:
-    """Take the mark back, saying how many updates the person was told would go, if any."""
+    """``losing`` is how many updates the person was told would go, if any."""
     said = {} if losing is None else {"losing": losing}
     return await client.delete(f"/marks/{posting}", params=said, headers=reader.headers)
 
@@ -67,7 +66,6 @@ async def undo(
 async def listed(
     client: httpx.AsyncClient, reader: Reader, kind: str = "applied"
 ) -> dict[int, list[dict[str, Any]]]:
-    """The updates on each of the person's marks of one kind, as the list gives them."""
     answer = await client.get("/marks", params={"kind": kind}, headers=reader.headers)
     assert answer.status_code == 200
     return {mark["posting_id"]: mark["updates"] for mark in answer.json()["marks"]}
@@ -116,7 +114,8 @@ async def test_updates_are_listed_by_day_then_the_one_written_last_then_the_high
             made = await add(client, reader, posting, {**HEARD_BACK, "happened_on": day})
             numbers.append(made.json()["id"])
         first, newest_day, second, third, oldest_day = numbers
-        # Written last of its day for all its number is the lowest, and two written at once.
+        # The first is written last of its day, though its number is the lowest, and the other two
+        # at once.
         with planted.engine.begin() as connection:
             connection.execute(
                 text(

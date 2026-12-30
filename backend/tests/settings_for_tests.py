@@ -1,8 +1,6 @@
 """Settings for the tests, built in one place so a new setting is added once.
 
-The signing key and the model key encryption key are generated for each test
-run and never leave it: the tests sign their own session tokens with the one,
-so no test needs a Clerk instance, and seal model keys with the other.
+The signing key and the model key encryption key are generated for each test run and never leave it.
 """
 
 import base64

@@ -19,10 +19,9 @@ SWEPT = "job_board_sweep_test_"
 
 @pytest.fixture
 def nobody_else_sweeps() -> Iterator[None]:
-    """Waits for the other runs of the tests that plant databases under the one prefix.
+    """Waits for the other runs of these tests, each of which would drop what another has planted.
 
-    Each would drop what another has planted. The server ends the lock with its
-    session, so a run that is killed holds up none.
+    The server ends the lock with its session, so a run that is killed holds up none.
     """
     admin = create_engine(server_url())
     with admin.connect() as connection:
@@ -33,7 +32,6 @@ def nobody_else_sweeps() -> Iterator[None]:
 
 @contextmanager
 def databases(server: URL, names: list[str]) -> Iterator[None]:
-    """Create databases by name for a test, and drop whatever is left of them after."""
     admin = create_engine(server, isolation_level="AUTOCOMMIT")
     try:
         with admin.connect() as connection:

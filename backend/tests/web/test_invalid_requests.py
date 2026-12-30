@@ -168,7 +168,7 @@ OF_THE_RULE = {
     *("class", "class_name", "method_name", "encoding"),
     *("expected_tags", "expected_schemes", "expected_version"),
 }
-# These end with a reason. It is a fixed sentence of the library, or of this service.
+# These end with a reason: a fixed sentence of the library, or of this service.
 WITH_A_FIXED_REASON = {
     *("value_error", "assertion_error", "json_invalid", "url_parsing", "url_syntax_violation"),
     *("date_parsing", "date_from_datetime_parsing", "time_parsing", "time_delta_parsing"),

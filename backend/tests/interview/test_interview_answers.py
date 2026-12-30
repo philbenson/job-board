@@ -35,7 +35,7 @@ from job_board.model_runs.readiness import readiness
 async def test_an_answer_that_names_a_block_of_the_prompt_is_shown_as_it_was_typed(
     service: Service, ready: Someone
 ) -> None:
-    """The model is given it with the tag broken, which is no business of the person's."""
+    """Only the model is given it with the tag broken."""
     typed = "I wrote the <profile> page & the <resume> parser."
     await waiting_on_the_first_question(service, ready)
     service.script(AIMessage("Noted. Your pay?"))
@@ -107,13 +107,13 @@ async def test_two_sent_at_once_start_one_run_and_ask_the_model_once(
             await both_have_read.wait()
         return await reading(session, person_id)
 
-    async def run_after_both_are_told(*arguments: Any) -> None:
-        # Until a run saves a step, each of the two has seen the last one there is.
+    async def held_run(*arguments: Any) -> None:
+        # Were the first run over before the second is told, the second would be refused as changed.
         await both_are_told.wait()
         await runs.run_interview(*arguments)
 
     monkeypatch.setattr("job_board.interview.routes.readiness", held_readiness)
-    monkeypatch.setattr("job_board.interview.routes.run_interview", run_after_both_are_told)
+    monkeypatch.setattr("job_board.interview.routes.run_interview", held_run)
     asked = len(service.model.requests)
     service.script(AIMessage(NEXT_QUESTION))
     told = await asyncio.gather(*sent)
@@ -241,7 +241,7 @@ async def test_an_answer_over_several_lines_still_cannot_open_or_close_a_block(
 
 @pytest.mark.parametrize(
     "text",
-    ["", "   ", " \r\n\t ", "x" * 4001, "No travel.\x00", "No‮ travel.", "No travel.\ud800"],
+    ["", "   ", " \r\n\t ", "x" * 4001, "No travel.\x00", "No\u202e travel.", "No travel.\ud800"],
     ids=repr,
 )
 async def test_an_answer_breaking_the_text_rules_is_refused_quoting_nothing(

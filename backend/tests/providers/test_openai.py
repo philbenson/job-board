@@ -134,9 +134,8 @@ async def test_each_answer_to_a_check_has_its_outcome_and_the_key_is_in_no_log(
     assert len(answer.requests) == attempts
     assert key not in caplog.text
     assert key[:20] not in caplog.text
-    # The line that says 404 is of a 404 alone.
     assert ("answered 404" in caplog.text) == (answer.answer().status_code == 404)
-    # Every key is refused alike, and nobody but whoever runs the service can change that.
+    # Every key is refused alike, and only whoever runs the service can change that.
     alarms = [record for record in caplog.records if record.levelno == logging.ERROR]
     assert len(alarms) == (outcome == "country-refused")
 

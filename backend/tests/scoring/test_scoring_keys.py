@@ -34,8 +34,6 @@ from job_board.model_key.sealing import seal
 from job_board.scoring.batch import BatchResult
 from job_board.scoring.model import RatingModel
 
-# The sealed key
-
 
 async def test_gives_the_model_the_persons_own_key(engine: AsyncEngine) -> None:
     key = new_key()
@@ -77,7 +75,7 @@ async def test_skips_a_key_not_sealed_with_this_service_key(
 
 
 def damaged(sealed: bytes) -> bytes:
-    """The seal with its last byte changed. A fixed byte there is, now and then, the one it had."""
+    """Its last byte changed. A fixed byte there is, now and then, the one it had."""
     return sealed[:-1] + bytes([sealed[-1] ^ 1])
 
 
@@ -148,9 +146,6 @@ async def test_names_an_unlisted_refusal_by_its_codes_never_its_message(
     assert await failure_of(engine, person) == (None, False)
 
 
-# A key that stops being the person's while the batch runs
-
-
 @pytest.mark.parametrize(
     "change",
     [
@@ -217,9 +212,6 @@ async def test_a_key_that_changed_hides_no_request_that_got_no_answer(engine: As
     assert len(asked) == 1
 
 
-# A person deleted while their batch runs
-
-
 @pytest.mark.parametrize(
     "reply",
     [
@@ -245,7 +237,7 @@ async def test_a_person_deleted_while_the_model_answers_ends_their_batch_and_fai
 
     assert (result.end, result.reason, result.failed) == ("person gone", None, False)
     assert (result.rated, result.unreadable) == (0, 0)
-    assert fake.calls == 1  # nothing more is sent of a person who is gone
+    assert fake.calls == 1
     assert await scores_of(engine, person) == []
     assert await failure_of(engine, other) == (None, False)
     last = caplog.records[-1]

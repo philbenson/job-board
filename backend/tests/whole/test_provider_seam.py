@@ -1,8 +1,7 @@
 """Only ``job_board/providers/`` knows a model provider's client, and loads it when it is used.
 
-The first is read from the source, so a module that reaches past the seam, or
-takes one provider's own module, fails here before anybody meets a second
-provider it was not written for.
+The first is read from the source, so a module that imports a client, or one provider's own
+module, fails here before anybody meets a second provider it was not written for.
 """
 
 import ast

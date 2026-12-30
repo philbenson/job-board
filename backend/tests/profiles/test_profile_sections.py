@@ -72,8 +72,6 @@ def refusal(model: type[BaseModel], sent: dict[str, Any]) -> dict[str, Any]:
 
 @dataclass(frozen=True)
 class Text:
-    """One kind of text in a section: where it sits, its noun and its limit."""
-
     model: type[BaseModel]
     body: dict[str, Any]
     put: Callable[[str], dict[str, Any]]  # the body with this text in its place
@@ -166,7 +164,7 @@ TEXTS = {
 def test_each_text_takes_its_limit_and_refuses_past_it_or_blank(text: Text) -> None:
     longest = text.put("é" * text.limit)
     too_long = refusal(text.model, text.put("é" * (text.limit + 1)))
-    blank = refusal(text.model, text.put(" ​ "))
+    blank = refusal(text.model, text.put(" \u200b "))
 
     assert at(saved(text.model, longest), text.loc) == "\u00e9" * text.limit
     assert (too_long["msg"], too_long["loc"]) == (
@@ -178,20 +176,18 @@ def test_each_text_takes_its_limit_and_refuses_past_it_or_blank(text: Text) -> N
 
 @dataclass(frozen=True)
 class Listed:
-    """One list in a section: how to make its items and its repeats, and its cap."""
-
     model: type[BaseModel]
     body: dict[str, Any]
     field: str
     item: Callable[[int], Any]  # the nth distinct item
-    repeat: Callable[[int], Any]  # a repeat of the nth item, spelled differently
+    repeat: Callable[[int], Any]  # the nth item, spelled differently
     cap: int
     plural: str
-    broken: Any  # an item that breaks a rule, to show the sent limit is checked first
+    broken: Any  # breaks a rule, to show the sent limit is checked first
     choices_only: bool = False  # every allowed value fits under the cap, so it is never reached
 
 
-# The fifty states and the District of Columbia.
+# And the District of Columbia.
 US_STATES = [
     "AK",
     "AL",
@@ -448,7 +444,7 @@ def test_places_stores_states_in_upper_case_and_refuses_any_other_code() -> None
 
 
 def test_places_refuses_a_state_spelled_with_letters_that_only_upper_case_to_one() -> None:
-    # Dotless i upper-cases to I, so dotless i and l would otherwise pass as Illinois.
+    # Dotless i upper-cases to I, so with l it would otherwise pass as Illinois.
     assert refusal(Places, {**PLACES, "states": ["\u0131l"]})["loc"] == ("states", 0)
 
 

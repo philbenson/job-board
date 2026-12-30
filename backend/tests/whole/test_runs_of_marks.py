@@ -25,8 +25,8 @@ each_check = pytest.mark.parametrize(
 
 @each_check
 def test_a_long_run_of_marks_in_the_wrong_order_is_cut_at_once(check: Check) -> None:
-    # A text is checked on the event loop, where nobody else is answered meanwhile. Putting
-    # a run in order takes the square of its length, and this one several seconds.
+    # A text is checked on the event loop, where nobody else is answered meanwhile. To put a run in
+    # order takes the square of its length, and this one several seconds.
     started = time.monotonic()
     kept = check("x" + TWO_ABOVE * 30_000 + BELOW * 30_000)
     assert time.monotonic() - started < 1

@@ -84,7 +84,6 @@ def flipped(sealed: bytes, index: int) -> bytes:
 
 SEALED = seal(KEY, PERSON, PROVIDER, service_key=SERVICE_KEY)
 
-# Each way a sealed key can fail to be the one its reader expects.
 WRONG_OPENINGS: dict[str, tuple[bytes, int, str, bytes]] = {
     "another person": (SEALED, PERSON + 1, PROVIDER, SERVICE_KEY),
     "another provider": (SEALED, PERSON, "openai", SERVICE_KEY),

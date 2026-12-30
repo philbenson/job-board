@@ -104,7 +104,6 @@ type Rows = dict[str, set[str]]
 
 
 def every_row(database_url: str) -> Rows:
-    """Each table's rows, whole, as text."""
     engine = create_engine(database_url)
     with engine.connect() as connection:
         rows = {

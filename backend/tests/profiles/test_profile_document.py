@@ -57,18 +57,17 @@ def test_composed_and_decomposed_forms_of_one_title_keep_one() -> None:
 
 
 def test_a_title_differing_only_in_case_once_composed_is_a_repeat() -> None:
-    # Folding the case of these two composed letters gives two sequences that
-    # compose to one letter, iota with dialytika and tonos.
+    # Folded for case, these two composed letters give two sequences that compose to one letter.
     assert titles_of(["\u0390", "\u03aa\u0301"]) == ["\u0390"]
 
 
 def test_counts_the_length_of_the_composed_form() -> None:
-    # A hundred accented letters, each sent as a letter and a combining accent.
+    # Each sent as a letter and a combining accent.
     assert titles_of(["e\u0301" * 100]) == ["\u00e9" * 100]
 
 
 def test_keeps_a_zero_width_joiner_inside_a_title() -> None:
-    # The joiner binds the two emoji into one; emoji sequences depend on it.
+    # The joiner binds the two emoji into one.
     title = "\U0001f469\u200d\U0001f4bb engineer"
 
     assert titles_of([title]) == [title]
@@ -76,16 +75,16 @@ def test_keeps_a_zero_width_joiner_inside_a_title() -> None:
 
 def test_trims_invisible_format_characters_from_either_end() -> None:
     # A zero-width space before and a word joiner after.
-    assert titles_of(["​Designer⁠"]) == ["Designer"]
+    assert titles_of(["\u200bDesigner\u2060"]) == ["Designer"]
 
 
 def test_a_title_differing_only_by_invisible_ends_is_a_repeat() -> None:
-    assert titles_of(["Designer", "​Designer⁠"]) == ["Designer"]
+    assert titles_of(["Designer", "\u200bDesigner\u2060"]) == ["Designer"]
 
 
 def test_keeps_the_variation_selector_that_ends_an_emoji() -> None:
     # U+FE0F asks for the emoji's colour form; it is a mark, not a format character.
-    assert titles_of(["Barista ☕️"]) == ["Barista ☕️"]
+    assert titles_of(["Barista ☕\ufe0f"]) == ["Barista ☕\ufe0f"]
 
 
 @pytest.mark.parametrize(
@@ -122,7 +121,6 @@ def test_keeps_the_variation_selector_that_ends_an_emoji() -> None:
     ],
 )
 def test_refuses_a_title_naming_the_rule_and_where_it_is(title: str, rule: str) -> None:
-    # The route's answer quotes nothing of the body; the route tests check that.
     error = refusal({"titles": ["Designer", title, "Writer"]})
 
     assert error["msg"] == rule
@@ -140,7 +138,6 @@ def test_refuses_a_list_past_its_raw_bound_before_checking_any_title() -> None:
     with pytest.raises(ValidationError) as raised:
         TargetTitles.model_validate({"titles": ["   "] * (MAX_SENT_TITLES + 1)})
 
-    # One refusal for the list, not one for each of its blank titles.
     (error,) = raised.value.errors()
     assert MAX_SENT_TITLES == 200
     assert error["type"] == "too_long"

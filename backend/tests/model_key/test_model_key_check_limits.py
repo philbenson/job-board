@@ -16,7 +16,7 @@ def test_allows_one_check_at_a_time_per_person() -> None:
 
     assert limits.admit("user_1") is None
     assert limits.admit("user_1") == "check-running"
-    assert limits.admit("user_2") is None  # someone else is not held up
+    assert limits.admit("user_2") is None
     limits.done("user_1")
     assert limits.admit("user_1") is None
 

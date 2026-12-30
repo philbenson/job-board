@@ -28,18 +28,18 @@ AS_TEXT = "Mara Quill\n\nExperience\nLed a team of eight.\nSix years of Go at Qu
 
 
 def one_line(text: str, *rests_on: int) -> list[dict[str, Any]]:
-    """The sections of a resume that is this line."""
     lines = [{"text": text, "rests_on": list(rests_on)}]
     return [{"heading": "Experience", "lines": lines}]
 
 
 def drafted_resume(**fields: Any) -> AIMessage:
-    """A reply that is a whole one, with these fields in the place of its own."""
     return AIMessage(json.dumps({**DRAFT, **fields}))
 
 
 def kept_resumes(planted: Planted, reader: Reader) -> list[tuple[Any, ...]]:
-    """Of each kept for a person, oldest first: its id, first line, own text, end and failure."""
+    """Each kept for a person, oldest first: its id, first line, own text, whether it ended, and
+    failure.
+    """
     rows = run(
         planted.database_url,
         "SELECT id, document->'sections'->0->'lines'->0->>'text', document->>'edited', "

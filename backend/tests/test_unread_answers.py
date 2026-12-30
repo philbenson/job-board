@@ -147,10 +147,9 @@ async def all_answered(server: uvicorn.Server, asked: int) -> bool:
 async def no_wait_ends_out_of_turn(monkeypatch: pytest.MonkeyPatch) -> None:
     """The loop's clock never passes the next wait that is due.
 
-    While a busy computer holds this process up, a reader's shorter wait and the service's
-    limit both come to their end, and the loop then ends them in one go: the service would
-    drop a reader who has had no turn to read. Here a halt takes the clock no further than the
-    first of them.
+    When a busy computer holds this process up, a reader's shorter wait and the service's limit can
+    both come to their end, and the loop then ends them in one go: the service would drop a reader
+    who has had no turn to read. Here a halt takes the clock no further than the first of them.
     """
     loop = asyncio.get_running_loop()
     own_clock, held_up = loop.time, 0.0
@@ -244,7 +243,7 @@ async def test_a_slow_reader_gets_the_whole_answer(system_keeps: int) -> None:
         assert reader.left_in_the_service(), f"ended after {size} bytes"
         size += await reader.read_the_rest()
 
-    assert size > answer  # the answer and its headers
+    assert size > answer
 
 
 async def test_a_reader_who_goes_on_just_before_the_limit_gets_the_whole_answer() -> None:

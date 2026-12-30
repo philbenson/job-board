@@ -216,7 +216,7 @@ def test_a_file_that_is_not_json_or_not_there_is_refused(tmp_path: Path) -> None
 
 
 def test_a_file_inside_the_repository_is_refused_unread(tmp_path: Path) -> None:
-    # Not there either, so a refusal that came from reading it would say so.
+    # No such file is there, so a refusal that came from reading it would say so.
     inside = REPOSITORY / "backend" / "temp" / "my-labels.json"
     link = tmp_path / "outside.json"
     link.symlink_to(inside)

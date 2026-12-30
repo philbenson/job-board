@@ -1,5 +1,3 @@
-"""What holds of every provider, and a request that shows the tools and lets none be called."""
-
 import secrets
 from typing import get_args
 

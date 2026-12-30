@@ -16,11 +16,11 @@ def broken_rule(check: Callable[[Any], Any], sent: Any) -> tuple[str, str]:
 @pytest.mark.parametrize(
     ("text", "rule"),
     [
-        (" ​ ", "An industry cannot be blank"),
+        (" \u200b ", "An industry cannot be blank"),
         ("x" * 31, "An industry can be at most 30 characters"),
         ("é" * 31, "An industry can be at most 30 characters"),
         ("Retail\nbanking", "An industry cannot contain control characters"),
-        ("Retail ⁦banking⁩", "An industry cannot contain text direction controls"),
+        ("Retail \u2066banking\u2069", "An industry cannot contain text direction controls"),
         ("Retail \ud800", "An industry must be valid text"),
     ],
     ids=["blank", "too long", "too long once composed", "a control", "a direction", "not text"],
@@ -34,7 +34,7 @@ def test_a_text_rule_names_its_own_noun_and_limit(text: str, rule: str) -> None:
 def test_a_text_rule_trims_composes_and_takes_its_limit() -> None:
     check = checked_text("a rule", 30)
 
-    assert check("​ Café ") == "Café"
+    assert check("\u200b Café ") == "Café"
     assert check("é" * 30) == "é" * 30
 
 

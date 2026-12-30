@@ -303,7 +303,7 @@ async def test_one_jobs_marks_made_at_once_on_two_boards_leave_one(planted: Plan
 
 
 async def test_taking_a_mark_back_waits_for_a_mark_the_person_is_making(planted: Planted) -> None:
-    """Between them, the second would find the mark and then nothing to change."""
+    """Without the wait, the second would find the mark and then nothing to change."""
     reader = planted.person()
     posting = planted.posting()
     planted.score(reader, posting)

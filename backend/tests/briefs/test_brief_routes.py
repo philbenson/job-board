@@ -77,7 +77,6 @@ class Service:
         )
 
     async def written(self, posting: int, **fields: Any) -> Any:
-        """The brief as it reads once its run has ended."""
         self.model.script.append(drafted(**fields))
         assert (await self.ask(posting)).status_code == 202
         await self.settled()
@@ -99,6 +98,7 @@ async def brief_service(database_url: str, reader: Reader) -> AsyncIterator[Serv
         return openings.of(model)
 
     app.dependency_overrides[brief_model_factory] = lambda: built_on
+    # One test stops the service in the middle of a run, and would wait the whole grace for it.
     app.state.model_runs = ModelRuns(grace_seconds=0.1)
     async with app.router.lifespan_context(app):
         transport = httpx.ASGITransport(app=app)
@@ -201,7 +201,7 @@ async def test_only_ones_own_leads_have_a_brief_to_ask_for_read_or_throw_away(
         for answer in (await service.ask(job), await service.read(job)):
             assert (answer.status_code, answer.json()) == (404, {"detail": NO_SUCH_LEAD})
         thrown = await service.throw_away(job, kept)
-        assert thrown.status_code == 204  # as with none of one's own
+        assert thrown.status_code == 204  # as when they have none of their own
     assert [row[:3] for row in brief_rows(planted, owner)] == [(kept, theirs, "An earlier brief.")]
 
 
@@ -229,7 +229,7 @@ async def test_a_brief_thrown_away_is_gone_for_good_and_still_counts_for_the_day
     number = (await service.written(job))["brief"]["id"]
     assert (await service.found(twin))["brief"]["id"] == number
 
-    for _ in range(2):  # the second finds nothing left to do, and says the same
+    for _ in range(2):  # the second finds nothing left to do, and answers the same
         assert (await service.throw_away(twin, number)).status_code == 204
         none = {**NONE_WRITTEN, "last_asked": number, "left": BRIEFS_A_DAY - 1}
         assert await service.found(job) == none

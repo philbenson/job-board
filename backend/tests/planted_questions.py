@@ -1,6 +1,4 @@
-"""A person's key and the questions they asked before, planted for a test of what
-asks a model for them.
-"""
+"""A person's key and the questions they asked before, for a test of what asks a model for them."""
 
 import base64
 import json
@@ -68,7 +66,6 @@ def asked_before(
 
 
 def question_rows(planted: Planted, reader: Reader) -> list[Any]:
-    """All that is kept of a person's questions, oldest first."""
     return run(
         planted.database_url,
         "SELECT id, question, answer, about_posting_id, finished_at IS NOT NULL AS finished, "

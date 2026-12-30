@@ -37,8 +37,8 @@ from job_board.interview.prompt import ANSWER_UNREAD
 from job_board.providers.named import PROVIDERS
 
 
-def as_the_version_before_kept_it() -> list[BaseMessage]:
-    """Saved before any answer, beside a call nobody answered, and a tag shown broken."""
+def earlier_messages() -> list[BaseMessage]:
+    """Kept by the version before: a save before any answer, a call with no answer, a broken tag."""
     saving = calling(("save_gaps", GAPS))
     saving.invalid_tool_calls = [invalid_tool_call(name="save_pay", args='{"floor', id="cut")]
     [call] = saving.tool_calls
@@ -56,7 +56,7 @@ def as_the_version_before_kept_it() -> list[BaseMessage]:
     ]
 
 
-async def left_by_the_version_before(
+async def plant_earlier_interview(
     service: Service, who: Someone, messages: list[BaseMessage], *, calls: int, waiting: bool
 ) -> None:
     thread_id = str(uuid.uuid4())
@@ -94,8 +94,8 @@ BEFORE_ENTRIES = [
 async def test_an_interview_waiting_since_the_version_before_goes_on(
     service: Service, ready: Someone
 ) -> None:
-    messages = [*as_the_version_before_kept_it(), AIMessage(NEXT_QUESTION)]
-    await left_by_the_version_before(service, ready, messages, calls=3, waiting=True)
+    messages = [*earlier_messages(), AIMessage(NEXT_QUESTION)]
+    await plant_earlier_interview(service, ready, messages, calls=3, waiting=True)
     found = await read(service, ready)
     assert (found["status"], found["question"]) == ("waiting", NEXT_QUESTION)
     assert found["entries"] == [*BEFORE_ENTRIES, said("interviewer", NEXT_QUESTION)]
@@ -115,8 +115,8 @@ async def test_an_interview_waiting_since_the_version_before_goes_on(
 async def test_a_turn_failed_in_the_version_before_is_tried_again_with_one_request(
     service: Service, ready: Someone
 ) -> None:
-    messages = as_the_version_before_kept_it()
-    await left_by_the_version_before(service, ready, messages, calls=2, waiting=False)
+    messages = earlier_messages()
+    await plant_earlier_interview(service, ready, messages, calls=2, waiting=False)
     found = await read(service, ready)
     assert (found["status"], found["failure"]) == ("failed", "unexpected")
     assert found["entries"] == BEFORE_ENTRIES
@@ -133,9 +133,9 @@ async def test_an_answer_to_the_question_asked_with_the_last_call_before_is_said
     service: Service, ready: Someone
 ) -> None:
     """The version before waited on that question; this one ends the interview at it."""
-    messages = [*as_the_version_before_kept_it(), AIMessage(NEXT_QUESTION)]
+    messages = [*earlier_messages(), AIMessage(NEXT_QUESTION)]
     calls = INTERVIEW_MODEL_CALLS
-    await left_by_the_version_before(service, ready, messages, calls=calls, waiting=True)
+    await plant_earlier_interview(service, ready, messages, calls=calls, waiting=True)
     assert (await answer(service, ready, ANSWER)).status_code == 202
     await service.settled()
 
