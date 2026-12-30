@@ -39,7 +39,7 @@ resource "aws_lambda_event_source_mapping" "scoring" {
   batch_size = 1
 
   # At most two people at a time, the fewest AWS allows here (read on 2026-12-24).
-  # It bounds the load on the database and what the functions can cost.
+  # It bounds the load on the database and how much scoring can run in a day.
   scaling_config {
     maximum_concurrency = 2
   }
