@@ -243,20 +243,21 @@ def _taken_by(tree: ast.Module, there_are: Modules) -> set[str]:
     return modules_named & there_are.keys()
 
 
+def _may_import(part: str, lists: Lists) -> set[str]:
+    """The other parts that a part may import. One in none of the lists is taken for a feature."""
+    ground, shared, _, ties, web, _ = lists
+    if part in ground:
+        return {*ground[part]}
+    if part in shared:
+        return {*shared[part], *web}
+    if part in web:
+        return {*ground, *web}
+    return {*shared, *web, *(other for one, other in ties if one == part)}
+
+
 def breaches(there_are: Modules, lists: Lists) -> dict[tuple[str, str], str]:
-    """What to say of each import that breaks the rule, by the module and what it imports.
-
-    A part in none of the lists is taken for a feature.
-    """
-    ground, shared, _, ties, web, starts = lists
-    may_import = {
-        part: {*shared, *web, *(other for one, other in ties if one == part)}
-        for part in map(part_of, there_are)
-    }
-    may_import |= {part: {*ground, *web} for part in web}
-    may_import |= {part: {*before, *web} for part, before in shared.items()}
-    may_import |= {part: {*before} for part, before in ground.items()}
-
+    """What to say of each import that breaks the rule, by the module and what it imports."""
+    _, shared, _, _, web, starts = lists
     start_files = {name for name in there_are if name in starts or part_of(name) in starts}
     routers = {name for name, tree in there_are.items() if "APIRouter" in names_of(tree)}
     web_files = {
@@ -278,7 +279,7 @@ def breaches(there_are: Modules, lists: Lists) -> dict[tuple[str, str], str]:
                 continue  # a start imports anything else
             elif there in web_files and here not in web_files:
                 why = "Only a web file imports a web file: move what both need out of it"
-            elif theirs == mine or theirs in may_import[mine]:
+            elif theirs == mine or theirs in _may_import(mine, lists):
                 continue
             elif mine in shared and theirs not in shared:
                 why = "Shared code imports only shared code: move what both need there"
@@ -330,11 +331,8 @@ def faults_of(there_are: Modules, lists: Lists) -> list[str]:
         f"{part} no longer imports {other}. Delete it from SHARED or TIES."
         for part, other in {*lines, *ties} - imported
     ]
-    ties_in_order: TopologicalSorter[str] = TopologicalSorter()
-    for one, other in ties:
-        ties_in_order.add(one, other)
     try:
-        ties_in_order.prepare()
+        TopologicalSorter({one: [b for a, b in ties if a == one] for one, _ in ties}).prepare()
     except CycleError as error:
         circle = " imports ".join(reversed(error.args[1]))
         faults.append(f"TIES makes a circle: {circle}. End one of them.")
