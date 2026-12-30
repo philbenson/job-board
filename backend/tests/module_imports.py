@@ -6,11 +6,28 @@ One made from a text, with ``importlib``, is not seen: ``test_provider_seam.py``
 
 import ast
 from collections.abc import Iterator
+from functools import cache
 from pathlib import Path
 
 import job_board
 
 SOURCE = Path(job_board.__file__).parent
+
+
+@cache
+def modules() -> dict[str, ast.Module]:
+    """Each module by its name inside the package: ``marks.routes``, and ``marks`` for a folder."""
+    return {
+        ".".join(path.relative_to(SOURCE).with_suffix("").parts).removesuffix(".__init__"): (
+            ast.parse(path.read_text(encoding="utf-8"))
+        )
+        for path in sorted(SOURCE.rglob("*.py"))
+    }
+
+
+def part_of(name: str) -> str:
+    """The package or module directly under ``job_board`` that a module is, or is in."""
+    return name.partition(".")[0]
 
 
 def imports_of(tree: ast.AST) -> Iterator[str]:
