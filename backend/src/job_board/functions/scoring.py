@@ -106,7 +106,7 @@ def _fails_the_run(result: BatchResult) -> bool:
     return result.failed and result.reason not in LEFT_FOR_THE_NEXT_DISPATCH
 
 
-async def _any_key_is_sealed_here(session: AsyncSession, service_key: bytes) -> bool:
+async def _any_key_sealed_here(session: AsyncSession, service_key: bytes) -> bool:
     sealed_keys = await sealed_keys_of(session, await eligible_people(session))
     return any(sealed_with(sealed, service_key=service_key) for sealed in sealed_keys)
 
@@ -132,7 +132,7 @@ async def _score(
         if not result.sealed_elsewhere:
             return result, False
         async with sessionmaker() as session:
-            return result, not await _any_key_is_sealed_here(session, service_key)
+            return result, not await _any_key_sealed_here(session, service_key)
 
 
 def handler(event: object, context: Context, model_factory: ModelFactory | None = None) -> None:

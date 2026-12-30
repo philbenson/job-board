@@ -208,7 +208,7 @@ class Rating(BaseModel):
 
     @field_validator("matches", "gaps", mode="before")
     @classmethod
-    def _the_lines_that_keep_the_rules(cls, lines: object) -> list[str]:
+    def _keep_usable_lines(cls, lines: object) -> list[str]:
         kept: list[str] = []
         for line in lines if isinstance(lines, list) else []:
             if not isinstance(line, str):
@@ -237,9 +237,7 @@ class Rating(BaseModel):
         mode="wrap",
     )
     @classmethod
-    def _null_when_it_breaks_its_rule(
-        cls, value: object, check: ValidatorFunctionWrapHandler
-    ) -> object:
+    def _null_when_invalid(cls, value: object, check: ValidatorFunctionWrapHandler) -> object:
         try:
             return check(value)
         except ValidationError:

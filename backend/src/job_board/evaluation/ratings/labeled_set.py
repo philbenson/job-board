@@ -174,7 +174,7 @@ class LabeledSet(_Strict):
 
     @field_validator("profile")
     @classmethod
-    def _somebody_the_service_rates_for(cls, profile: Profile) -> Profile:
+    def _can_be_rated_for(cls, profile: Profile) -> Profile:
         if not profile.target_titles:
             raise ValueError("must have a target title: nobody is rated for without one")
         # A profile read back from the database is trusted to have passed the check
@@ -212,14 +212,14 @@ def _where(place: tuple[int | str, ...]) -> str:
     return posting + (f"{named}: " if named else "")
 
 
-def _in_a_copy_of_the_repository(path: Path) -> bool:
+def _in_repository_copy(path: Path) -> bool:
     return any((folder / _PACKAGE).is_dir() for folder in path.parents)
 
 
 def read_labeled_set(path: Path) -> LabeledSet:
     """The file at ``path``, whole and checked, or UnusableFile naming the faults found."""
     real = path.resolve()  # a link inside the repository or out of it is judged by its target
-    if real != INVENTED.resolve() and _in_a_copy_of_the_repository(real):
+    if real != INVENTED.resolve() and _in_repository_copy(real):
         raise UnusableFile(
             [
                 "the file is inside a copy of this public repository:"
