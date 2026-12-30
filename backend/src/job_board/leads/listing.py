@@ -24,13 +24,15 @@ worked out first, from the places and companies of their leads, and handed to
 the one statement that ranks them. A posting whose place changes between the
 two reads is ranked as elsewhere that once. ``rank.py`` says what judging by
 a list of cities misses. What a place or a company looked for names is worked
-out the same way. Reading them is plain code over every lead of theirs, so it
-runs in a thread, and the service answers others meanwhile.
+out from the same reading of them (``_NamedOnce``). Going through them is plain
+code over every lead of theirs, so it runs in a thread, and the service answers
+others meanwhile.
 """
 
 import asyncio
 import logging
 from collections.abc import Sequence
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
@@ -243,16 +245,35 @@ async def _readable_profile(session: AsyncSession, person_id: int) -> Profile:
         return Profile()
 
 
-async def _places_of(
-    session: AsyncSession, answer: Places | None, named: Select[str | None, str]
-) -> PlacesRead | None:
+@dataclass
+class _NamedOnce:
+    """The places and companies that some postings name, asked of the database once at most.
+
+    For a list of leads the question costs about as much as the list itself, and
+    both the rank and the search can need the answer. A request in which neither
+    does never asks.
+    """
+
+    session: AsyncSession
+    of_each_posting: Select[str | None, str]
+    _pairs: list[tuple[str | None, str]] | None = field(default=None, init=False)
+
+    async def pairs(self) -> list[tuple[str | None, str]]:
+        """Each place with a company that has a posting there, once, however many it has."""
+        if self._pairs is None:
+            rows = await self.session.execute(self.of_each_posting.distinct())
+            # Plain values, for a thread to read: the session and its rows belong to this one.
+            self._pairs = [(location, company) for location, company in rows]
+        return self._pairs
+
+
+async def _places_of(answer: Places | None, named: _NamedOnce) -> PlacesRead | None:
     """The person's answer about places, read against the places and companies ``named`` gives."""
     if answer is None:
         return None
     if not (answer.offices or answer.relocate_for):  # nothing to look for in them
         return places_read(answer, (), ())
-    found = (await session.execute(named.distinct())).all()
-    # Plain values only: the session and its rows belong to this thread.
+    found = await named.pairs()
     return await asyncio.to_thread(
         places_read,
         answer,
@@ -262,12 +283,12 @@ async def _places_of(
 
 
 async def _rank_for(
-    session: AsyncSession, person_id: int, named: Select[str | None, str], now: datetime
+    session: AsyncSession, person_id: int, named: _NamedOnce, now: datetime
 ) -> ColumnElement[Decimal]:
     """The rank, by the person's weights and profile now, of the postings ``named`` is read from."""
     profile = await _readable_profile(session, person_id)
     weights = await weights_of(session, person_id)
-    places = await _places_of(session, profile.places, named)
+    places = await _places_of(profile.places, named)
     return lead_rank(weights, pay=profile.pay, places=places, now=now)
 
 
@@ -277,7 +298,7 @@ async def lead_now(session: AsyncSession, person_id: int, posting_id: int) -> Le
     rank = await _rank_for(
         session,
         person_id,
-        select(Posting.location, Posting.company).where(this_one),
+        _NamedOnce(session, select(Posting.location, Posting.company).where(this_one)),
         datetime.now(UTC),
     )
     row = (
@@ -291,7 +312,7 @@ async def lead_now(session: AsyncSession, person_id: int, posting_id: int) -> Le
 
 
 async def _names_for(
-    session: AsyncSession, search: LeadSearch, named: Select[str | None, str]
+    search: LeadSearch, named: _NamedOnce
 ) -> tuple[FoundPlaces | None, list[str] | None]:
     """The locations and the companies, of those ``named`` gives, that the search names.
 
@@ -300,9 +321,9 @@ async def _names_for(
     place, company = search.place, search.company
     if place is None and company is None:
         return None, None
-    rows = (await session.execute(named)).all()
-    locations = {location or "" for location, _ in rows}
-    companies = {company for _, company in rows}
+    pairs = await named.pairs()
+    locations = {location or "" for location, _ in pairs}
+    companies = {company for _, company in pairs}
 
     def read() -> tuple[FoundPlaces | None, list[str] | None]:
         return (
@@ -327,9 +348,12 @@ async def leads_found(
     """
     now = datetime.now(UTC)
     mine = leads_of(person_id)
-    named = select(Posting.location, Posting.company).join(mine, mine.c.posting_id == Posting.id)
+    named = _NamedOnce(
+        session,
+        select(Posting.location, Posting.company).join(mine, mine.c.posting_id == Posting.id),
+    )
     rank = await _rank_for(session, person_id, named, now)
-    places, companies = await _names_for(session, search, named.distinct())
+    places, companies = await _names_for(search, named)
 
     def statement(search: LeadSearch) -> Select[*tuple[Any, ...]]:
         return leads_statement(

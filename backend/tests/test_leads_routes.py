@@ -7,6 +7,7 @@ from typing import Any
 
 import pytest
 from planted_leads import LATER, START, Planted, Reader, client_for
+from statements_sent import statements_sent
 
 from job_board.leads import listing
 from job_board.leads.listing import leads_statement
@@ -421,6 +422,40 @@ async def test_answers_the_best_100_and_counts_every_lead(planted: Planted) -> N
     assert len(body["leads"]) == 100
     assert worst not in [lead["posting_id"] for lead in body["leads"]]
     assert body["total"] == 101
+
+
+@pytest.mark.parametrize("search", [{}, {"company": "Example Co"}])
+async def test_a_search_sends_as_many_statements_for_a_hundred_leads_as_for_ten(
+    planted: Planted, search: dict[str, str]
+) -> None:
+    sent = {}
+    async with client_for(planted.database_url) as client:
+        for count in (10, 100):
+            reader = planted.person(answered_places("Fairview"))
+            planted.leads(reader, count)
+            with statements_sent() as statements:
+                response = await client.post("/leads/search", json=search, headers=reader.headers)
+            assert len(response.json()["leads"]) == count
+            sent[count] = len(statements)
+
+    assert sent[100] == sent[10]
+
+
+async def test_the_places_of_the_leads_are_read_once_for_the_rank_and_the_search(
+    planted: Planted,
+) -> None:
+    reader = planted.person(answered_places("Fairview"))
+    fairview = planted.posting(location="Fairview")
+    planted.score(reader, fairview)
+    planted.leads(reader, 10)
+    async with client_for(planted.database_url) as client:
+        with statements_sent(holding="SELECT DISTINCT postings.location") as statements:
+            response = await client.post(
+                "/leads/search", json={"place": "Fairview"}, headers=reader.headers
+            )
+
+    assert [lead["posting_id"] for lead in response.json()["leads"]] == [fairview]
+    assert len(statements) == 1
 
 
 @pytest.mark.parametrize(

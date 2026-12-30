@@ -11,7 +11,7 @@ from datetime import UTC, datetime, timedelta
 from typing import NamedTuple
 
 import pytest
-from sqlalchemy import select, text
+from sqlalchemy import exists, select, text
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from sqlalchemy.orm import aliased
 
@@ -586,6 +586,17 @@ async def test_one_persons_rating_neither_spares_nor_shows_anothers(jobs: Jobs) 
 
     assert await jobs.to_rate(unrated) == [first]
     assert await jobs.leads(unrated) == []
+
+
+async def test_one_statement_can_ask_what_two_people_have_left(jobs: Jobs) -> None:
+    rated, unrated = await jobs.person(), await jobs.person()
+    await jobs.rate(rated, await jobs.posting(FIRST))
+
+    left = [exists(select(still_to_be_rated(person))) for person in (rated, unrated)]
+    async with jobs.engine.connect() as connection:
+        [answers] = await connection.execute(select(*left))
+
+    assert tuple(answers) == (False, True)
 
 
 async def test_other_jobs_are_left_alone(jobs: Jobs) -> None:

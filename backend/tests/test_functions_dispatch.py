@@ -13,6 +13,7 @@ import pytest
 from lambda_surroundings import Surroundings, off_the_loop
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
+from statements_sent import pages_read, statements_sent
 from test_scoring_batch import TITLES, add_answered, add_person, add_posting
 
 from job_board.functions import dispatch
@@ -20,6 +21,8 @@ from job_board.functions.start import RunFailed
 from job_board.logging_setup import LOGGER_NAME
 from job_board.scoring.daily_limit import DAILY_LIMIT
 from job_board.scoring.people import SETTLED_AFTER
+
+NOBODY = 0  # the number of no person
 
 
 @pytest.fixture
@@ -308,6 +311,70 @@ async def test_one_message_not_taken_fails_the_run_after_every_other_is_sent(
     assert [len(request) for request in requests] == [10, 2]
     assert f"person {people[0]}: message not sent: InternalError" in caplog.messages
     assert "repeats what it was sent" not in caplog.text
+
+
+async def add_people(engine: AsyncEngine, count: int) -> None:
+    """This many people to be scored, in one statement."""
+    async with engine.begin() as connection:
+        await connection.execute(
+            text(
+                "WITH person AS (INSERT INTO people (clerk_user_id) "
+                "SELECT 'user_' || n FROM generate_series(1, :count) AS n RETURNING id), "
+                "profile AS (INSERT INTO profiles (person_id, document, updated_at) "
+                "SELECT id, :document, now() - interval '1 hour' FROM person) "
+                "INSERT INTO model_keys (person_id, provider, sealed_key, last_four, checked_at) "
+                "SELECT id, 'anthropic', 'never opened here', 'abcd', now() FROM person"
+            ),
+            {"count": count, "document": json.dumps(TITLES)},
+        )
+
+
+@pytest.mark.parametrize("people", [10, 100])
+async def test_a_run_asks_the_database_once_for_each_person_and_the_queue_once_for_ten(
+    engine: AsyncEngine, dispatching: Surroundings, people: int
+) -> None:
+    await add_posting(engine)
+    await add_people(engine, people)
+    with a_queue_refusing(NOBODY) as (address, requests), statements_sent() as statements:
+        dispatching.environment.setenv("AWS_ENDPOINT_URL_SQS", address)
+        await run()
+    # The two before ask who can be rated and whose profile changed lately, of everyone at once.
+    assert len(statements) == 2 + people
+    assert [len(request) for request in requests] == [10] * (people // 10)
+
+
+@pytest.mark.parametrize("stored", [1_000, 10_000])
+async def test_asking_what_a_person_has_left_reads_far_fewer_pages_than_there_are_postings(
+    engine: AsyncEngine, dispatching: Surroundings, stored: int
+) -> None:
+    # A person with a tenth of the postings rated, on a hundred boards. With few
+    # boards, or few ratings, PostgreSQL reads little however it is asked.
+    person = await add_person(engine)
+    async with engine.begin() as connection:
+        await connection.execute(
+            text(
+                "WITH named AS (INSERT INTO settings_boards (source, board) "
+                "SELECT 'greenhouse', 'board-' || n FROM generate_series(0, 99) AS n "
+                "ON CONFLICT DO NOTHING), "
+                "kept AS (INSERT INTO postings (source, board, external_id, title, url, "
+                "source_updated_at, first_seen_at, last_seen_at, closed_at) "
+                "SELECT 'greenhouse', 'board-' || n % 100, n::text, 'Engineer ' || n, "
+                "'https://boards.example.com/1', now(), now(), now(), "
+                "CASE WHEN n % 5 > 0 THEN now() END "
+                "FROM generate_series(1, :stored) AS n RETURNING id, external_id::int AS n) "
+                "INSERT INTO scores (person_id, posting_id, outcome, score, reason, model) "
+                "SELECT :person, id, 'scored', 4, 'A match.', 'a-model' FROM kept WHERE n % 10 = 0"
+            ),
+            {"stored": stored, "person": person},
+        )
+        # Without it the case of 1,000 passes however the question is asked:
+        # PostgreSQL plans for tables it has not counted.
+        await connection.execute(text("ANALYZE postings, scores, settings_boards"))
+    with statements_sent(holding="scores") as statements:
+        await run()
+    [asked] = statements
+
+    assert await pages_read(engine, asked) < stored / 10
 
 
 async def test_needs_the_queues_address(dispatching: Surroundings) -> None:

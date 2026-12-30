@@ -23,6 +23,8 @@ Invariants:
   rating is recorded, has paid for that one posting, and a later run pays again.
 - Someone whose every posting left waits a day, after a refusal or a request
   that got no answer, is not queued until one of them has waited it.
+- Nobody is queued until everybody has been asked about, one question for each,
+  so a run that is stopped at its time limit has queued nobody.
 """
 
 import asyncio
