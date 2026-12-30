@@ -14,6 +14,11 @@ from job_board.postings.posting_text import MAX_POSTING_TEXT_CHARACTERS, MAX_POS
 from job_board.profiles import sections as limits
 from job_board.profiles.profile import Profile
 from job_board.profiles.profile_text import profile_text
+from job_board.provider_choice.cost_estimates import (
+    LONGEST_PROFILE_CHARACTERS,
+    Estimates,
+    estimates,
+)
 from job_board.providers.named import PROVIDERS
 from job_board.providers.provider import Provider
 from job_board.questions.prompt import INSTRUCTIONS as QUESTION_INSTRUCTIONS
@@ -23,7 +28,6 @@ from job_board.scoring.prompt import INSTRUCTIONS as RATING_INSTRUCTIONS
 from job_board.table_codes import PURPOSES, Purpose
 from job_board.tailoring.draft import Draft as ResumeDraft
 from job_board.tailoring.prompt import INSTRUCTIONS as TAILORING_INSTRUCTIONS
-from job_board.usage.estimates import LONGEST_PROFILE_CHARACTERS, Estimates, estimates
 
 EACH_PROVIDER = pytest.mark.parametrize("provider", PROVIDERS.values(), ids=PROVIDERS)
 

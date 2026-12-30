@@ -655,6 +655,7 @@ async def test_a_rating_the_database_will_not_take_counts_and_its_fault_is_the_o
     async def refuse(*_: object) -> None:
         raise ArithmeticError("no such column")
 
+    # A private name, since nothing a caller passes can make this one insert fail.
     monkeypatch.setattr(batch, "_record", refuse)
     person = await add_person(engine)
     posting = await add_posting(engine)
@@ -671,6 +672,7 @@ async def test_a_rating_no_table_takes_reports_the_fault_of_the_rating(
     async def refuse_the_row_too(*_: object, **__: object) -> None:
         raise ConnectionError("no database")
 
+    # A private name, since nothing a caller passes can make this one insert fail.
     monkeypatch.setattr(batch, "_record", refuse)
     monkeypatch.setattr(batch, "keep_unrated", refuse_the_row_too)
     person = await add_person(engine)
@@ -821,6 +823,7 @@ async def test_a_session_that_does_not_hold_the_lock_is_told_apart_and_ended(
     person = await add_person(engine)
     async with engine.connect() as holder, engine.connect() as another:
         await holder.execute(TRY_LOCK, {"lock_class": LOCK_CLASS, "id": person})
+        # Private names, since `score_person` opens the lock's session itself and takes none.
         assert await batch._still_locked(holder, person)
         assert not await batch._still_locked(another, person)
 
@@ -842,6 +845,7 @@ async def test_a_session_that_does_not_hold_the_lock_asks_for_no_rating(
     fake = Fake(GOOD)
     async with engine.connect() as holder, engine.connect() as another:
         await holder.execute(TRY_LOCK, {"lock_class": LOCK_CLASS, "id": person})
+        # Private names, since `score_person` opens the lock's session itself and takes none.
         with pytest.raises(batch._Stopped, match="lost-the-lock"):
             await batch._rate_batch(
                 another,
@@ -920,6 +924,18 @@ async def test_a_batch_whose_lock_was_lost_at_a_posting_passed_over_asks_for_no_
     assert len(asked) == 1  # the second would have been paid for and not recorded
 
 
+async def test_a_look_at_the_key_that_fails_is_told_from_a_lost_lock(
+    engine: AsyncEngine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    person = await add_person(engine)
+    await add_posting(engine)
+    monkeypatch.setattr(batch, "still_saved_row", lambda *_: (text("no_such_column"),))
+    fake = Fake(GOOD)
+    result = await run(engine, person, fake)
+    assert (result.end, result.reason) == ("stopped", "unexpected: ProgrammingError")
+    assert fake.calls == 0
+
+
 async def test_holds_no_transaction_open_while_the_model_answers(
     engine: AsyncEngine, module_database_url: str
 ) -> None:
@@ -947,6 +963,37 @@ async def test_holds_no_transaction_open_while_the_model_answers(
     await run(engine, person, factory)
     probe.dispose()
     assert seen == [0, 0]
+
+
+async def test_writes_down_each_answer_before_it_asks_for_the_next(engine: AsyncEngine) -> None:
+    """So a run that is killed between two requests forgets none that it may have paid for."""
+    person = await add_person(engine)
+    refused, rated, unreadable, unanswered, _ = [
+        await add_posting(engine, seen=START - timedelta(n)) for n in range(5)
+    ]
+    replies = iter([status_error(400), GOOD, UNREADABLE, status_error(500), GOOD])
+    written: list[object] = []
+
+    def factory(key: str) -> nullcontext[RatingModel]:
+        async def answer(messages: LanguageModelInput) -> object:
+            written.append((await unrated_of(engine, person), await scores_of(engine, person)))
+            reply = next(replies)
+            if isinstance(reply, Exception):
+                raise reply
+            return reply
+
+        return nullcontext(RunnableLambda(answer))
+
+    await run(engine, person, factory)
+    refusal, silence = (refused, "refused-400", True), (unanswered, "server-error", True)
+    good, bad = (rated, "scored", 4), (unreadable, "unreadable", None)
+    assert written == [
+        ([], []),
+        ([refusal], []),
+        ([refusal], [good]),
+        ([refusal], [good, bad]),
+        ([refusal, silence], [good, bad]),
+    ]
 
 
 # Each outcome, through a fake model
@@ -1150,6 +1197,7 @@ async def test_marks_the_key_and_stops_when_anthropic_refuses_it(
         (postings[1], "unreadable", None),
     ]
     assert await failure_of(engine, person) == (failure, True)
+    assert await unrated_of(engine, person) == []  # it cost nothing
     async with make_sessionmaker(engine)() as session:
         assert person not in await eligible_people(session)
 
@@ -1981,6 +2029,7 @@ async def test_tells_the_cap_of_a_usage_tier_from_a_rate_limit(
     assert (result.end, result.reason) == ("stopped", reason)
     assert (await failure_of(engine, person))[0] is None  # either lifts by itself
     assert await stop_of(engine, person) == (reason, True)
+    assert await unrated_of(engine, person) == []  # and costs nothing
 
 
 async def test_keeps_why_scoring_stopped_until_a_batch_has_a_reply(engine: AsyncEngine) -> None:

@@ -73,6 +73,7 @@ FEATURES: Parts = [
     "leads",
     "links",
     "marks",
+    "provider_choice",
     "questions",
     "scoring",
     "tailoring",
@@ -86,6 +87,17 @@ TIES: Ties = {
     ("marks", "briefs"): "the list of marked jobs says which have a brief",
     ("marks", "leads"): "a marked job is shown as a lead is",
     ("marks", "tailoring"): "the list of marked jobs says which have a tailored resume",
+    # What a use costs is added up from the instructions, the form and the limits that its
+    # feature sends.
+    ("provider_choice", "briefs"): "it says about what a brief costs, and how many a day may have",
+    ("provider_choice", "interview"): "it says about what an interview costs",
+    ("provider_choice", "questions"): (
+        "it says about what a question costs, and how many a day may have"
+    ),
+    ("provider_choice", "scoring"): "it says about what ratings cost, and how many a day may have",
+    ("provider_choice", "tailoring"): (
+        "it says about what a tailored resume costs, and how many a day may have"
+    ),
     ("questions", "leads"): "a question is about the person's leads, found as the page finds them",
     ("questions", "marks"): "a question may be about what the person did with a lead",
     ("scoring", "title_filters"): "a batch leaves out what the person's filters drop",
@@ -105,39 +117,6 @@ STARTS: Parts = [
     "scoring.command",
     "unread_answers",
 ]
-
-# What breaks the rule today: a module, and the modules it imports so. A line excuses that module
-# alone, and no other file of its part. When the list is empty it goes, and
-# test_what_is_still_to_go_is_still_there with it.
-STILL_TO_GO: Mapping[str, Collection[str]] = {
-    "model_key.providers_route": [
-        "briefs.limits",
-        "questions.limits",
-        "scoring.daily_limit",
-        "tailoring.limits",
-        "usage.estimates",
-    ],
-    "usage.estimates": [
-        "briefs.draft",
-        "briefs.model",
-        "briefs.prompt",
-        "interview.prompt",
-        "interview.tools",
-        "postings.posting_text",
-        "questions.limits",
-        "questions.model",
-        "questions.prompt",
-        "questions.tools",
-        "resumes.text_rules",
-        "scoring.batch",
-        "scoring.daily_limit",
-        "scoring.model",
-        "scoring.prompt",
-        "tailoring.draft",
-        "tailoring.model",
-        "tailoring.prompt",
-    ],
-}
 
 LISTS = (GROUND, SHARED, FEATURES, TIES, WEB, STARTS)
 
@@ -161,8 +140,8 @@ def _may_import(part: str, lists: Lists) -> set[str]:
     return {*shared, *web, *(other for one, other in ties if one == part)}
 
 
-def breaches(there_are: Modules, lists: Lists) -> dict[tuple[str, str], str]:
-    """What to say of each import that breaks the rule, by the module and what it imports."""
+def breaches(there_are: Modules, lists: Lists) -> list[str]:
+    """What to say of each import that breaks the rule."""
     _, shared, _, _, web, starts = lists
     start_files = {name for name in there_are if name in starts or part_of(name) in starts}
     routers = {name for name, tree in there_are.items() if "APIRouter" in names_of(tree)}
@@ -172,7 +151,7 @@ def breaches(there_are: Modules, lists: Lists) -> dict[tuple[str, str], str]:
         if part_of(name) in web or {"fastapi", "starlette"} & {part_of(x) for x in imports_of(tree)}
     }
 
-    found = {}
+    found = []
     for here, tree in there_are.items():
         mine = part_of(here)
         for there in sorted(_taken_by(tree, there_are)):
@@ -205,7 +184,7 @@ def breaches(there_are: Modules, lists: Lists) -> dict[tuple[str, str], str]:
                     "A feature imports another only where TIES gives the reason: move what both "
                     "need to shared code, or add it there"
                 )
-            found[here, there] = f"job_board.{here} imports job_board.{there}. {why}."
+            found.append(f"job_board.{here} imports job_board.{there}. {why}.")
     return found
 
 
@@ -256,22 +235,8 @@ def test_the_lists_are_true() -> None:
 
 def test_no_import_breaks_the_rule() -> None:
     found = breaches(modules(), LISTS)
-    known = {(here, there) for here, taken in STILL_TO_GO.items() for there in taken}
-    new = sorted(found[key] for key in found.keys() - known)
-    assert not new, "\n".join(
-        [*new, "The rule: Which part may import which, in docs/architecture.md."]
-    )
-
-
-def test_what_is_still_to_go_is_still_there() -> None:
-    found = breaches(modules(), LISTS)
-    gone = [
-        f"{here} no longer breaks the rule with {there}. Delete it from its line of STILL_TO_GO."
-        for here, taken in STILL_TO_GO.items()
-        for there in taken
-        if (here, there) not in found
-    ]
-    assert not gone, "\n".join(gone)
+    page = "The rule: Which part may import which, in docs/architecture.md."
+    assert not found, "\n".join([*sorted(found), page])
 
 
 # A made-up package that keeps the rule, and what one more import in one file of it breaks.
@@ -305,7 +270,7 @@ def _made_up(changed: Mapping[str, str]) -> Modules:
 
 
 def test_a_package_that_keeps_the_rule() -> None:
-    assert breaches(_made_up({}), MADE_UP_LISTS) == {}
+    assert breaches(_made_up({}), MADE_UP_LISTS) == []
     assert faults_of(_made_up({}), MADE_UP_LISTS) == []
 
 
@@ -333,8 +298,7 @@ def test_a_package_that_keeps_the_rule() -> None:
 )
 def test_one_import_that_breaks_the_rule(here: str, there: str, clause: str) -> None:
     files = _made_up({here: f"{KEEPS_THE_RULE[here]}\nimport job_board.{there}"})
-    (key, said), *others = breaches(files, MADE_UP_LISTS).items()
-    assert (key, others) == ((here, there), [])
+    [said] = breaches(files, MADE_UP_LISTS)
     assert said.startswith(f"job_board.{here} imports job_board.{there}. {clause}")
 
 
