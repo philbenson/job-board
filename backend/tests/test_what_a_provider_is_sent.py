@@ -9,7 +9,7 @@ not read from the provider's cache; and to every header, but for the values that
 name the computer, the run, or the versions of Python and of the client.
 
 A change meant to alter what is sent rewrites its file, to be read in the diff:
-``WRITE_WHAT_IS_SENT=1 uv run pytest tests/test_what_a_provider_is_sent.py``.
+``WRITE_WHAT_IS_SENT=1 uv run pytest -n 0 tests/test_what_a_provider_is_sent.py``.
 """
 
 import json

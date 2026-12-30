@@ -143,7 +143,7 @@ uv run pytest -n 0 -s tests/test_health.py
 
 When memory is short, `uv run pytest -n 0` runs every test in one process, which takes more than twice as long and half the memory. For more processes, say how many: `uv run pytest -n 6`.
 
-Each process creates databases of its own and drops them at the end, on the server `DATABASE_URL` names. So two runs at once, from two copies of the repository, do not disturb each other. The tests never read `.env`, so a database you named there is never touched.
+Each process creates databases of its own and drops them at the end, on the server `DATABASE_URL` names. So two runs at once, from two copies of the repository, do not disturb each other. What a killed run leaves is dropped by the first run more than a day later. The tests never read `.env`, so a database you named there is never touched.
 
 The tests need no account and no key, and reach no company's servers:
 

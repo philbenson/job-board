@@ -122,7 +122,7 @@ def silent_port() -> Iterator[int]:
 
 @pytest.fixture(scope="session")
 def local_aws() -> Iterator[str]:
-    """The address of a stand-in for AWS on this machine, running for this test run only."""
+    """The address of a stand-in for AWS on this machine, running for this process only."""
     with aws_stand_in() as address:
         yield address
 
