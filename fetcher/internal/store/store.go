@@ -43,8 +43,8 @@ var ErrNotMigrated = errors.New("the database is not migrated")
 // CheckMigrated returns ErrNotMigrated unless the database has the newest table
 // the fetcher uses, so that an unmigrated one stops the run before any board is
 // tried. Migrations are applied in order, so the newest table stands for all
-// before it: a change that makes the fetcher use a newer table or column names
-// that one here.
+// before it. A change that makes the fetcher use a newer table or column has to
+// put it in the query here.
 func (s *Store) CheckMigrated(ctx context.Context) error {
 	var migrated bool
 	err := s.conn.QueryRow(ctx, `SELECT to_regclass('settings_boards') IS NOT NULL`).Scan(&migrated)
@@ -239,8 +239,9 @@ const (
 )
 
 // unknownAfter is how long, at least, a posting stays open after its source last
-// said it was, once the source answers that it does not know it. A post deleted
-// at the source is closed by this rule alone.
+// said it was, once the source answers that it does not know it. Without this
+// rule a post deleted at the source would stay open until its expiry, or for ever
+// when it has none.
 //
 // The answer may be a passing fault, so one alone closes nothing. After days in
 // which no pass finished, every posting the feed leaves out is past this limit,
@@ -288,8 +289,8 @@ func (s *Store) OpenUnlisted(ctx context.Context, lock *BoardLock, listed []post
 // Invariant: writing the same feed again adds no row and changes nothing but
 // last_seen_at.
 //
-// It never reconnects, unlike most methods here: when the connection that holds
-// the board's lock has closed, the lock is gone and the write fails.
+// It never reconnects: when the connection that holds the board's lock has
+// closed, the lock is gone and the write fails.
 func (s *Store) WriteBoard(ctx context.Context, lock *BoardLock, reading Reading) (Counts, error) {
 	if !s.holds(lock) {
 		return Counts{}, errLockLost
