@@ -47,7 +47,6 @@ var errUnreachable = errors.New("could not connect to PostgreSQL for the tests. 
 
 var databaseURL string
 
-// URL is the address of this test binary's database; Main sets it.
 func URL() string {
 	if databaseURL == "" {
 		panic("testdb.URL called outside a TestMain that runs testdb.Main")
@@ -132,7 +131,6 @@ func connect(ctx context.Context, server string) (*pgx.Conn, error) {
 	return conn, nil
 }
 
-// create drops stale test databases, then creates a new one and names it.
 func create(ctx context.Context, server string, now time.Time) (string, error) {
 	conn, err := connect(ctx, server)
 	if err != nil {
@@ -204,7 +202,6 @@ func drop(ctx context.Context, server, name string) error {
 	return err
 }
 
-// withDatabase is server's URL naming database name instead.
 func withDatabase(server, name string) (string, error) {
 	parsed, err := url.Parse(server)
 	if err != nil || (parsed.Scheme != "postgresql" && parsed.Scheme != "postgres") {
@@ -215,7 +212,7 @@ func withDatabase(server, name string) (string, error) {
 }
 
 // migrate brings the database to the newest schema with the backend's own
-// migrations, since the fetcher never creates a table itself.
+// migrations.
 func migrate(database string) error {
 	command := exec.Command("uv", "run", "--locked", "alembic", "upgrade", "head")
 	command.Dir = filepath.Join(repositoryRoot(), "backend")

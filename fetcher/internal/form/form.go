@@ -26,7 +26,6 @@ import (
 	"unicode"
 )
 
-// Field is the kind of one field of a question.
 type Field int
 
 const (
@@ -46,8 +45,6 @@ type Question struct {
 	Fields   []Field
 }
 
-// Counts is how many written answers a form asks for, and how many of those are
-// long.
 type Counts struct {
 	Written, Long int
 }
@@ -82,16 +79,13 @@ func Count(questions []Question) *Counts {
 	return &counts
 }
 
-// contactWords are the words of a label that asks for a name, a contact detail,
-// an address, a link, a resume or a cover letter, and smallWords those that may
-// stand among them. A label asks for one of those only when every word of it is
-// in one list or the other, and at least one is a contact word. "Name a project
-// you are proud of" has words that are in neither.
+// A label asks for no written answer only when every word of it is in one of
+// these lists, and at least one is in contactWords.
 //
-// A word belongs here only if the questions that can be made of it and the others
-// still ask for nothing to be written. One that does so only beside certain
-// others is in knownWith too. A change to any of the three comes with a revision
-// that empties the stored counts, as the package's comment says.
+// A word belongs in contactWords only if the questions that can be made of it and
+// the others still ask for nothing to be written. One that does so only beside
+// certain others is in knownWith too. A change to either list or to knownWith
+// needs the revision that the package's comment asks for.
 var (
 	contactWords = words(`
 		name names first last middle full legal preferred given family surname nickname

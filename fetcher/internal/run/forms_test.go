@@ -451,8 +451,6 @@ func TestADatabaseThatFailsWhileFormsAreReadFailsTheRun(t *testing.T) {
 	}
 }
 
-// A source has its forms asked for only through its reader, and without one what
-// is stored stays.
 func TestARunWhoseSourcesHaveNoReaderOfFormsAsksForNone(t *testing.T) {
 	h := withForms(t)
 	asked := false

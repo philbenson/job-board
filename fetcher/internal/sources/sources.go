@@ -1,5 +1,4 @@
-// Package sources puts together every source the fetcher reads, so that each
-// command that runs it reads the same ones in the same order.
+// Package sources puts together every source the fetcher reads.
 package sources
 
 import (
@@ -33,8 +32,7 @@ func Public() Clients {
 
 // Configured is every source with the boards config names on it, in the order a
 // run reads them. A source with no boards is still here, since a pasted link may
-// name one on any of them but Jobicy. Jobicy has one board, whichever places
-// config names, and none when it names no place.
+// name one on any of them but Jobicy.
 func (c Clients) Configured(config settings.Settings) []run.Source {
 	ofPlaces := c.Jobicy
 	ofPlaces.Places = config.JobicyPlaces
@@ -44,7 +42,6 @@ func (c Clients) Configured(config settings.Settings) []run.Source {
 	}
 	return []run.Source{
 		{Name: greenhouse.Source, Feed: c.Greenhouse, Lists: store.EveryOpen, Boards: config.GreenhouseBoards,
-			// The switch for reading application forms: without this line a run asks for none.
 			Forms: c.Greenhouse,
 		},
 		{Name: lever.Source, Feed: c.Lever, Lists: store.EveryOpen, Boards: config.LeverBoards},

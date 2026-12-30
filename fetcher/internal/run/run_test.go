@@ -83,12 +83,10 @@ func newHarness(t *testing.T) *harness {
 	return h
 }
 
-// greenhouse is these Greenhouse boards, read from the stand-in.
 func (h *harness) greenhouse(boards ...string) Source {
 	return Source{Name: greenhouse.Source, Feed: h.client, Lists: store.EveryOpen, Boards: boards}
 }
 
-// useStore replaces the runner's store with one connected to databaseURL.
 func (h *harness) useStore(t *testing.T, databaseURL string) {
 	t.Helper()
 	ctx := context.Background()
@@ -247,7 +245,6 @@ func TestABoardWithNoPostingsIsRecordedAsEmptyAndClosesWhatItNoLongerLists(t *te
 
 func TestAPostingWithANULCharacterIsStoredWithoutIt(t *testing.T) {
 	h := newHarness(t)
-	// PostgreSQL refuses the NUL character in text; the feed's decoding strips it.
 	h.feeds["ottermere"] = answer([]byte(`{"jobs": [{"id": 1, "title": "Engineer\u0000", "absolute_url": "https://jobs.example.com/1", "content": "&lt;p&gt;Hi\u0000&lt;/p&gt;", "updated_at": "2026-11-01T00:00:00Z"}]}`))
 
 	if ok := h.runner.Boards(context.Background(), h.greenhouse("ottermere")); !ok {
@@ -411,7 +408,6 @@ func TestOnlyThreeTimeoutsInARowEndASource(t *testing.T) {
 	}
 }
 
-// neverAnswers holds a request until the one who asked gives up.
 func neverAnswers(_ http.ResponseWriter, r *http.Request) { <-r.Context().Done() }
 
 func TestOnlyTwoRefusalsInARowForTooManyRequestsEndASource(t *testing.T) {

@@ -19,7 +19,6 @@ import (
 	"github.com/philbenson/job-board/fetcher/internal/posting"
 )
 
-// answer is what the stand-in for Jobicy sends to one request.
 type answer struct {
 	status int
 	body   []byte

@@ -15,7 +15,6 @@ import (
 // characters. The whole of them is in the description.
 const maxPayWords = 300
 
-// job is the part of one posting that the fetcher reads.
 type job struct {
 	ID         string `json:"id"`
 	Text       string `json:"text"` // the title
@@ -52,8 +51,6 @@ func Decode(body []byte) ([]posting.Posting, error) {
 	return jobs.Postings()
 }
 
-// posting is the check feed.List makes of each job.
-//
 // createdAt is when the posting was made. The API gives no time of publishing, so
 // a posting drafted long before it was published looks that much older than it
 // is. Nothing says when it last changed, nor the company's name.
@@ -99,9 +96,8 @@ func (j job) content() string {
 	return whole.String()
 }
 
-// pay is the range in words. With no bound it is the start of the company's own
-// words on pay, which otherwise only close the description, where a reader of a
-// long one may never come to them.
+// pay is the range in words, or with no bound the start of the company's own
+// words on pay.
 func (j job) pay() string {
 	// The interval reads "per-year-salary" or "per-hour-wage".
 	interval := strings.TrimSuffix(strings.TrimSuffix(j.SalaryRange.Interval, "-salary"), "-wage")

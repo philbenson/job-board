@@ -10,7 +10,6 @@ import (
 	"github.com/philbenson/job-board/fetcher/internal/posting"
 )
 
-// board is the part of the API's list of jobs that the fetcher reads.
 type board struct {
 	Jobs feed.List[job] `json:"jobs"`
 }
@@ -38,7 +37,6 @@ func Decode(body []byte) ([]posting.Posting, error) {
 	return decoded.Jobs.Postings()
 }
 
-// posting is the check feed.List makes of each job.
 func (j job) posting() (posting.Posting, string) {
 	if j.ID <= 0 {
 		return posting.Posting{}, "id"

@@ -17,9 +17,9 @@ const mostLinkedBoards = 200
 // is only a warning. Past mostLinkedBoards the rest are left for a later run,
 // which takes them first.
 //
-// All of them, those left for later too, are first taken off the record of the
-// settings' boards. While that fails none is read, since its new postings would
-// be shown to people who never linked it.
+// All of them are first taken off the record of the settings' boards. While that
+// fails none is read, since its new postings would be shown to people who never
+// linked it.
 func (r *Runner) linkedBoards(ctx context.Context, sources []Source, linked []store.LinkedBoard) bool {
 	linked = notInSettings(linked, sources)
 	if len(linked) == 0 {
@@ -57,13 +57,7 @@ func (r *Runner) linkedBoards(ctx context.Context, sources []Source, linked []st
 
 // closeLeftBoards closes the open postings of every board that the settings do
 // not name and whose last link went, since no run reads it again and nothing else
-// ever would. It reports whether every one was closed. Once ctx has ended it
-// tries no other, and one line says how many are left for a later run.
-//
-// A board that only the settings named, and have lost, keeps its postings, since
-// that may be a mistake. So does one that a link named too, if a reading of it
-// began more than a day after its last link went, which shows that the settings
-// named it.
+// ever would. It reports whether every one was closed.
 func (r *Runner) closeLeftBoards(ctx context.Context, sources []Source) bool {
 	left, err := r.Store.LeftBoards(ctx)
 	if err != nil {
@@ -88,7 +82,6 @@ func (r *Runner) closeLeftBoards(ctx context.Context, sources []Source) bool {
 	return allClosed
 }
 
-// closeLeftBoard closes one board under its lock, as a fetch writes one.
 func (r *Runner) closeLeftBoard(ctx context.Context, board store.LinkedBoard) (int, error) {
 	lock, err := r.Store.LockBoard(ctx, board.Source, board.Board)
 	if err != nil {

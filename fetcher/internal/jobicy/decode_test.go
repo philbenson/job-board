@@ -46,7 +46,6 @@ func pageWith(t *testing.T, change func(page, job map[string]any)) []byte {
 	return body
 }
 
-// decodeOne is the only job on the page pageWith builds.
 func decodeOne(t *testing.T, change func(job map[string]any)) posting.Posting {
 	t.Helper()
 	postings, _, err := decodePage(pageWith(t, func(_, job map[string]any) { change(job) }))

@@ -13,19 +13,17 @@ import (
 )
 
 // A source that publishes forms answers for one job at a time, so a run asks for
-// few and slowly. Greenhouse, the only one that does, says that requests may be
-// limited and not how many (its documentation, read on 2026-12-24).
+// few and slowly. Greenhouse says that requests may be limited and not how many
+// (its documentation, read on 2026-12-24).
 //
 // Runs start once a day, and Lambda stops one after 15 minutes. The pauses
-// between 300 forms take two and a half of those, and forms come after every
-// board, so they only spend what the boards left.
+// between 300 forms take two and a half of those.
 const (
 	mostForms      = 300                    // asked for in one run, over every source
 	betweenForms   = 500 * time.Millisecond // at least, between the starts of two requests, whatever their source
 	failuresInARow = 3                      // end a source's forms, since each may have taken its whole time limit
 )
 
-// sourceForms is what came of one source's forms in a run.
 type sourceForms struct {
 	read, unknown, failed, left int // left are due and were not asked for, or not stored
 
@@ -39,8 +37,7 @@ type sourceForms struct {
 // on boards already read, so nothing a source answers fails the run, and only the
 // database can.
 //
-// Invariant: at most one form is asked for at a time, over every run. Once ctx
-// ends, the form in hand is not stored and no further one is asked for.
+// Invariant: at most one form is asked for at a time, over every run.
 func (r *Runner) forms(ctx context.Context, sources []Source) bool {
 	readers := map[string]Forms{}
 	var names []string
@@ -168,8 +165,6 @@ func waitUntil(ctx context.Context, at time.Time) bool {
 	}
 }
 
-// logForms writes one line for a source, with the last failure if there was one.
-// Like every line of a run it holds no address and no text of the source's.
 func (r *Runner) logForms(ctx context.Context, source string, of *sourceForms) {
 	attributes := []any{"source", source, "read", of.read, "unknown", of.unknown, "failed", of.failed, "left", of.left}
 	level := slog.LevelInfo
@@ -186,7 +181,6 @@ func (r *Runner) logForms(ctx context.Context, source string, of *sourceForms) {
 	r.Log.Log(ctx, level, "forms read", attributes...)
 }
 
-// unlockForms releases the lock on forms, after an interrupt too.
 func (r *Runner) unlockForms(ctx context.Context, lock *store.FormsLock) {
 	unlockCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), recordTimeout)
 	defer cancel()

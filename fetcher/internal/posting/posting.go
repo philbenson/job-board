@@ -35,7 +35,6 @@ const (
 	NotSaid Workplace = "" // stored as NULL
 )
 
-// Status is what a source answers when asked whether one post is still open.
 type Status string
 
 const (

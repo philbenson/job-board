@@ -16,7 +16,6 @@ const (
 	noLevel    = "Any"                 // the level of a job Jobicy has no level for
 )
 
-// page is the part of one page of the feed that the fetcher reads.
 type page struct {
 	Success    bool           `json:"success"`
 	Jobs       feed.List[job] `json:"jobs"`
@@ -25,20 +24,19 @@ type page struct {
 }
 
 type job struct {
-	ID          int64   `json:"id"`
-	Title       string  `json:"jobTitle"`
-	CompanyName string  `json:"companyName"` // empty when Jobicy does not have it
-	Geo         string  `json:"jobGeo"`
-	Level       string  `json:"jobLevel"`
-	URL         string  `json:"url"`
-	Description string  `json:"jobDescription"` // HTML, escaped no further than JSON needs
-	Published   string  `json:"pubDate"`
-	Expires     *string `json:"expiryDate"`
-	// Raw, so that a bound written another way costs the bound and not the feed.
-	SalaryMin json.RawMessage `json:"salaryMin"`
-	SalaryMax json.RawMessage `json:"salaryMax"`
-	Currency  string          `json:"salaryCurrency"`
-	Period    string          `json:"salaryPeriod"`
+	ID          int64           `json:"id"`
+	Title       string          `json:"jobTitle"`
+	CompanyName string          `json:"companyName"` // empty when Jobicy does not have it
+	Geo         string          `json:"jobGeo"`
+	Level       string          `json:"jobLevel"`
+	URL         string          `json:"url"`
+	Description string          `json:"jobDescription"` // HTML, escaped no further than JSON needs
+	Published   string          `json:"pubDate"`
+	Expires     *string         `json:"expiryDate"`
+	SalaryMin   json.RawMessage `json:"salaryMin"`
+	SalaryMax   json.RawMessage `json:"salaryMax"`
+	Currency    string          `json:"salaryCurrency"`
+	Period      string          `json:"salaryPeriod"`
 }
 
 // decodePage reads one page of the feed, checks every job on it, and returns the
@@ -100,8 +98,6 @@ func (j job) posting() (posting.Posting, string) {
 	return checked, ""
 }
 
-// level is the job's level or levels on one line, "Midweight, Senior", or "" when
-// Jobicy has none for it.
 func level(said string) string {
 	line := feed.Line(said)
 	if line == noLevel {
@@ -110,7 +106,6 @@ func level(said string) string {
 	return line
 }
 
-// period is one of Jobicy's pay periods in words.
 func period(said string) string {
 	switch said {
 	case "yearly":
@@ -124,7 +119,6 @@ func period(said string) string {
 	}
 }
 
-// statuses is the answer to a status request.
 type statuses struct {
 	Success bool `json:"success"`
 	Jobs    []struct {
@@ -138,7 +132,6 @@ type statuses struct {
 // longer shows, which it asks not to be read as closed.
 var words = map[string]posting.Status{"active": posting.Open, "closed": posting.Closed, "unknown": posting.Unknown}
 
-// decodeStatuses reads one status answer, by job id.
 func decodeStatuses(body []byte) (map[string]posting.Status, error) {
 	var decoded statuses
 	if err := json.Unmarshal(body, &decoded); err != nil {

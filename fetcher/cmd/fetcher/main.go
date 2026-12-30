@@ -2,11 +2,10 @@
 // or pasted links name, and Jobicy's feed, into PostgreSQL, then the application
 // forms that are due.
 //
-// It exits 0 when every board its settings name was fetched and stored, or left
-// alone because its source was asked too recently, and 1 when any of those failed
-// or the run itself did. It exits 2 before any board is tried, when its settings
-// are refused or the database cannot be reached or is not migrated. A board that
-// only a pasted link names may fail without changing that, and so may a form.
+// It exits 0 when every board its settings name was fetched and stored, or not
+// asked for because its source is to be left alone, and 1 when any of those
+// failed or the run itself did. It exits 2 before any board is tried, when its
+// settings are refused or the database cannot be reached or is not migrated.
 package main
 
 import (
@@ -36,8 +35,6 @@ func main() {
 	os.Exit(code)
 }
 
-// execute runs the fetcher once and gives the exit code. Its surroundings are
-// passed in for the tests.
 func execute(ctx context.Context, getenv func(string) string, stderr io.Writer, clients sources.Clients) int {
 	err := fetch.Once(ctx, getenv, stderr, clients)
 	switch {

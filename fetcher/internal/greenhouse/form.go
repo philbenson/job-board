@@ -9,12 +9,11 @@ import (
 	"github.com/philbenson/job-board/fetcher/internal/form"
 )
 
-// maxFormBytes caps the answer about one job, its description and its form.
 const maxFormBytes = 1 << 20
 
 // fieldKinds are the kinds of field the API's documentation names (read on
-// 2026-12-24). Any other is form.Unknown, the zero value. A change here comes
-// with a revision that empties posting_forms, as package form says.
+// 2026-12-24). Any other is form.Unknown, the zero value. A change here needs the
+// revision that the comment of package form asks for.
 var fieldKinds = map[string]form.Field{
 	"input_text":                form.ShortText,
 	"textarea":                  form.LongText,

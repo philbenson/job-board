@@ -17,9 +17,8 @@ const closeExpired = `
 // and returns how many. It takes no board's lock, so it also closes those of a
 // board another run holds.
 //
-// A posting it closed is not opened again by a RecentOnly feed, unless the feed
-// has put the expiry off. An EveryOpen feed that listed an expired posting would
-// open it at each run, but none gives an expiry.
+// A new EveryOpen source that gives an expiry would have an expired posting
+// opened again at each run.
 func (s *Store) CloseExpired(ctx context.Context) (int, error) {
 	if err := s.reconnect(ctx); err != nil {
 		return 0, err

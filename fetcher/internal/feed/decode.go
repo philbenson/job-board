@@ -59,11 +59,8 @@ func (l *List[Job]) UnmarshalJSON(raw []byte) error {
 	return nil
 }
 
-// Present reports whether the feed had the list, which may be empty.
 func (l *List[Job]) Present() bool { return l.present }
 
-// Postings is every job of the list as a posting, or the first that failed its
-// check, or ErrDecode for a feed without the list.
 func (l *List[Job]) Postings() ([]posting.Posting, error) {
 	switch {
 	case !l.present:

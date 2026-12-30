@@ -19,8 +19,7 @@ const (
 	maxAddress = 2048 // bytes of a job's address
 )
 
-// textID is the shape of an id that is text. The sources that give one give a
-// UUID. The shape is wider than that, and still holds an id to what is safe in a
+// textID is the shape of an id that is text. It holds an id to what is safe in a
 // log line, since a stranger wrote it.
 var textID = regexp.MustCompile(`^[A-Za-z0-9_-]{1,100}$`)
 

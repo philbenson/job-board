@@ -1,6 +1,5 @@
 // Package fetch is one whole run of the fetcher, from its settings to its last
-// application form. The command and the scheduled function both call it, so that
-// a run does the same whichever starts it.
+// application form.
 package fetch
 
 import (
@@ -32,10 +31,7 @@ import (
 // Any other error means no board was tried.
 var ErrRunFailed = errors.New("the run failed: the log says where and why, and fetch_runs does for a board")
 
-// Once reads the settings through getenv and makes one run, which writes its log
-// on logs.
-//
-// Invariant: no error it returns carries the database's address, a server's
+// Invariant: no error Once returns carries the database's address, a server's
 // message or a posting's text, so any of them can be printed or reported.
 func Once(ctx context.Context, getenv func(string) string, logs io.Writer, clients sources.Clients) error {
 	config, err := settings.Load(getenv)
@@ -63,8 +59,7 @@ func Once(ctx context.Context, getenv func(string) string, logs io.Writer, clien
 }
 
 // connectProblem says why the connection failed, without the driver's message,
-// which names the server and the user. A server that gave no answer is most
-// likely not running.
+// which names the server and the user.
 func connectProblem(err error) string {
 	var refused *pgconn.PgError
 	if !errors.As(err, &refused) {
@@ -81,8 +76,6 @@ func connectProblem(err error) string {
 	}
 }
 
-// condition is the PostgreSQL condition code an error carries, in words to end a
-// message with, or "" when it carries none.
 func condition(err error) string {
 	var refused *pgconn.PgError
 	if errors.As(err, &refused) {

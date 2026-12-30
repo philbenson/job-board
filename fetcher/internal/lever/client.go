@@ -1,5 +1,4 @@
-// Package lever reads one company's job board from Lever's public postings
-// API, which needs no key for reading.
+// Package lever reads one company's job board from Lever's public postings API.
 package lever
 
 import (
@@ -11,27 +10,21 @@ import (
 )
 
 const (
-	// Source names Lever in the postings and fetch_runs tables.
 	Source = "lever"
 	// PublicURL is Lever's main host. A company whose board is on the European
 	// one, api.eu.lever.co, answers 404 here.
 	PublicURL = "https://api.lever.co"
 )
 
-// Client fetches boards.
 type Client struct {
-	BaseURL string // the API's scheme and host; with none, nobody is asked
+	BaseURL string
 	feed.Getter
 }
 
-// Fetch asks once for every posting on board and returns them decoded and
-// checked.
-//
-// The API can page, by skip and limit, and Fetch never asks it to. A posting
-// added or taken down between two pages moves the rest along, and one that fell
-// between the pages would be closed while it is still open. Without a limit the
-// API answers the whole list at once, and an answer past the size cap fails the
-// board rather than shortening it.
+// Fetch never asks the API for a page, though it has them, by skip and limit. A
+// posting added or taken down between two pages moves the rest along, and one
+// that fell between the pages would be closed while it is still open. Without a
+// limit the API answers the whole list at once.
 func (c Client) Fetch(ctx context.Context, board string) ([]posting.Posting, error) {
 	body, err := c.Get(ctx, c.BaseURL+"/v0/postings/"+url.PathEscape(board)+"?mode=json")
 	if err != nil {

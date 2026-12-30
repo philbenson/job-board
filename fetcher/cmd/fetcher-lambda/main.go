@@ -41,7 +41,7 @@ func main() {
 }
 
 // function is one execution environment, which Lambda may keep for many runs, one
-// at a time. Its surroundings are passed in for the tests.
+// at a time.
 type function struct {
 	getenv        func(string) string
 	readParameter func(ctx context.Context, name string) (string, error)

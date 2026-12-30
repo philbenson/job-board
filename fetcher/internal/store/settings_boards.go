@@ -17,8 +17,7 @@ func (s *Store) AddSettingsBoards(ctx context.Context, source string, boards []s
 }
 
 // RemoveSettingsBoards takes out boards that a live link names and the settings
-// do not. They are now read for their links alone, so their postings count only
-// for the people whose links name them.
+// do not.
 func (s *Store) RemoveSettingsBoards(ctx context.Context, linked []LinkedBoard) error {
 	sources, boards := make([]string, len(linked)), make([]string, len(linked))
 	for at, board := range linked {

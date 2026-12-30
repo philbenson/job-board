@@ -267,7 +267,6 @@ func TestCloseLeftBoardRefusesALockWhoseConnectionClosed(t *testing.T) {
 	}
 }
 
-// closeLeft closes a board as a run does, holding its lock.
 func closeLeft(t *testing.T, s *Store, board string) int {
 	t.Helper()
 	ctx := context.Background()

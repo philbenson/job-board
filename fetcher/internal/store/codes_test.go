@@ -13,8 +13,7 @@ import (
 )
 
 // The checks of the backend's tables say which codes a column takes. A code here
-// that a check refuses would fail a whole board's fetch, and one that only the
-// check has is a code the fetcher was not told of.
+// that a check refuses would fail a whole board's fetch.
 func TestTheTablesTakeExactlyTheCodesWritten(t *testing.T) {
 	s := open(t)
 	for _, test := range []struct{ check, dir, typeName string }{

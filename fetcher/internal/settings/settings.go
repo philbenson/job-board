@@ -26,8 +26,6 @@ var (
 	placeName = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,99}$`)
 )
 
-// entry is what one setting lists: what a refusal calls it, the shape of its
-// name, and how the fetcher writes the name.
 type entry struct {
 	kind    string
 	shape   *regexp.Regexp
@@ -46,7 +44,6 @@ var (
 
 func asTyped(name string) string { return name }
 
-// Settings is what one run of the fetcher needs.
 type Settings struct {
 	DatabaseURL string // the plain postgresql:// or postgres:// form; carries a password, so never printed
 	// What to read from each source, in the order given, each name as the feed is
@@ -58,8 +55,7 @@ type Settings struct {
 }
 
 // Load reads DATABASE_URL and each source's list of what to read through getenv.
-// A source may be left out, but not every one. It reports every bad setting at
-// once, and never quotes the database URL.
+// It reports every bad setting at once, and never quotes the database URL.
 func Load(getenv func(string) string) (Settings, error) {
 	var config Settings
 	var databaseErr, greenhouseErr, leverErr, ashbyErr, jobicyErr, noneErr error
@@ -93,8 +89,7 @@ func loadDatabaseURL(value string) (string, error) {
 	return value, nil
 }
 
-// loadList reads one source's list, or nothing when the setting is empty. Two
-// names written alike are one name given twice.
+// loadList refuses two names written alike, as one name given twice.
 func loadList(setting string, listed entry, getenv func(string) string) ([]string, error) {
 	value := getenv(setting)
 	if strings.TrimSpace(value) == "" {

@@ -9,7 +9,6 @@ import (
 	"github.com/philbenson/job-board/fetcher/internal/posting"
 )
 
-// board is the part of the API's answer that the fetcher reads.
 type board struct {
 	Jobs feed.List[job] `json:"jobs"`
 }
@@ -35,8 +34,7 @@ type job struct {
 // list of jobs is a board with no open postings, not an error.
 //
 // A job whose isListed is false is left out before any check: the company keeps
-// it off its own board, for people sent the link. One taken off the board this
-// way closes like any other.
+// it off its own board, for people sent the link.
 func Decode(body []byte) ([]posting.Posting, error) {
 	decoded := board{Jobs: feed.List[job]{Check: job.posting, Unlisted: job.unlisted}}
 	if err := json.Unmarshal(body, &decoded); err != nil {
@@ -47,8 +45,6 @@ func Decode(body []byte) ([]posting.Posting, error) {
 
 func (j job) unlisted() bool { return j.IsListed != nil && !*j.IsListed }
 
-// posting is the check feed.List makes of each job.
-//
 // publishedAt is when the job was last published, so one taken down and put back
 // looks new. Nothing says when it last changed, nor the company's name.
 func (j job) posting() (posting.Posting, string) {

@@ -41,10 +41,9 @@ func Connect(ctx context.Context, databaseURL string) (*Store, error) {
 var ErrNotMigrated = errors.New("the database is not migrated")
 
 // CheckMigrated returns ErrNotMigrated unless the database has the newest table
-// the fetcher uses, so that an unmigrated one stops the run before any board is
-// tried. Migrations are applied in order, so the newest table stands for all
-// before it. A change that makes the fetcher use a newer table or column has to
-// put it in the query here.
+// the fetcher uses. Migrations are applied in order, so the newest table stands
+// for all before it. A change that makes the fetcher use a newer table or column
+// has to put it in the query here.
 func (s *Store) CheckMigrated(ctx context.Context) error {
 	var migrated bool
 	err := s.conn.QueryRow(ctx, `SELECT to_regclass('settings_boards') IS NOT NULL`).Scan(&migrated)
@@ -82,29 +81,22 @@ func (s *Store) Close(ctx context.Context) error {
 // forms.go and LOCK_CLASS in backend/src/job_board/scoring/batch.py have.
 const boardLockClass int32 = 0x46455443
 
-// ErrLocked: another run is fetching the board, or reading forms.
 var ErrLocked = errors.New("another run holds the lock")
 
-// errLockLost: the connection that took the lock has closed, and the lock went
-// with it.
 var errLockLost = errors.New("the connection holding the lock has closed")
 
 // ErrNotHeld: the session asked to release a lock did not hold it, so another run
 // may have been at the same work.
 var ErrNotHeld = errors.New("the session asked to release the lock did not hold it")
 
-// BoardLock is one board's advisory lock, held by the session that took it.
 type BoardLock struct {
 	conn          *pgx.Conn
 	source, board string
 }
 
-// LockBoard takes a board's lock without waiting, and returns ErrLocked when
-// another session holds it.
-//
-// Invariant: a board is fetched and written by at most one run at a time. The
-// lock is taken before the fetch, so two runs cannot store their feeds in another
-// order than they read them in.
+// Invariant: a board is fetched and written by at most one run at a time.
+// LockBoard is called before the fetch, so two runs cannot store their feeds in
+// another order than they read them in.
 func (s *Store) LockBoard(ctx context.Context, source, board string) (*BoardLock, error) {
 	if err := s.reconnect(ctx); err != nil {
 		return nil, err
@@ -123,12 +115,10 @@ func (s *Store) LockBoard(ctx context.Context, source, board string) (*BoardLock
 // boardLockKey is the lock's second key, from the source ($2) and the board ($3).
 const boardLockKey = "hashtext($2::text || ':' || $3::text)"
 
-// holds reports whether the lock is still held by the connection in use.
 func (s *Store) holds(lock *BoardLock) bool {
 	return lock.conn == s.conn && !lock.conn.IsClosed()
 }
 
-// Unlock releases a board's lock, by the rules of release.
 func (s *Store) Unlock(ctx context.Context, lock *BoardLock) error {
 	return release(ctx, lock.conn, "$1::int4, "+boardLockKey, boardLockClass, lock.source, lock.board)
 }
@@ -278,12 +268,6 @@ func (s *Store) OpenUnlisted(ctx context.Context, lock *BoardLock, listed []post
 // every posting in the feed and marks it open, and closes other open postings as
 // the kind of feed allows.
 //
-//   - An EveryOpen feed closes each one it does not list.
-//   - A RecentOnly feed closes none for being left out. One closes when the
-//     source answers Closed, when its expiry has passed, or when the source
-//     answers Unknown and unknownAfter's rule holds. The answer Open counts as
-//     having seen it.
-//
 // Invariant: each board is written whole or not at all. Any failure, or ctx
 // ending, rolls the write back.
 //
@@ -348,7 +332,6 @@ func (s *Store) WriteBoard(ctx context.Context, lock *BoardLock, reading Reading
 	return counts, nil
 }
 
-// Outcome is how a fetch of one board ended.
 type Outcome string
 
 const (
@@ -364,7 +347,6 @@ const (
 	FailureLocked      = "locked"
 )
 
-// Run is the record of one attempt to fetch one board.
 type Run struct {
 	ID                    int64 // the row StartRun wrote, for RecordRun to finish; zero when it wrote none
 	Source, Board         string
@@ -374,8 +356,6 @@ type Run struct {
 	Failure               string // a short code naming what failed; empty unless the run failed
 }
 
-// ErrTooSoon: the board's last attempt started too recently, so this one was not
-// made.
 var ErrTooSoon = errors.New("the board's last attempt started too recently")
 
 // StartRun records that an attempt on a locked board is starting. When one that
@@ -388,8 +368,6 @@ var ErrTooSoon = errors.New("the board's last attempt started too recently")
 // killed halfway still holds the next one back. The board's lock keeps two starts
 // from both passing the check, and both times are the database's, so machines
 // whose clocks differ agree on the gap.
-//
-// An attempt refused for the lock asked the source nothing and does not count.
 func (s *Store) StartRun(ctx context.Context, lock *BoardLock, every time.Duration) (int64, error) {
 	if !s.holds(lock) {
 		return 0, errLockLost

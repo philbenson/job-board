@@ -85,7 +85,6 @@ func TestAClientGivenNoAddressRefusesBeforeItAsksAnyone(t *testing.T) {
 	}
 }
 
-// Each client's address is read and never asked.
 func TestThePublicClientsAllHaveAnAddress(t *testing.T) {
 	clients := reflect.ValueOf(Public())
 	for i := range clients.NumField() {

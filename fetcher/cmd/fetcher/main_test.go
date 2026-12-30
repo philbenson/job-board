@@ -136,7 +136,7 @@ func TestReadsEverySourceInAFixedOrderWhenOneFails(t *testing.T) {
 }
 
 // Only sources that publish their application forms are asked for them, and
-// internal/sources says which: with none there, this has nothing to check.
+// internal/sources says which.
 func TestReadsTheFormsOfTheSourcesThatPublishThemAfterTheBoards(t *testing.T) {
 	clients := feeds(t)
 	var publish []string

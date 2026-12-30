@@ -13,7 +13,6 @@ import (
 	"github.com/philbenson/job-board/fetcher/internal/form"
 )
 
-// formFrom is what Form makes of one answer, and the address it asked for.
 func formFrom(t *testing.T, body []byte, board, id string) (counts *form.Counts, asked string, err error) {
 	t.Helper()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

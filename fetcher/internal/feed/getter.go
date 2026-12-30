@@ -13,7 +13,6 @@ import (
 )
 
 const (
-	// UserAgent tells the board's operator what is asking and where to read about it.
 	UserAgent           = "job-board-fetcher (+https://github.com/philbenson/job-board)"
 	DefaultTimeout      = 30 * time.Second // the whole request, body included; a large board is a few megabytes
 	DefaultMaxBodyBytes = 64 << 20         // ten times the largest board seen (in November 2026), so a runaway answer cannot exhaust memory
@@ -27,15 +26,13 @@ var httpClient = &http.Client{
 	CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 }
 
-// Getter asks for one answer. Its zero value has the default limits.
 type Getter struct {
 	Timeout      time.Duration // zero means DefaultTimeout
 	MaxBodyBytes int64         // zero means DefaultMaxBodyBytes
 }
 
-// Get asks once for address and returns the whole body of a 200. A body over the
-// cap is a failure, never a shorter feed. Every error it returns is ErrRequest,
-// ErrStatus or ErrTooLarge.
+// Get fails on a body over the cap, and never returns a shorter feed. Every error
+// it returns is ErrRequest, ErrStatus or ErrTooLarge.
 func (g Getter) Get(ctx context.Context, address string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, cmp.Or(g.Timeout, DefaultTimeout))
 	defer cancel()

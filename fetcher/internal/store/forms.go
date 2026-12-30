@@ -13,15 +13,10 @@ import (
 // and zero. A board's lock has another first key, so the two never meet.
 const formsLock = "1179603533, 0"
 
-// FormsLock is the lock on reading application forms, held by the session that
-// took it.
 type FormsLock struct {
 	conn *pgx.Conn
 }
 
-// LockForms takes the lock on reading forms without waiting, and returns
-// ErrLocked when another run has it.
-//
 // Invariant: one run at a time reads forms, so the pause a run leaves between two
 // requests is the pause their source sees.
 func (s *Store) LockForms(ctx context.Context) (*FormsLock, error) {
@@ -38,12 +33,10 @@ func (s *Store) LockForms(ctx context.Context) (*FormsLock, error) {
 	return &FormsLock{conn: s.conn}, nil
 }
 
-// UnlockForms releases the lock on reading forms, by the rules of release.
 func (s *Store) UnlockForms(ctx context.Context, lock *FormsLock) error {
 	return release(ctx, lock.conn, formsLock)
 }
 
-// lost reports whether the lock has gone with its connection.
 func (s *Store) lost(lock *FormsLock) bool {
 	return lock.conn != s.conn || lock.conn.IsClosed()
 }
@@ -59,13 +52,8 @@ type DueForm struct {
 
 // DueForms is the open postings of these sources whose form has never been asked
 // for, or was last asked for more than 20 hours ago and not read since the
-// posting changed. So a form is read once, and again only when its job changes,
-// and is asked for once a day at most: 20 hours and not 24, so that a run
-// starting a little earlier than yesterday's is not a day late.
-//
-// A source whose forms are read has to say when each posting changed. Without
-// that, a form that could not be read looks the same as one that was, and is
-// never asked for again.
+// posting changed. It is 20 hours and not 24, so that a run starting a little
+// earlier than yesterday's is not a day late.
 //
 // The forms never asked for come first, then the one last asked for longest ago,
 // so that forms failing every day cannot keep the others from their turn. Among

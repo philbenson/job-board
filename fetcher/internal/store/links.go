@@ -54,8 +54,7 @@ const leftByLinks = `
 	                  ) + interval '1 day')`
 
 // LeftBoards is every board with open postings whose last link went. The settings
-// may still name some of them, which only the caller knows. It starts from the
-// boards that links named, which are few, and not from the open postings.
+// may still name some of them, which only the caller knows.
 func (s *Store) LeftBoards(ctx context.Context) ([]LinkedBoard, error) {
 	return s.boards(ctx, `
 		SELECT source, board

@@ -128,7 +128,6 @@ func TestARunFailsWhenWhatHasExpiredCannotBeClosed(t *testing.T) {
 	}
 }
 
-// Waiting for the row could end in a deadlock, and cost the other run its board.
 func TestAnExpiredPostingAnotherRunIsWritingIsLeftToThatRun(t *testing.T) {
 	h := newHarness(t)
 	h.stored(t, "1", "-15 days")

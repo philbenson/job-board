@@ -68,7 +68,6 @@ func (f forms) rated(t *testing.T, id, outcome string) {
 	t.Cleanup(func() { f.exec(t, "DELETE FROM people WHERE clerk_user_id = 'user_rates_' || $1", id) })
 }
 
-// due is the external ids of the postings whose forms are due, in order.
 func (f forms) due(t *testing.T) []string {
 	t.Helper()
 	var ids []string
@@ -194,8 +193,6 @@ func TestAReadFormIsStoredOverWhatWasThereAndIsNotDueAgain(t *testing.T) {
 	}
 }
 
-// The job may change between the list being read and the form's answer, and then
-// the form stored may be the one from before the change.
 func TestAFormIsStoredForTheJobAsItWasWhenTheFormWasDue(t *testing.T) {
 	f := newForms(t)
 	f.posting(t, "greenhouse", "1", 30)

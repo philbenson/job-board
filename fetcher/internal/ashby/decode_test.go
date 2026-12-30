@@ -44,7 +44,6 @@ func feedWith(t *testing.T, change func(job map[string]any)) []byte {
 	return body
 }
 
-// decodeOne is the only posting in the feed feedWith builds.
 func decodeOne(t *testing.T, change func(job map[string]any)) posting.Posting {
 	t.Helper()
 	postings, err := Decode(feedWith(t, change))

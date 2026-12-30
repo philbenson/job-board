@@ -22,21 +22,19 @@ import (
 // The failure codes recorded in fetch_runs.failure. They are fixed words, never
 // an error's text, which can carry a URL or a server's message.
 const (
-	FailureRequest        = "request"                // the request failed or timed out
-	FailureStatus         = "status"                 // the board answered with a status other than 200
-	FailureTooLarge       = "too-large"              // the answer was over the size cap
-	FailureDecode         = "decode"                 // the answer was not the feed's JSON
-	FailureInvalidPosting = "invalid-posting"        // a posting failed a check
-	FailureTooManyPages   = "too-many-pages"         // the feed had another page at the cap on them
-	FailureDatabase       = "database"               // the board could not be stored
+	FailureRequest        = "request"
+	FailureStatus         = "status" // the board answered with a status other than 200
+	FailureTooLarge       = "too-large"
+	FailureDecode         = "decode" // the answer was not in the shape the source documents
+	FailureInvalidPosting = "invalid-posting"
+	FailureTooManyPages   = "too-many-pages"
+	FailureDatabase       = "database"
 	FailureInterrupted    = store.FailureInterrupted // the run was interrupted while the board was fetched or written
 	FailureLocked         = store.FailureLocked      // another run was fetching the board, so this one did not
 )
 
-// Long enough to reconnect and run one short statement on a healthy database. A
-// board's record, the closing of what has expired and the release of a lock each
-// get a context of their own with this limit, so that they happen after an
-// interrupt too, and this bounds how long the interrupt waits for each.
+// Long enough to reconnect and run one short statement on a healthy database. An
+// interrupted run waits this long at most for each thing it still has to do.
 const recordTimeout = 5 * time.Second
 
 // Feed fetches one board of one source whole: every posting its feed lists,
@@ -61,7 +59,6 @@ type Forms interface {
 	Form(ctx context.Context, board, externalID string) (*form.Counts, error)
 }
 
-// Source is one source to read and the boards to read from it, in order.
 type Source struct {
 	Name   string // as the postings and fetch_runs tables name it
 	Feed   Feed
@@ -72,8 +69,6 @@ type Source struct {
 	Boards []string
 }
 
-// Runner fetches boards into Store and reads their forms, and logs what came of
-// each board and of each source's forms.
 type Runner struct {
 	Store *store.Store
 	Log   *slog.Logger
@@ -129,7 +124,6 @@ func (r *Runner) Boards(ctx context.Context, sources ...Source) bool {
 	return allSucceeded && !r.lockNotHeld
 }
 
-// everyBoard is Boards without its last two steps.
 func (r *Runner) everyBoard(ctx context.Context, sources []Source) bool {
 	allSucceeded := r.recordSettings(ctx, sources)
 	for _, source := range sources {
@@ -166,8 +160,6 @@ func (r *Runner) recordSettings(ctx context.Context, sources []Source) bool {
 	return true
 }
 
-// closeExpired closes what has expired, after an interrupt too, and reports
-// whether it could.
 func (r *Runner) closeExpired(ctx context.Context) bool {
 	ctx = context.WithoutCancel(ctx)
 	closeCtx, cancel := context.WithTimeout(ctx, recordTimeout)
@@ -183,7 +175,6 @@ func (r *Runner) closeExpired(ctx context.Context) bool {
 	return true
 }
 
-// result is what came of one board in a run.
 type result int
 
 const (
@@ -194,8 +185,6 @@ const (
 	heldBack                  // not asked, because its source had been asked too recently or too much, or had stopped answering
 )
 
-// boardOrSkip is board, unless the run was interrupted before it or its source is
-// to be left alone.
 func (r *Runner) boardOrSkip(ctx context.Context, source Source, board string, linked bool) result {
 	if ctx.Err() != nil {
 		r.Log.Warn("board not fetched", "source", source.Name, "board", board, "outcome", "skipped", "reason", "interrupted")
@@ -243,8 +232,6 @@ func (r *Runner) board(ctx context.Context, source Source, board string, linked 
 		ended = boardFailed
 	}
 
-	// Recorded even when ctx has ended, so that an interrupted board leaves its
-	// trace.
 	recordCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), recordTimeout)
 	defer cancel()
 	recorded := r.Store.RecordRun(recordCtx, record) == nil
@@ -282,7 +269,6 @@ func (r *Runner) board(ctx context.Context, source Source, board string, linked 
 	return ended
 }
 
-// unlock releases a board's lock, after an interrupt too.
 func (r *Runner) unlock(ctx context.Context, lock *store.BoardLock, source, board string) {
 	unlockCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), recordTimeout)
 	defer cancel()
@@ -290,10 +276,7 @@ func (r *Runner) unlock(ctx context.Context, lock *store.BoardLock, source, boar
 }
 
 // released logs a lock whose release gave ErrNotHeld and has it fail the run,
-// since the owner hears only of runs that fail. Two runs may have been at the
-// same work, and the lock may still be on a session that is no run's, so that
-// every later run finds the work locked. After any other error the lock ends with
-// the run's connection.
+// since the owner hears only of runs that fail.
 func (r *Runner) released(err error, attributes ...any) {
 	if errors.Is(err, store.ErrNotHeld) {
 		r.Log.Error("lock not held at its release", attributes...)
@@ -301,9 +284,6 @@ func (r *Runner) released(err error, attributes ...any) {
 	}
 }
 
-// fetchAndWrite fetches one board and stores it while holding its lock. A source
-// whose feed lists only recent postings is first asked about the open ones it
-// left out.
 func (r *Runner) fetchAndWrite(ctx context.Context, lock *store.BoardLock, source Source, board string) (store.Counts, error) {
 	postings, err := source.Feed.Fetch(ctx, board)
 	r.countAnswer(source.Name, err)
@@ -323,17 +303,14 @@ func (r *Runner) fetchAndWrite(ctx context.Context, lock *store.BoardLock, sourc
 	return r.Store.WriteBoard(ctx, lock, reading)
 }
 
-// Either ends a source for the run: refusalsInARow boards it answered with 429,
-// or timeoutsInARow it kept waiting until the request was given up.
 const (
 	refusalsInARow = 2
 	timeoutsInARow = 3
 )
 
-// countAnswer counts a source's refusals and timeouts in a row, given the error
-// of fetching a board. A request that got no answer leaves the refusals as they
-// were, and is a timeout only if it took all the time it had, since one cut off
-// at once costs the run none.
+// countAnswer leaves the refusals as they were after a request that got no
+// answer, and counts that as a timeout only if it took all the time it had, since
+// one cut off at once costs the run none.
 func (r *Runner) countAnswer(source string, err error) {
 	status := (*feed.StatusError)(nil)
 	switch {
@@ -350,8 +327,6 @@ func (r *Runner) countAnswer(source string, err error) {
 	r.timeouts[source] = 0
 }
 
-// leftAlone says why a source is asked for nothing more in this run, or "" while
-// it still is.
 func (r *Runner) leftAlone(source string) string {
 	switch {
 	case r.refusals[source] >= refusalsInARow:
@@ -390,9 +365,8 @@ func detail(code string, err error) []any {
 	return nil
 }
 
-// failure is the failure code for an error from fetching or storing a board. Once
-// the run's context has ended the cause is the interrupt, whatever error followed
-// from it.
+// failure names the interrupt once the run's context has ended, whatever error
+// followed from it.
 func failure(ctx context.Context, err error) string {
 	switch {
 	case ctx.Err() != nil:

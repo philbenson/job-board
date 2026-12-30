@@ -10,7 +10,6 @@ import (
 	"time"
 )
 
-// serve starts a stand-in for a source's API and returns its address.
 func serve(t *testing.T, handler http.HandlerFunc) string {
 	t.Helper()
 	server := httptest.NewServer(handler)
