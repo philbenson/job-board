@@ -82,7 +82,7 @@ jobs:
         run: uv run mypy
 
       - name: Test
-        run: uv run pytest
+        run: uv run pytest -n auto  # a process for each processor, not the settings' three
 
   functions-image:
     runs-on: ubuntu-24.04-arm  # the functions run on arm64, so they are built there

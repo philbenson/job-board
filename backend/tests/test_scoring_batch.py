@@ -790,7 +790,9 @@ async def test_takes_its_lock_in_the_two_key_space_leaving_the_one_key_space_fre
                     for row in probe.execute(
                         text(
                             "SELECT classid::bigint, objid::bigint, objsubid FROM pg_locks "
-                            "WHERE locktype = 'advisory' AND granted"
+                            "WHERE locktype = 'advisory' AND granted AND database = "
+                            # Every database on the server numbers its people alike.
+                            "(SELECT oid FROM pg_database WHERE datname = current_database())"
                         )
                     )
                 )

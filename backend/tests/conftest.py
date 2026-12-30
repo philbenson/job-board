@@ -71,7 +71,7 @@ def _migrated_database() -> Iterator[str]:
 
 @pytest.fixture(scope="session")
 def migrated_database_url() -> Iterator[str]:
-    """A database for this run, at the migrations' head, that its tests share."""
+    """A database for this process, at the migrations' head, that its tests share."""
     yield from _migrated_database()
 
 
@@ -96,12 +96,18 @@ def connection(migrated_database_url: str) -> Iterator[Connection]:
 
 
 @pytest.fixture
-def closed_port() -> int:
-    """A loopback port with nothing listening on it."""
-    with socket.socket() as probe:
-        probe.bind(("127.0.0.1", 0))
-        port: int = probe.getsockname()[1]
-    return port
+def closed_port() -> Iterator[int]:
+    """A loopback port with nothing listening on it, and given to no other program meanwhile.
+
+    It is one end of an open connection. A port that is only bound is given to nobody
+    either, but macOS leaves whoever connects to it waiting, where a closed port refuses.
+    """
+    with (
+        socket.create_server(("127.0.0.1", 0)) as server,
+        socket.create_connection(server.getsockname()) as held,
+    ):
+        port: int = held.getsockname()[1]
+        yield port
 
 
 @pytest.fixture
@@ -116,7 +122,7 @@ def silent_port() -> Iterator[int]:
 
 @pytest.fixture(scope="session")
 def local_aws() -> Iterator[str]:
-    """The address of a stand-in for AWS on this machine, running for this test run only."""
+    """The address of a stand-in for AWS on this machine, running for this process only."""
     with aws_stand_in() as address:
         yield address
 

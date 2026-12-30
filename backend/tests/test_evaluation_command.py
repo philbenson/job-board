@@ -258,6 +258,9 @@ def test_it_refuses_when_no_database_can_be_made(
     langsmith: CannedLangSmith,
     closed_port: int,
 ) -> None:
+    # A client's own thread asks LangSmith for its limits as soon as there is a client,
+    # which may be before the refusal or after it.
+    environment.setattr("langsmith.client._tracing_control_thread_func", lambda _client: None)
     password = secrets.token_hex(8)
     environment.setenv("DATABASE_URL", f"postgresql://me:{password}@127.0.0.1:{closed_port}/jobs")
     code, model = run(replies=good_run())
