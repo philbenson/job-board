@@ -9,19 +9,18 @@ import (
 	"github.com/philbenson/job-board/fetcher/internal/form"
 )
 
-// formsLock is the key of the lock on reading forms: the bytes of "FORM", and a
-// second key of zero. Its first key is another than a board's, so the two never
-// meet.
+// formsLock is the two keys of the lock on reading forms: the bytes of "FORM",
+// and zero. A board's lock has another first key, so the two never meet.
 const formsLock = "1179603533, 0"
 
-// FormsLock is the advisory lock on reading application forms, held by the
-// session that took it.
+// FormsLock is the lock on reading application forms, held by the session that
+// took it.
 type FormsLock struct {
 	conn *pgx.Conn
 }
 
-// LockForms takes the lock on reading forms without waiting, reconnecting first
-// if the connection has closed. It returns ErrLocked when another run has it.
+// LockForms takes the lock on reading forms without waiting, and returns
+// ErrLocked when another run has it.
 //
 // Invariant: one run at a time reads forms, so the pause a run leaves between two
 // requests is the pause their source sees.
@@ -53,25 +52,25 @@ func (s *Store) lost(lock *FormsLock) bool {
 type DueForm struct {
 	PostingID                 int64
 	Source, Board, ExternalID string
-	// ChangedAt is when the source last changed the posting, as the store had it
-	// when the form was found due.
+	// ChangedAt is when the source last changed the posting, as stored when the
+	// form was found due.
 	ChangedAt *time.Time
 }
 
-// DueForms is the open postings of sources whose form has never been asked for,
-// or was last asked for more than 20 hours ago and not read since the posting
-// changed. So a form is read once, again only when its board says the job changed,
-// and asked for once a day at most: 20 hours and not 24, so that a run starting a
-// little earlier than yesterday's is not a day late.
+// DueForms is the open postings of these sources whose form has never been asked
+// for, or was last asked for more than 20 hours ago and not read since the
+// posting changed. So a form is read once, and again only when its job changes,
+// and is asked for once a day at most: 20 hours and not 24, so that a run
+// starting a little earlier than yesterday's is not a day late.
 //
-// A source whose forms are read has to say when each posting changed. Without that,
-// a form that could not be read looks the same as one that was, and is never asked
-// for again.
+// A source whose forms are read has to say when each posting changed. Without
+// that, a form that could not be read looks the same as one that was, and is
+// never asked for again.
 //
 // The forms never asked for come first, then the one last asked for longest ago,
-// so forms that fail every day cannot keep the others from their turn. Among those
-// never asked for, the postings some person has a rating for go first, which are
-// the ones a list shows, then the newest. The id makes the order total.
+// so that forms failing every day cannot keep the others from their turn. Among
+// those never asked for, the postings rated for some person go first, since a
+// list shows them, then the newest. The id makes the order total.
 func (s *Store) DueForms(ctx context.Context, lock *FormsLock, sources []string) ([]DueForm, error) {
 	if s.lost(lock) {
 		return nil, errLockLost
@@ -91,10 +90,9 @@ func (s *Store) DueForms(ctx context.Context, lock *FormsLock, sources []string)
 	return pgx.CollectRows(rows, pgx.RowToStructByPos[DueForm])
 }
 
-// StoreForm stores what was read of a form, over anything read before. Counts are
-// nil for a form that is unknown. It is stored as read for the posting as it was
-// when the form was found due, so one whose board has changed it since is due
-// again.
+// StoreForm stores what was read of a form, over anything read before; nil counts
+// mean a form that is unknown. It is stored as read for the posting as it was
+// when the form was found due, so one whose job has changed since is due again.
 func (s *Store) StoreForm(ctx context.Context, lock *FormsLock, due DueForm, counts *form.Counts) error {
 	if s.lost(lock) {
 		return errLockLost

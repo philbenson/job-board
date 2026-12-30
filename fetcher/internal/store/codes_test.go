@@ -12,9 +12,9 @@ import (
 	"testing"
 )
 
-// The backend makes the tables, and their checks say which codes a column takes.
-// A code here that a check refuses would fail a whole board's fetch, and one that
-// only the check has is a code the fetcher was not told of.
+// The checks of the backend's tables say which codes a column takes. A code here
+// that a check refuses would fail a whole board's fetch, and one that only the
+// check has is a code the fetcher was not told of.
 func TestTheTablesTakeExactlyTheCodesWritten(t *testing.T) {
 	s := open(t)
 	for _, test := range []struct{ check, dir, typeName string }{
@@ -41,8 +41,9 @@ func TestTheTablesTakeExactlyTheCodesWritten(t *testing.T) {
 	}
 }
 
-// codesOf reads from the source in dir every constant declared with the type, so that
-// a new one needs no line here. The empty one is left out: it is stored as NULL.
+// codesOf reads from the source in dir every constant declared with the type, so
+// that a new one needs no line here, but for the empty one, which is stored as
+// NULL.
 func codesOf(t *testing.T, dir, typeName string) []string {
 	t.Helper()
 	paths, err := filepath.Glob(filepath.Join(dir, "*.go"))

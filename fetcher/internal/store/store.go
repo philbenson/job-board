@@ -1,6 +1,6 @@
-// Package store is everything the fetcher writes to PostgreSQL and reads from it,
-// with the locks that keep two runs apart. The tables are the backend's
-// migrations' to create and change; this package only reads and writes rows.
+// Package store is all the fetcher reads from PostgreSQL and writes to it, with
+// the locks that keep two runs apart. It creates and changes no table: the
+// backend's migrations do.
 package store
 
 import (
@@ -17,8 +17,8 @@ import (
 
 const connectTimeout = 5 * time.Second // a database that is down stops the run promptly instead of hanging it
 
-// Store is one connection, used by one board at a time, and replaced by a new
-// one when it closes.
+// Store is one connection, used by one board at a time, and replaced when it
+// closes.
 type Store struct {
 	config *pgx.ConnConfig
 	conn   *pgx.Conn
@@ -38,15 +38,14 @@ func Connect(ctx context.Context, databaseURL string) (*Store, error) {
 	return &Store{config: config, conn: conn}, nil
 }
 
-// ErrNotMigrated: the database lacks a table or a column the fetcher reads or
-// writes, which the backend's migrations create.
+// ErrNotMigrated: the database lacks a table or a column the fetcher uses.
 var ErrNotMigrated = errors.New("the database is not migrated")
 
 // CheckMigrated returns ErrNotMigrated unless the database has the newest table
-// the fetcher uses, so an unmigrated database, or one a migration behind, stops
-// the run before any board is tried. The migrations are one line, so the newest
-// stands for all before it: a change that makes the fetcher read or write a newer
-// table or column names that one here.
+// the fetcher uses, so that an unmigrated one stops the run before any board is
+// tried. Migrations are applied in order, so the newest table stands for all
+// before it: a change that makes the fetcher use a newer table or column names
+// that one here.
 func (s *Store) CheckMigrated(ctx context.Context) error {
 	var migrated bool
 	err := s.conn.QueryRow(ctx, `SELECT to_regclass('settings_boards') IS NOT NULL`).Scan(&migrated)
@@ -59,9 +58,9 @@ func (s *Store) CheckMigrated(ctx context.Context) error {
 	return nil
 }
 
-// reconnect opens a new connection when the current one has closed, as it
-// does when the database ends the session or a statement is interrupted, so
-// one dropped connection fails at most the board in hand.
+// reconnect opens a new connection when the current one has closed, as it does
+// when a statement is interrupted, so one dropped connection fails at most the
+// board in hand.
 func (s *Store) reconnect(ctx context.Context) error {
 	if !s.conn.IsClosed() {
 		return nil
@@ -78,16 +77,13 @@ func (s *Store) Close(ctx context.Context) error {
 	return s.conn.Close(ctx)
 }
 
-// boardLockClass is the first key of every board lock the fetcher takes,
-// naming the fetcher among the users of PostgreSQL's advisory locks; the second
-// key is a hash of the source and board. Two-key locks never collide with
-// one-key ones, and whatever else takes two-key locks has a first key of its
-// own, as formsLock in forms.go and LOCK_CLASS in
-// backend/src/job_board/scoring/batch.py do. Its bytes spell "FETC".
+// boardLockClass is the first key of every board's lock, the bytes of "FETC"; the
+// second is a hash of the source and board. Whatever else takes a two-key
+// advisory lock on this database needs a first key of its own, as formsLock in
+// forms.go and LOCK_CLASS in backend/src/job_board/scoring/batch.py have.
 const boardLockClass int32 = 0x46455443
 
-// ErrLocked: another session holds the lock, so another run is fetching the
-// board, or reading forms.
+// ErrLocked: another run is fetching the board, or reading forms.
 var ErrLocked = errors.New("another run holds the lock")
 
 // errLockLost: the connection that took the lock has closed, and the lock went
@@ -104,13 +100,12 @@ type BoardLock struct {
 	source, board string
 }
 
-// LockBoard takes a board's lock without waiting, reconnecting first if the
-// connection has closed. It returns ErrLocked when another session holds the
-// lock.
+// LockBoard takes a board's lock without waiting, and returns ErrLocked when
+// another session holds it.
 //
-// Invariant: a board is fetched and written by at most one run at a time.
-// The lock is taken before the fetch, so two runs cannot store their feeds in
-// an order other than the one they read them in.
+// Invariant: a board is fetched and written by at most one run at a time. The
+// lock is taken before the fetch, so two runs cannot store their feeds in another
+// order than they read them in.
 func (s *Store) LockBoard(ctx context.Context, source, board string) (*BoardLock, error) {
 	if err := s.reconnect(ctx); err != nil {
 		return nil, err
@@ -126,8 +121,7 @@ func (s *Store) LockBoard(ctx context.Context, source, board string) (*BoardLock
 	return &BoardLock{conn: s.conn, source: source, board: board}, nil
 }
 
-// boardLockKey is the lock's second key, computed in SQL from the source ($2)
-// and the board ($3).
+// boardLockKey is the lock's second key, from the source ($2) and the board ($3).
 const boardLockKey = "hashtext($2::text || ':' || $3::text)"
 
 // holds reports whether the lock is still held by the connection in use.
@@ -140,13 +134,12 @@ func (s *Store) Unlock(ctx context.Context, lock *BoardLock) error {
 	return release(ctx, lock.conn, "$1::int4, "+boardLockKey, boardLockClass, lock.source, lock.board)
 }
 
-// release lets go of the lock with this key, on the connection that took it. A
-// lock whose connection has closed went with its session, so there is nothing to
-// release then.
+// release lets go of the lock with this key, on the connection that took it. When
+// that connection has closed the lock has already gone.
 //
 // It returns ErrNotHeld when the session did not hold the lock, as happens behind
-// a pooler that shares sessions between its clients. The connection is closed
-// then, so that whatever else the session holds ends with it.
+// a pooler that shares sessions between its clients. It then closes the
+// connection, so that whatever else the session holds ends with it.
 func release(ctx context.Context, conn *pgx.Conn, key string, arguments ...any) error {
 	if conn.IsClosed() {
 		return nil
@@ -162,14 +155,13 @@ func release(ctx context.Context, conn *pgx.Conn, key string, arguments ...any) 
 	return nil
 }
 
-// Listing is what a source's feed leaves out, and so what a posting missing
-// from it means. Its zero value says neither, and WriteBoard refuses it, so a
-// new source cannot close postings by a rule nobody chose for it.
+// Listing is what it means that a posting is missing from a source's feed.
+// WriteBoard refuses its zero value, so that a new source cannot close postings
+// by a rule nobody chose for it.
 type Listing int
 
 const (
-	// EveryOpen feeds list every open posting on the board, so one that is
-	// missing has closed.
+	// EveryOpen feeds list every open posting, so one that is missing has closed.
 	EveryOpen Listing = iota + 1
 	// RecentOnly feeds list only the newest postings, so one that is missing may
 	// still be open. The source is asked about each, and its answers decide.
@@ -180,9 +172,9 @@ const (
 type Reading struct {
 	Lists    Listing
 	Postings []posting.Posting
-	// Answers is what a RecentOnly source said of the postings OpenUnlisted
-	// named, by external id. It may be empty there but not nil: a nil one means
-	// the source was never asked, and the write is refused.
+	// Answers is what a RecentOnly source said, by external id, of the postings
+	// OpenUnlisted named. Nil means the source was never asked, and WriteBoard
+	// refuses it.
 	Answers map[string]posting.Status
 }
 
@@ -191,22 +183,21 @@ var (
 	errNeverAsked = errors.New("the source lists only recent postings and was not asked about the rest")
 )
 
-// Counts is what one write of a board did: the open postings the source
-// vouched for, in its feed or by an answer, postings stored for the first
-// time, and open postings closed. A posting reopened is seen, not new.
+// Counts is what one write of a board did: the open postings found in the feed or
+// by an answer, those stored for the first time, and those closed. A posting
+// reopened is seen, not new.
 type Counts struct {
 	Seen, New, Closed int
 }
 
-// Every timestamp below is now(), the transaction's start time, so one write
-// stamps all its rows alike and a row's first_seen_at or last_seen_at equal to
-// now() marks it as inserted or seen by this write.
+// Every now() below is the start of the transaction, the same for all the rows of
+// one write, so a first_seen_at or last_seen_at equal to it marks a row that this
+// write inserted or saw.
 const (
-	// A description is set only when it changed, since PostgreSQL otherwise
-	// stores the whole of it again at every run: it compares nothing itself. A
-	// date of publishing still to come would put its posting above every other
-	// for as long as it lay ahead, so the day the posting was first seen stands
-	// in for it.
+	// PostgreSQL stores a long text again whenever a statement sets it, so a
+	// description is set only when it changed. A date of publishing still to come
+	// would keep its posting above every other until it came, so the day the
+	// posting was first seen stands in for it.
 	upsertPosting = `
 		INSERT INTO postings (source, board, external_id, title, company_name, location, url,
 		                      content_html, first_published_at, source_updated_at, pay_summary, workplace,
@@ -248,21 +239,21 @@ const (
 		                 AND fetch_runs.outcome <> $6 AND fetch_runs.started_at > postings.last_seen_at)))`
 )
 
-// unknownAfter is how long a posting its source no longer knows stays open at
-// least, after the source last said it was. The answer may be a passing fault,
-// so one alone closes nothing, however long ago that was: after days in which
-// no pass finished, every posting the feed left out is past this limit, and the
-// first answers back are the likeliest to be wrong. So closeAnswered also asks
-// for an earlier pass that finished since and did not confirm the posting,
-// which is one whose answer was Unknown too. The pass being written reads as
-// failed until RecordRun finishes it, so it never counts itself.
+// unknownAfter is how long, at least, a posting stays open after its source last
+// said it was, once the source answers that it does not know it. A post deleted
+// at the source is closed by this rule alone.
 //
-// A post deleted at the source would stay open for ever without this rule.
+// The answer may be a passing fault, so one alone closes nothing. After days in
+// which no pass finished, every posting the feed leaves out is past this limit,
+// and the first answers back are the likeliest to be wrong. So closeAnswered also
+// asks for an earlier pass that finished since the posting was last seen, which
+// therefore got the same answer. The pass being written reads as failed until
+// RecordRun finishes it, so it never counts itself.
 const unknownAfter = 3 * 24 * time.Hour
 
-// OpenUnlisted is the external ids of the board's open postings a RecentOnly
-// feed left out, which the source is then asked about. One whose expiry has
-// passed is not among them: WriteBoard closes it whatever the answer.
+// OpenUnlisted is the external ids of the board's open postings that a RecentOnly
+// feed left out, for the source to be asked about. It leaves out those whose
+// expiry has passed, which WriteBoard closes whatever the answer.
 func (s *Store) OpenUnlisted(ctx context.Context, lock *BoardLock, listed []posting.Posting) ([]string, error) {
 	if !s.holds(lock) {
 		return nil, errLockLost
@@ -282,26 +273,24 @@ func (s *Store) OpenUnlisted(ctx context.Context, lock *BoardLock, listed []post
 	return pgx.CollectRows(rows, pgx.RowTo[string])
 }
 
-// WriteBoard stores what one fetch learned of a board in one transaction:
-// every posting in the feed is inserted or brought up to date and marked open,
-// and open postings of the board are closed as its kind of feed allows.
+// WriteBoard stores what one fetch learned of a board: it inserts or updates
+// every posting in the feed and marks it open, and closes other open postings as
+// the kind of feed allows.
 //
-//   - An EveryOpen feed closes each open posting it no longer lists.
-//   - A RecentOnly feed closes nothing by leaving it out. A posting closes when
-//     the source answers Closed, when its expiry has passed, or when the source
-//     answers Unknown, last said it was open unknownAfter ago or longer, and
-//     answered Unknown in an earlier finished pass since. An answer of Open
-//     counts as having seen the posting.
+//   - An EveryOpen feed closes each one it does not list.
+//   - A RecentOnly feed closes none for being left out. One closes when the
+//     source answers Closed, when its expiry has passed, or when the source
+//     answers Unknown and unknownAfter's rule holds. The answer Open counts as
+//     having seen it.
 //
 // Invariant: each board is written whole or not at all. Any failure, or ctx
-// ending, rolls the whole write back.
-//
-// It writes only through the connection that holds the board's lock, and
-// never reconnects: once that connection has closed, the lock is gone and the
-// write fails.
+// ending, rolls the write back.
 //
 // Invariant: writing the same feed again adds no row and changes nothing but
 // last_seen_at.
+//
+// It never reconnects, unlike most methods here: when the connection that holds
+// the board's lock has closed, the lock is gone and the write fails.
 func (s *Store) WriteBoard(ctx context.Context, lock *BoardLock, reading Reading) (Counts, error) {
 	if !s.holds(lock) {
 		return Counts{}, errLockLost
@@ -365,8 +354,8 @@ const (
 	Failed    Outcome = "failed"
 )
 
-// The two failure codes StartRun writes or reads; package run says what each
-// means and has the rest.
+// The two failure codes StartRun writes or reads. Package run has the rest, and
+// what each means.
 const (
 	FailureInterrupted = "interrupted"
 	FailureLocked      = "locked"
@@ -382,21 +371,20 @@ type Run struct {
 	Failure               string // a short code naming what failed; empty unless the run failed
 }
 
-// ErrTooSoon: the board's last attempt started too recently for another, so
-// this one was not made.
+// ErrTooSoon: the board's last attempt started too recently, so this one was not
+// made.
 var ErrTooSoon = errors.New("the board's last attempt started too recently")
 
-// StartRun records that an attempt on a locked board is starting, unless one
-// that asked the source started less than every ago, and then it returns
-// ErrTooSoon and writes nothing.
+// StartRun records that an attempt on a locked board is starting. When one that
+// asked the source started less than every ago, it writes nothing and returns
+// ErrTooSoon.
 //
-// Invariant: two attempts that ask the source start at least every apart,
-// however the first ended and whoever makes the second. The row is written
-// before the source is asked, and reads as a run that failed with interrupted
-// until RecordRun finishes it, so a process killed halfway still holds the
-// next one back. The board's lock keeps two starts from both passing the
-// check, and both times are the database's, so machines whose clocks differ
-// agree on the gap.
+// Invariant: two attempts that ask the source start at least every apart, however
+// the first ended and whoever makes the second. The row is written before the
+// source is asked, and reads as failed until RecordRun finishes it, so a process
+// killed halfway still holds the next one back. The board's lock keeps two starts
+// from both passing the check, and both times are the database's, so machines
+// whose clocks differ agree on the gap.
 //
 // An attempt refused for the lock asked the source nothing and does not count.
 func (s *Store) StartRun(ctx context.Context, lock *BoardLock, every time.Duration) (int64, error) {
@@ -419,10 +407,9 @@ func (s *Store) StartRun(ctx context.Context, lock *BoardLock, every time.Durati
 	return id, err
 }
 
-// RecordRun writes one fetch_runs row, or finishes the one StartRun wrote, in
-// its own statement, so a failed board's record survives that board's
-// rolled-back write. It reconnects first if the connection has closed, so a
-// write that lost its connection is still recorded.
+// RecordRun writes one fetch_runs row, or finishes the one StartRun wrote. It is
+// a statement of its own, and reconnects first if it must, so a failed board is
+// recorded although its write was rolled back or its connection lost.
 func (s *Store) RecordRun(ctx context.Context, run Run) error {
 	if err := s.reconnect(ctx); err != nil {
 		return err
@@ -445,7 +432,7 @@ func (s *Store) RecordRun(ctx context.Context, run Run) error {
 	return err
 }
 
-// nullIfEmpty stores an absent optional text as NULL rather than as an empty string.
+// nullIfEmpty makes an absent optional text NULL rather than an empty string.
 func nullIfEmpty(value string) *string {
 	if value == "" {
 		return nil
