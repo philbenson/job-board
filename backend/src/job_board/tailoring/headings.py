@@ -6,7 +6,7 @@ from job_board.model_runs.replies import line_in
 from job_board.text.plain_words import on_one_line, plain
 
 LONGEST_HEADING = 100  # a job, its company and its dates fit on such a line
-INSTEAD = "Other"
+INSTEAD = "Other"  # in the place of a heading that is neither
 # Each says what kind of thing stands under it, and nothing of the person.
 PLAIN_HEADINGS = (
     "Summary",
