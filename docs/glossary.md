@@ -10,6 +10,7 @@ This page is for a reader who meets a common word here that seems to mean someth
 | Board | one employer's list of open jobs at a source, always read whole. Jobicy, which lists many employers' jobs, counts as one board, though its feed lists only the last week's jobs |
 | Job board | this project. A job board, in general, is a site such as Greenhouse, or one employer's list there |
 | Posting | one job as one board lists it |
+| Head, of a posting | its title, company and place, and whether it is remote, without its description. The search and the title filters read no more than this |
 | Job | what one posting offers, or several on different boards whose company, title and place read alike |
 | Copy | another board's posting of the same job. The code calls it a twin if the two were also open at the same time |
 | Link, or pasted link | a posting that a person named by pasting its address. The address itself is not kept |
@@ -19,12 +20,14 @@ This page is for a reader who meets a common word here that seems to mean someth
 
 | Word | What it means here |
 | --- | --- |
-| Reach | a board's jobs reach a person if the fetcher's settings name the board, or if one of the person's own links does. A search reaches a posting whose title and place it accepts |
+| Reach | a board's jobs reach a person if the fetcher's settings name the board, or if one of the person's own links does. The code says that its postings count for them. A search reaches a posting whose title and place it accepts |
+| Left to rate | what an open posting is for a person when its board reaches them and they have neither a rating of the job nor a mark on it. Their search and title filters judge it only afterwards, so many postings that are left are never rated |
 | Search | the titles and places in a person's profile, which a posting must match to be rated, unless they pasted its link. The code has it in `job_search/`. What a person asks of the list of leads is a search too, in `lead_search.py`, and changes no rating |
 | Family | titles that employers use for one kind of work, such as those of software engineering. Looking for one finds the others |
 | Role | the part of a title that names the work, as "Senior Recruiter" does in "Senior Recruiter, Security". What stands beside it is a team, a subject or a place. In `infra/`, it is AWS's word for the permissions that a program takes on |
 | Level | how senior a title says the job is, with training, such as an internship, the lowest. Looking for a title finds it at the other levels too, but a title that names an internship finds only internships. The title filters may then drop a training or a junior title |
 | Filter, or title filter | what leaves a posting out for what its title says. It judges only the postings inside a person's search. The code calls it a check |
+| Ruled out word | a word or phrase that the person wants in no job title. Their list of them is one of the title filters, and the code calls these their own words |
 | Drop | what a filter does to a posting. Each drop is kept with the word that caused it |
 | Scoring | the program that rates postings, which a schedule starts. A job that was scored is one that was rated |
 | Run, of scoring | one start of it, which takes one batch for one person. Started by hand, it goes through everyone in turn |

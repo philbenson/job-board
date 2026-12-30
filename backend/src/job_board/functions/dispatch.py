@@ -7,11 +7,12 @@ Invariants:
 - Every message is tried, and one that was not taken fails the run. So does a
   profile that could not be read, once the messages are sent: its person is not
   scored, and nothing else tells the operator.
-- A person is queued while ``duplicates.still_to_be_rated`` has a posting for
-  them, unless their profile changed within ``people.SETTLED_AFTER``. What the
-  batch then leaves out in plain code is not known here: the postings outside
-  their search by title or by place, those their title filters drop, and an old
-  copy of a job on a board nobody reads any more.
+- A person is queued while ``job_board.postings.duplicates.still_to_be_rated``
+  has a posting for them, unless their profile changed within
+  ``job_board.scoring.people.SETTLED_AFTER``. What the batch then leaves out in
+  plain code is not known here: the postings outside their search by title or by
+  place, those their title filters drop, and an old copy of a job on a board
+  nobody reads any more.
   Someone with nothing else left is queued every time, for a run that asks the
   model nothing, and so is someone at their daily limit, whose run still
   records the postings dropped.

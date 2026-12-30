@@ -53,7 +53,7 @@ When the job board is deployed, the service hands out the built web app too, fro
 4. The model is asked about one posting at a time. Its reply becomes a row in `scores`, and what the reply cost is counted.
 5. The service reads the scores as leads. It works out a rank from how well the job fits, how new it is, its pay and its place, in the database, each time the list is asked for. A change to the weights therefore needs no new score.
 
-`backend/src/job_board/postings/duplicates.py` holds the rules for which boards count for a person and for one job on several boards, and `scoring/selection.py` the choice of what to rate.
+In `backend/src/job_board/`, `postings/duplicates.py` holds the rules for which boards count for a person and for one job on several boards. `title_filters/search_and_checks.py` puts postings to a person's search and title filters, and `scoring/selection.py` asks both when it chooses what to rate.
 
 ## The path of a person's words
 
