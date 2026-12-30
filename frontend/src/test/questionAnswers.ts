@@ -2,12 +2,10 @@ import { vi } from 'vitest'
 import type { LastQuestion, NamedLead, QuestionsBody } from '../api/questions.ts'
 import { never, type Reply } from './requests.ts'
 
-/** Nothing asked yet, with any field replaced. */
 export function questionsWith(fields: Partial<QuestionsBody> = {}): QuestionsBody {
   return { last: null, left: 20, a_day: 20, next_at: null, ...fields }
 }
 
-/** A question answered in one sentence, with any field replaced. */
 export function lastQuestionWith(fields: Partial<LastQuestion> = {}): LastQuestion {
   return {
     question: 'Which should I apply to first?',
@@ -20,12 +18,10 @@ export function lastQuestionWith(fields: Partial<LastQuestion> = {}): LastQuesti
   }
 }
 
-/** A question whose run goes on. */
 export function runningQuestion(fields: Partial<LastQuestion> = {}): LastQuestion {
   return lastQuestionWith({ running: true, answer: null, ...fields })
 }
 
-/** A lead as an answer names it, with any field replaced. */
 export function namedLeadWith(fields: Partial<NamedLead> = {}): NamedLead {
   return {
     posting_id: 7,
@@ -52,10 +48,7 @@ export function questionsAnswer(
   )
 }
 
-/**
- * Stands in for the two routes. Each request to one takes its next reply, the
- * last of them again once there is no other, and a route with none never answers.
- */
+/** Stands in for the two routes, which take their replies as in `stubWritingRoutes`. */
 export function stubQuestionService({ read = [], ask = [] }: { read?: Reply[]; ask?: Reply[] }) {
   const replies = { read: [...read], ask: [...ask] }
   const fetchMock = vi.fn((url: string, init?: RequestInit) => {
@@ -75,7 +68,6 @@ export function stubQuestionService({ read = [], ask = [] }: { read?: Reply[]; a
   vi.stubGlobal('fetch', fetchMock)
   return {
     reads: () => fetchMock.mock.calls.filter(([, init]) => init?.method !== 'POST'),
-    /** What was asked, as the bodies sent. */
     asked: (): unknown[] =>
       fetchMock.mock.calls
         .filter(([, init]) => init?.method === 'POST')

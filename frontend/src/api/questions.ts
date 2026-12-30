@@ -5,17 +5,15 @@ import { refusalIn } from './refusals.ts'
 import { type GetToken, type Outcome, type Refused, request } from './request.ts'
 import type { paths } from './schema.ts'
 
-/** The signed-in person's last question, and how many more they may ask. */
+/** The person's last question, and how many more they may ask. */
 export type QuestionsBody =
   paths['/questions/latest']['get']['responses'][200]['content']['application/json']
 
-/** A question as it stands: running, answered, or failed. */
 export type LastQuestion = NonNullable<QuestionsBody['last']>
 
 /** A stretch of an answer: words the model wrote, or a lead it named. */
 export type AnswerPart = NonNullable<LastQuestion['answer']>[number]
 
-/** What an answer shows of a lead it names. */
 export type NamedLead = Extract<AnswerPart, { lead: unknown }>['lead']
 
 type QuestionToAsk = paths['/questions']['post']['requestBody']['content']['application/json']
@@ -40,8 +38,6 @@ const LAST_FIELDS: Record<keyof LastQuestion, Check> = {
   asked_at: isDate,
   running: (value) => typeof value === 'boolean',
   answer: orNull((value) => Array.isArray(value) && value.every(isPart)),
-  // One this page does not know means it is older than the service, and only a
-  // reload brings the newer, so the whole body reads as "page-too-old".
   failure: orNull(isFailureCode),
 }
 
@@ -52,7 +48,6 @@ const QUESTIONS_FIELDS: Record<keyof QuestionsBody, Check> = {
   next_at: orNull(isDate),
 }
 
-/** Reads the signed-in person's last question. */
 export function fetchQuestions(
   getToken: GetToken,
   signal?: AbortSignal,
@@ -65,10 +60,7 @@ export function fetchQuestions(
   })
 }
 
-/**
- * Asks `question`, about the posting `about` or none. It comes back as it runs:
- * the route starts a task and does not wait for the model.
- */
+/** The question comes back as it runs: the route does not wait for the model. */
 export function askQuestion(
   getToken: GetToken,
   question: string,

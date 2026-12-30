@@ -7,8 +7,6 @@ import { listedLeadWith } from '../../test/listedLeads.ts'
 import { marksAnswer, markWith, standingAnswer, undoneAnswer } from '../../test/markAnswers.ts'
 import { LeadsPanel } from './LeadsPanel.tsx'
 
-// Clerk replaced by a stand-in that hands out a session token, so no test
-// reaches Clerk's servers.
 const clerk = vi.hoisted(() => ({
   getToken: vi.fn<() => Promise<string | null>>(),
 }))
@@ -159,7 +157,6 @@ function service(leads: ListedLead[]) {
   }
 }
 
-/** Something to wait for, and the function that ends the wait. */
 function gate(): { wait: Promise<void>; go: () => void } {
   let open: () => void = () => {}
   const wait = new Promise<void>((resolve) => {

@@ -1,12 +1,11 @@
 import { useCallback, useState } from 'react'
 
-/** The words of a live line, and how many times it has been given any. */
 export type StatusWords = { words: string; times: number }
 
 /**
- * The words of a live line that may be given the same ones twice running, and
- * what gives it them, or with an empty string clears it. `times` is what
- * `StatusLine` draws the words anew by.
+ * The words of a live line, and what gives it them, or with an empty string clears it.
+ * `times` has `StatusLine` draw the words anew when the same ones are given twice
+ * running.
  */
 export function useStatusLine(): [StatusWords, (words: string) => void] {
   const [said, setSaid] = useState<StatusWords>({ words: '', times: 0 })

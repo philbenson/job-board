@@ -7,8 +7,6 @@ import { asksBeforeLeaving } from '../../test/leaving.ts'
 import { never } from '../../test/requests.ts'
 import { FilteredOutPanel } from './FilteredOutPanel.tsx'
 
-// Clerk replaced by a stand-in that hands out a session token, so no test
-// reaches Clerk's servers.
 const clerk = vi.hoisted(() => ({
   getToken: vi.fn<() => Promise<string | null>>(),
 }))
@@ -87,7 +85,7 @@ const preview = (drops: FilteredPostings, lets_back: FilteredPostings) =>
   answer(200, { drops, lets_back } satisfies FilterPreview)
 const down = () => answer(503, { detail: 'down' })
 
-// A reply the test sends when it chooses, after reading the page meanwhile.
+// A reply the test sends when it chooses.
 function laterAnswer(): {
   reply: Promise<Response>
   send: (response: Promise<Response>) => void

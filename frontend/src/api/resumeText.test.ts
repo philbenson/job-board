@@ -10,7 +10,7 @@ import {
   type TextRefusalBody,
 } from './resumeText.ts'
 
-// Microseconds the browser's Date cannot hold, which must go back as they came.
+// A browser's Date cannot hold its microseconds, which must go back as they came.
 const UPLOADED_AT = '2026-11-07T20:29:59.747970Z'
 const CHECKED_AT = '2026-11-07T21:00:00.123456Z'
 const TEXT = 'Avery Example\nStaff Engineer, Example Widgets\n\nLed the move to small services.'
@@ -36,12 +36,11 @@ const TOO_LONG = {
     },
   ],
 } satisfies TextRefusalBody
-// A body the contract allows, typed so it changes when the backend's does.
 function answer(status: number, body: ResumeTextBody | UploadRefusalBody | TextRefusalBody): Response {
   return answerText(status, JSON.stringify(body))
 }
 
-// A body outside the contract, written out on purpose.
+// For a body outside the contract.
 function answerText(status: number, text: string): Response {
   return new Response(text, {
     status,
@@ -53,7 +52,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-// The answers that every function here reads alike, whichever route gave them.
+// The answers that every function here reads alike.
 const FAILURES = [
   ['a 503', () => answerText(503, '{"detail": "down"}')],
   ['a 500', () => answerText(500, 'Internal Server Error')],

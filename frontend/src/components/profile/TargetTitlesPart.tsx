@@ -6,7 +6,6 @@ import { SECTION_HEADINGS } from '../wording/sectionHeadings.ts'
 import { ProfilePart } from './ProfilePart.tsx'
 import { type ProfileReads, useProfilePart } from './useProfilePart.ts'
 
-/** The job titles the person is looking for, which scoring reads. */
 export function TargetTitlesPart({ stored, reads }: { stored: string[]; reads: ProfileReads }) {
   const [titles, setTitles] = useState(stored)
   const part = useProfilePart(

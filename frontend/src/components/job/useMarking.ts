@@ -6,20 +6,19 @@ import { readStanding, type Standing } from '../../api/standing.ts'
 type Send<T> = (signal: AbortSignal) => Promise<T | 'aborted'>
 
 /**
- * How the lead stands after a change that had no answer: "unsent" when the
- * change never left the page, and "unknown" when this had no answer either.
+ * How the lead stands after a change that had no answer: "unsent" when the change never
+ * left the page, and "unknown" when asking how the lead stands had no answer either.
  */
 export type Looked = { stands: Standing | 'unsent' | 'unknown' }
 
 /**
- * Sends one change at a time, of a mark, a star or an update on an application.
- * `held` while one runs, for the buttons that would send another. `ask` resolves
- * to what its request came to, or to null when there is nothing to say: another
- * was running, or the panel has gone. `askOrLook` is the same for a change of
- * the mark or the star on one lead, but that a change with no answer, which may
- * have been made all the same, is followed by one read of how that lead stands,
- * before anything else can be sent. A `send` that has read that itself resolves
- * to it.
+ * Sends one change at a time, of a mark, a star or an update on an application. `held`
+ * is whether one runs, for the buttons that would send another. `ask` resolves to what
+ * its request came to, or to null when another was running or the panel has gone.
+ * `askOrLook` is for a change of the mark or the star on one lead: one that had no
+ * answer may have been made all the same, so it is followed by one read of how that
+ * lead stands, before anything else can be sent. A `send` that has already read how the
+ * lead stands resolves to a `Looked`, and no second read follows.
  */
 export function useMarking() {
   const { getToken } = useAuth()
@@ -56,6 +55,7 @@ export function useMarking() {
     return ask<T | Refused | Looked>(async (signal) => {
       const outcome = await send(signal)
       if (isFinal(outcome)) {
+        // A final failure has a sentence in `whyNot` itself, so none is given here.
         return { refused: whyNot(outcome, '') }
       }
       if (outcome === 'not-sent') {

@@ -87,29 +87,26 @@ function leadId({ lead }: Mark): number {
 }
 
 /**
- * The jobs the signed-in person applied to, or the ones they passed on, newest
- * first, each with its lead as it stood when they marked it and a button to
- * take the mark back. More are read as they are asked for. A job they applied
- * to also has its updates, which are added, corrected and removed here, and the
- * brief and the tailored resume written for it, if they are.
+ * The jobs the signed-in person applied to, or the ones they passed on, newest first,
+ * each with its lead as it stood when they marked it and a button to take the mark
+ * back. A job they applied to also has its updates, which are added, corrected and
+ * removed here, and what is written about it.
  *
- * Undoing an application that has updates asks first, with how many updates
- * would go. The service is told that number, and when there are more by then it
- * undoes nothing and the question is asked again with the number it gives.
+ * Undoing an application that has updates asks first, with how many would go. The
+ * service is told that number, and when there are more by then it undoes nothing and
+ * the question is asked again with the number it gives.
  *
- * An undo whose answer was lost is looked up first, by `useLeadChanges`, and
- * then goes as if answered. One that was not made, or of which that cannot be
- * told, is said beside its job for as long as the list shows that same mark on
- * it. When the job is found to have another mark by then, whether or not that
- * one can be read, nothing of it is taken back: that is said, and the list is
- * read again.
+ * An undo whose answer was lost is looked up first, by `useLeadChanges`, and then goes
+ * as if answered. One that was not made, or of which that cannot be told, is said
+ * beside its job for as long as the list shows that same mark on it. When the job is
+ * found to have another mark by then, whether or not that one can be read, nothing of
+ * it is taken back: that is said, and the list is read again.
  *
- * The status and alert lines stay on the page, empty when there is nothing to
- * say, so a screen reader hears each change of their words. Buttons are held
- * with aria-disabled rather than disabled, which would drop keyboard focus to
- * the page, and their handlers do nothing meanwhile. An undone job leaves the
- * list with its button: focus goes to the title of the next job, or, when it was
- * the last, of the one before it, or to the heading once none is left.
+ * The status and alert lines stay on the page, for the reason `StatusLine` gives. A
+ * held control has `aria-disabled`, since `disabled` would drop keyboard focus. That
+ * stops no press, so its handler must do nothing too. An undone job leaves the list
+ * with its button: focus goes to the title of the next job, or, when it was the last,
+ * of the one before it, or to the heading once none is left.
  */
 export function MarksPanel({
   kind,
@@ -125,17 +122,19 @@ export function MarksPanel({
   kind: MarkKind
   /** Each new count has the list read again, as after a lead is marked. */
   changes?: number
-  /** Whose key is saved, for a brief or a tailored resume to name as asked. */
+  /** Whose key is saved, or null where none is known. */
   provider?: ModelProvider | null
   /** Called after each mark taken back, or that may have been. */
   onUndone?: () => void
   /** Called when an undo finds that the job's mark is now one for the other list. */
   onOtherKind?: () => void
-  /** Hears of the job the person wants to ask about. Without it there is no button to ask. */
   onAsk?: (lead: Lead) => void
-  /** Called when a brief or a tailored resume asked for here ends, with why it failed, or null. */
+  /**
+   * Called when something asked for here to be written ends, with why it failed, or
+   * null.
+   */
   onWritingEnded?: (failure: FailureCode | null) => void
-  /** Called when the service would not begin one of those. */
+  /** Called when the service would not begin one. */
   onWritingRefused?: () => void
   /** What the person types over a tailored resume, here or among their leads. */
   typing?: Typing
@@ -150,9 +149,7 @@ export function MarksPanel({
       readMarks(getToken, kind, offset, signal),
     [kind],
   )
-  // The mark the last undo failed for, and what to say of it.
   const [notUndone, setNotUndone] = useState<{ mark: Mark; text: string } | null>(null)
-  // The application whose undo is asked about, and how many updates would go.
   const [asking, setAsking] = useState<{ mark: Mark; updates: number } | null>(null)
   const [status, setStatus] = useState('')
   // How many are shown since the last press of Show more, until another list takes
@@ -161,7 +158,8 @@ export function MarksPanel({
   const listShown = useCallback((list: Page<Mark>, asked: Reading, onMore: boolean): void => {
     const { items } = list
     setLoaded(asked === 'more' ? shownMore(list, onMore) : '')
-    // A job can leave the list and come back marked anew, of which neither is true.
+    // A job may have left the list and come back with a new mark. What was said or
+    // asked of the old one is not true of that.
     const forgetGone = <Kept extends { mark: Mark }>(kept: Kept | null): Kept | null =>
       kept !== null && items.some((mark) => isSameMark(mark, kept.mark)) ? kept : null
     setNotUndone(forgetGone)
@@ -220,8 +218,8 @@ export function MarksPanel({
         'marked' in outcome
           ? [outcome.marked.kind, outcome.refused]
           : [outcome.newer, outcome.notMade]
-      // Said in the line that stays: a job marked as the other kind leaves this list.
-      // A question about the mark that went goes with the list that showed it.
+      // Said in the line that stays: a job marked as the other kind leaves this list. A
+      // question open about the mark that went closes once the list is read again.
       setStatus(`${spokenPosting(mark.lead)}: ${said}`)
       refresh()
       onUndone()
@@ -289,7 +287,8 @@ export function MarksPanel({
       changed()
       return { problem: whyNot(outcome, words.failed) }
     }
-    // Shown before this resolves, for what asked to find its place for focus.
+    // The page shows the change before this resolves, since the caller then looks there
+    // for where to put focus.
     flushSync(() => {
       setStatus(words.made)
       // It named a number that may be another now.

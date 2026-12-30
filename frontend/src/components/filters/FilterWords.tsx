@@ -33,39 +33,33 @@ const KEPT_YOURS =
 const NO_CHANGE = 'This list would change nothing among the open postings not yet rated.'
 
 /**
- * The words the signed-in person rules out of a title: reads them on mount,
- * and checks or saves the list as it stands on the page. Text typed and not
- * added stops both, with a line that names the box.
+ * The words the signed-in person rules out of a title: reads them on mount, and checks
+ * or saves the list as it stands on the page. Text typed and not added stops both, with
+ * a line that names the box.
  *
- * Invariant: what the page says of the list is about the list shown. At most
- * one check or save is out, the part is held while it is, and any edit takes
- * the last answer off the page. After a save the list shown is the one stored,
- * unless an earlier save that had no answer lands after it, and the next reading
- * then shows that one. A save that had no answer may have been made, so the
- * words are read before anything is said of it. A later reading that brings the
- * list it sent is known for that save, not taken for a change made elsewhere.
+ * What the page says of the list is always about the list shown. At most one check or
+ * save is out, the part is held while it is, and any edit takes the last answer off the
+ * page. After a save the list shown is the one stored, unless an earlier save that had
+ * no answer lands after it, and the next reading then shows that one. A save that had
+ * no answer may have been made, so the words are read before anything is said of it.
+ * When a later reading brings the very list that was sent, that save was made, and no
+ * other page changed the list.
  *
- * A save replaces the whole list, so the words are read again each time the
- * page comes back into view: one left open while another page saved would
- * otherwise save its old list over the new. An unsaved edit is kept, and the
- * page says so until the edit is saved or undone to the stored list. Two pages
- * in view at once, or a save pressed before this read has answered, can still
- * replace a newer list, since the service takes the last save without asking
- * what it replaces.
+ * A save replaces the whole list, so the words are read again each time the page comes
+ * back into view: one left open while another page saved would otherwise save its old
+ * list over the new. An unsaved edit is kept, and the page says so until the edit is
+ * saved or undone to the stored list. Two pages in view at once, or a save pressed
+ * before this read has answered, can still replace a newer list, since the service
+ * takes the last save without asking what it replaces.
  *
- * A list that could not be read offers Retry and nothing to change: a save made
- * from an empty page would drop the words unseen. The controls are held with
- * aria-disabled and guarded handlers, so focus stays; Retry leaves the page
- * once the words load, and focus it holds goes to the heading.
+ * A list that could not be read offers Retry and nothing to change: a save made from an
+ * empty page would drop the words unseen.
  */
 export function FilterWords() {
   const { getToken } = useAuth()
-  // Why the words could not be read, when they could not.
   const [loading, setLoading] = useState<'loading' | 'retrying' | 'loaded' | NoAnswer>('loading')
-  // Bumped by Retry, to run the loading effect again.
   const [attempt, setAttempt] = useState(0)
   const [words, setWords] = useState<string[]>([])
-  // The editor's line, and the line under Check and Save.
   const [notice, setNotice] = useStatusLine()
   const [said, setSaid] = useState('')
   const [out, setOut] = useState<'check' | 'save' | null>(null)
@@ -86,12 +80,14 @@ export function FilterWords() {
   const headingId = useId()
   const heading = useRef<HTMLHeadingElement>(null)
   const retryButton = useRef<HTMLButtonElement>(null)
+  // A held control has `aria-disabled`, since `disabled` would drop keyboard focus.
+  // That stops no press, so its handler must do nothing too.
   const held = out !== null
   useAskBeforeLeaving(stored !== null && !sameWords(words, stored))
 
-  // A list read from the service is taken while rendering, once no check or
-  // save is out, so it is judged against the list as it then stands. One that
-  // is already known to be stored changes nothing.
+  // A list read from the service is taken while rendering, once no check or save is
+  // out, so it is judged against the list as it then stands. When it is the one already
+  // known to be stored, nothing changes.
   if (found !== null && !held) {
     setFound(null)
     if (lost !== null && sameWords(found, lost)) {
@@ -103,7 +99,7 @@ export function FilterWords() {
         setNotice('')
         setSaid(SAVED)
       } else if (preview !== null) {
-        // The check compared with the list stored before.
+        // The last check compared with the list that was stored before this one.
         setSaid('')
       }
       setPreview(null)
@@ -112,9 +108,9 @@ export function FilterWords() {
       setStored(found)
       setNotice('')
       setOvertaken(unsaved)
-      // A check compares with the stored list, so its answer is out of date
-      // either way. Any other line under an unsaved edit, that its save
-      // failed say, still holds.
+      // A check compares with the stored list, so its answer is out of date either way.
+      // Any other line under an unsaved edit, such as that its save failed, still
+      // holds.
       if (!unsaved || preview !== null) {
         setSaid('')
       }
@@ -176,8 +172,8 @@ export function FilterWords() {
   )
 
   /**
-   * Whether text typed and not added stops a check or a save; if so, says why
-   * in place of the last answer.
+   * Whether text typed and not added stops a check or a save; if so, says why in place
+   * of the last answer.
    */
   function refused(act: 'check' | 'save'): boolean {
     if (!refuses(act)) {
@@ -265,8 +261,7 @@ export function FilterWords() {
       <h3 id={headingId} ref={heading} tabIndex={-1}>
         Words that rule a title out
       </h3>
-      {/* Each line stays on the page and changes its words, which is what a
-          screen reader announces. */}
+      {/* Each line stays on the page, for the reason `StatusLine` gives. */}
       <p role="status">
         {loading === 'loading' || loading === 'retrying' ? 'Loading your words…' : ''}
       </p>
@@ -320,7 +315,8 @@ export function FilterWords() {
             words={overtaken ? noticeAnd(KEPT_YOURS, notice.words) : notice.words}
             times={notice.times}
           />
-          {/* Named for the list, after the word each shows, as a profile part's Save is. */}
+          {/* The hidden word tells this Save, in a list of the buttons, from those of
+              the profile. */}
           <button type="button" aria-disabled={held} onClick={() => void check()}>
             Check <span className="visually-hidden">words</span>
           </button>{' '}
@@ -369,7 +365,6 @@ function PreviewLists({ preview: { drops, lets_back: letsBack } }: { preview: Fi
   )
 }
 
-/** What a check found, in one line. */
 function foundLine({ drops, lets_back: letsBack }: FilterPreview): string {
   if (drops.total === 0 && letsBack.total === 0) {
     return NO_CHANGE

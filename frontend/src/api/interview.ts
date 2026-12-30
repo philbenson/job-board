@@ -6,11 +6,10 @@ import type { paths } from './schema.ts'
 type InterviewRoute = paths['/interview']
 type AnswerOperation = paths['/interview/answer']['post']
 
-/** The signed-in person's interview, as the backend's OpenAPI description defines it. */
 export type InterviewBody =
   InterviewRoute['get']['responses'][200]['content']['application/json']
 
-/** One line of the conversation, or a section the interviewer saved. */
+/** A line of the conversation, or a section the interviewer saved. */
 export type Entry = InterviewBody['entries'][number]
 
 type InterviewStatus = InterviewBody['status']
@@ -18,29 +17,22 @@ type InterviewStatus = InterviewBody['status']
 /** What a start still needs. */
 export type MissingItem = InterviewBody['missing'][number]
 
-/** Why the interviewer's last turn failed, as the backend names it. */
 export type FailureCode = NonNullable<InterviewBody['failure']>
 
-/** A profile section the interviewer can save. */
 export type SavedSection = Extract<Entry, { kind: 'saved' }>['section']
 
-/** The body that answers the question the interview waits on. */
 export type AnswerBody = AnswerOperation['requestBody']['content']['application/json']
 
-/** The backend's refusal of a step the interview is not in a state to take. */
 export type ConflictBody =
   InterviewRoute['post']['responses'][409]['content']['application/json']
 
-/** The backend's refusal of an answer that breaks one of its rules. */
 export type AnswerRefusalBody = AnswerOperation['responses'][422]['content']['application/json']
 
-/** The interview as the backend answered it. */
 type Got = { interview: InterviewBody }
 
-/** The backend's 409: the interview is not in a state for this, with its sentence. */
+/** The interview is not in a state for this, as the backend's sentence says. */
 type Conflict = { conflict: string }
 
-/** The backend's 404: the person has no interview to answer, retry or delete. */
 type NoInterview = 'no interview'
 
 export type InterviewStart = Got | Conflict
@@ -48,8 +40,6 @@ export type InterviewAnswer = Got | Conflict | Refused | NoInterview
 export type InterviewRetry = Got | Conflict | NoInterview
 export type InterviewRemoval = 'deleted' | Conflict | NoInterview
 
-// The values the backend sends for each closed set, keyed by the generated
-// union, so a value the backend adds fails the type check until it is here.
 const STATUSES: Record<InterviewStatus, true> = {
   'not-started': true,
   running: true,
@@ -86,20 +76,18 @@ const FAILURES: Record<FailureCode, true> = {
   unexpected: true,
 }
 
-// The interviewer saves the profile's own sections. One it could save that the
-// profile does not have fails the type check. The other way round, a test of
-// the backend holds the two lists equal.
+// A section the interviewer could save that the profile does not have fails the type
+// check. The other way round, a test of the backend holds the two lists equal.
 const SECTIONS: Record<SavedSection, unknown> = PROFILE_SECTIONS
 
-/** Every failure code the backend sends, for a check that each has its sentence. */
+/** For the tests that each has its sentence. */
 export const FAILURE_CODES = Object.keys(FAILURES) as FailureCode[]
 
-/** Whether a value is one of them, for whatever else fails as a turn does. */
 export function isFailureCode(value: unknown): value is FailureCode {
   return isOneOf(FAILURES, value)
 }
 
-/** Every section the interviewer can save, for a check that each has its heading. */
+/** For the tests that each has its heading. */
 export const SAVED_SECTIONS = Object.keys(SECTIONS) as SavedSection[]
 
 const SPOKEN: Record<Exclude<Entry['kind'], 'saved'>, true> = {
@@ -108,10 +96,7 @@ const SPOKEN: Record<Exclude<Entry['kind'], 'saved'>, true> = {
   notice: true,
 }
 
-/**
- * Reads the signed-in person's interview: "not-started" before any start,
- * never a 404.
- */
+/** Before any start the interview is "not-started", never a 404. */
 export function fetchInterview(
   getToken: GetToken,
   signal?: AbortSignal,
@@ -125,9 +110,8 @@ export function fetchInterview(
 }
 
 /**
- * Starts the interview, whose first turn then runs on the service: no route
- * here waits on the model. A conflict when it has already started or a start
- * still needs something.
+ * The first turn then runs on the service: no route here waits on the model. A conflict
+ * when the interview has already started or a start still needs something.
  */
 export function startInterview(
   getToken: GetToken,
@@ -148,10 +132,10 @@ export function startInterview(
 }
 
 /**
- * Sends `text` as the answer to the question of `step`, the one the interview
- * named beside it, so it is a conflict when that question was answered since.
- * Comes back as the running interview, holding the entries from before the
- * answer, or refused with the first rule the answer broke.
+ * Answers the question of `step`, the one the interview named beside it, so it is a
+ * conflict when that question was answered since. Comes back as the running interview,
+ * with the entries from before the answer, or refused with the first rule the answer
+ * broke.
  */
 export function answerInterview(
   getToken: GetToken,
@@ -174,7 +158,6 @@ export function answerInterview(
   })
 }
 
-/** Runs a failed interview's turn again. */
 export function retryInterview(
   getToken: GetToken,
   signal?: AbortSignal,
@@ -189,9 +172,8 @@ export function retryInterview(
 }
 
 /**
- * Deletes the conversation and every step the interviewer saved of it; the
- * profile keeps what the interview saved into it. A conflict while a turn
- * holds it.
+ * Deletes the conversation and its every step; the profile keeps what the interview
+ * saved into it. A conflict while a turn holds it.
  */
 export function deleteInterview(
   getToken: GetToken,
@@ -206,7 +188,7 @@ export function deleteInterview(
   })
 }
 
-// The answers the answer, retry and delete routes give alike when they do nothing.
+// What the routes that need an interview answer when they do nothing.
 function notInAState(status: number, body: unknown): Conflict | NoInterview | null {
   if (status === 404) {
     return 'no interview'
@@ -223,15 +205,14 @@ function conflictFrom(body: unknown): Conflict | null {
   return refusal && { conflict: refusal.refused }
 }
 
-// One of the record's own keys, never one every object inherits.
 function isOneOf<T extends string>(choices: Record<T, unknown>, value: unknown): value is T {
   return typeof value === 'string' && Object.hasOwn(choices, value)
 }
 
 /**
- * Whether the body has the interview's shape. A status, failure code or
- * section this page does not know means it is older than the backend, and
- * only a reload brings the newer, so the body reads as "page-too-old".
+ * Whether the body has the interview's shape. A value this page does not know fails it.
+ * A read of such a body comes to "page-too-old", and a start, an answer or a retry to
+ * "unknown".
  */
 function isInterview(body: unknown): body is InterviewBody {
   if (typeof body !== 'object' || body === null) {

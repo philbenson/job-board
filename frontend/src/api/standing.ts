@@ -6,14 +6,13 @@ import type { paths } from './schema.ts'
 
 type StandingRoute = paths['/leads/{posting_id}/standing']['get']
 
-/** Whether a lead is marked, and as what, and whether it is starred, as the service has it now. */
 export type Standing = StandingRoute['responses'][200]['content']['application/json']
 
 const NOTHING_ON_IT: Standing = { mark: null, starred: false }
 
 /**
- * How one of the person's leads stands, on every board that lists its job. A
- * posting they have nothing on, not even a rating, is not marked or starred.
+ * How a lead stands on every board that lists its job. A posting the person has nothing
+ * on, not even a rating, is not marked or starred.
  */
 export function readStanding(
   getToken: GetToken,

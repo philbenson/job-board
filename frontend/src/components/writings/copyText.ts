@@ -1,4 +1,3 @@
-/** Copies the text, and resolves to whether it was. */
 export async function copyText(text: string): Promise<boolean> {
   try {
     await navigator.clipboard.writeText(text)

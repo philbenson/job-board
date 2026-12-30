@@ -6,8 +6,6 @@ import { never } from '../../test/requests.ts'
 import { dayText } from '../wording/dayText.ts'
 import { UsagePanel } from './UsagePanel.tsx'
 
-// Clerk replaced by a stand-in that hands out a session token, so no test
-// reaches Clerk's servers.
 const clerk = vi.hoisted(() => ({
   getToken: vi.fn<() => Promise<string | null>>(),
 }))
@@ -71,7 +69,7 @@ const nothing = (countedSince: string | null) =>
   usage([], { estimated_cents: null, counted_since: countedSince })
 const down = () => Promise.resolve(new Response('{"detail":"down"}', { status: 503 }))
 
-// A reply the test sends when it chooses, after reading the page meanwhile.
+// A reply the test sends when it chooses.
 function laterAnswer(): {
   reply: Promise<Response>
   send: (response: Promise<Response>) => void

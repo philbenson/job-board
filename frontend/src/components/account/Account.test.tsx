@@ -42,8 +42,7 @@ import { never } from '../../test/requests.ts'
 import { resumeAnswer, resumeOfJobWith, writtenResumeWith } from '../../test/resumeAnswers.ts'
 import { Account } from './Account.tsx'
 
-// Clerk replaced by a stand-in whose sign-in state each test sets, so no test
-// reaches Clerk's servers.
+// A stand-in for Clerk, whose sign-in state each test sets.
 const clerk = vi.hoisted(() => ({
   signedIn: false,
   getToken: vi.fn<() => Promise<string | null>>(),
@@ -114,7 +113,6 @@ const ONE_TURN_USED: UsageBody = {
   counted_since: '2026-12-24',
 }
 
-// A body the contract allows, typed so it changes when the backend's does.
 function json(
   status: number,
   body:
@@ -1424,7 +1422,7 @@ describe('Account', () => {
 
   it('puts the page away while the data is deleted, and asks nothing until the person starts again', async () => {
     // Any request, a read on a timer or on coming back included, would make the
-    // person's row anew as soon as it was deleted.
+    // person's row anew.
     vi.useFakeTimers()
     clerk.signedIn = true
     clerk.getToken.mockResolvedValue('header.payload.signature')

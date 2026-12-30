@@ -13,8 +13,6 @@ import {
 } from '../../test/resumeAnswers.ts'
 import { LeadsPanel } from './LeadsPanel.tsx'
 
-// Clerk replaced by a stand-in that hands out a session token, so no test
-// reaches Clerk's servers.
 const clerk = vi.hoisted(() => ({
   getToken: vi.fn<() => Promise<string | null>>(),
 }))

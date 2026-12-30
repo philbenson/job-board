@@ -42,7 +42,6 @@ const DATA_DELETED = {
   detail: 'Your data was deleted while this was on its way, so nothing was saved.',
 } satisfies ModelKeyRefusedBody
 
-// A body the contract allows, typed so it changes when the backend's does.
 function answer(
   status: number,
   body: SavedModelKeyBody | NoModelKeyBody | ModelKeyRefusedBody,
@@ -50,7 +49,7 @@ function answer(
   return answerText(status, JSON.stringify(body))
 }
 
-// A body outside the contract, written out on purpose.
+// For a body outside the contract.
 function answerText(status: number, text: string): Response {
   return new Response(text, {
     status,

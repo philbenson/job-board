@@ -10,17 +10,17 @@ const ALSO_WHITESPACE = new Set(['\u001C', '\u001D', '\u001E', '\u001F', '\u0085
 // the rest of the text shows.
 const DIRECTION_CONTROL = /^[\u202A-\u202E\u2066-\u2069]$/u
 
-// The flags of England, Scotland and Wales are a black flag, then the region's
-// code in tag characters and one that ends it. Tags are format characters,
-// and the only ones that change what stands before them.
+// The flags of England, Scotland and Wales are a black flag, then the region's code in
+// tag characters and one that ends it. Tags are format characters, but these are part
+// of the flag before them, so they stay at an end.
 const BLACK_FLAG = '\u{1F3F4}'
 const REGION_IN_TAGS = /^[\u{E0020}-\u{E007E}]+\u{E007F}/u
 
-// A character that is not drawn as nothing: none of the white space, of the
-// characters that Unicode has a program ignore, some of which it calls a letter, nor
-// the blank braille pattern. The backend refuses marks alone too, which the page
-// sends on: a browser may know a mark that the backend's Unicode does not have yet,
-// and takes.
+// A character that shows. White space does not, nor do the characters that Unicode has
+// a program ignore, though it calls some of them letters, nor does the blank braille
+// pattern. The backend also refuses a text of marks alone. The page sends one all the
+// same: this browser may know a mark that the backend's Unicode does not have yet, and
+// the backend takes that.
 const SHOWS_SOMETHING = /[^\s\p{Default_Ignorable_Code_Point}\u2800]/u
 
 function trimsAway(character: string): boolean {
@@ -31,12 +31,11 @@ function trimsAway(character: string): boolean {
 }
 
 /**
- * The text as the backend stores it: trimmed of whitespace and invisible
- * format characters at both ends, but with a flag spelled in tags whole, then
- * composed (NFC), so a letter and its accent count as one character. Empty for
- * one drawn as nothing, which the backend refuses as blank. The backend also
- * leaves out the marks past the thirtieth in a row on one letter, which no
- * language writes. This keeps them.
+ * The text as the backend stores it: trimmed of whitespace and invisible format
+ * characters at both ends, but with a flag spelled in tags whole, then composed (NFC),
+ * so a letter and its accent count as one character. Empty for one drawn as nothing,
+ * which the backend refuses as blank. The backend also leaves out the marks past the
+ * thirtieth in a row on one letter, which no language writes. This keeps them.
  */
 export function composed(text: string): string {
   if (!SHOWS_SOMETHING.test(text)) {
@@ -77,11 +76,10 @@ export function repeatKey(text: string): string {
 const WHOLE_NUMBER = /^(?:\d+|\d{1,3}(?:,\d{3})+)$/
 
 /**
- * The whole number typed; null when it is blank, not a whole number, or outside
- * the range. A comma is dropped only where it groups thousands: in many places
- * "3,5" is three and a half, which must not be stored as 35. The backend refuses
- * a number outside the range too, but in its library's words; checking here lets
- * the page say the range.
+ * The whole number typed, or null for none in the range. A comma is dropped only where
+ * it groups thousands: in many places "3,5" is three and a half, which must not be
+ * stored as 35. The backend refuses a number outside the range too, but in its
+ * library's words, so it is checked here for the page to say the range.
  */
 export function wholeNumberFrom(typed: string, least: number, most: number): number | null {
   const trimmed = typed.trim()
@@ -92,7 +90,11 @@ export function wholeNumberFrom(typed: string, least: number, most: number): num
   return number >= least && number <= most ? number : null
 }
 
-/** A stored amount as a person reads it, its thousands grouped: "120,000". */
+/**
+ * Its thousands grouped by commas, whatever the person's locale: "120,000". The boxes
+ * for pay show this text and read it back by `wholeNumberFrom`, which knows no other
+ * mark.
+ */
 export function grouped(amount: number): string {
   return amount.toLocaleString('en-US')
 }

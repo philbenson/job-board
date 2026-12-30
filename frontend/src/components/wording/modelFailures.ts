@@ -2,18 +2,16 @@ import type { FailureCode } from '../../api/interview.ts'
 import type { ModelProvider } from '../../api/modelProviders.ts'
 
 /**
- * What the alert line says when the interviewer's last turn failed, or the last
- * question about the leads, brief or tailored resume, by the code the backend
- * gives: so none names the interviewer. Keyed by the generated union, so a code
- * the backend adds fails the type check until it has its sentence. The interview
- * offers Try again for each: where the key is the problem, the retry's own
+ * What the alert line says when a request to a model failed, by the code the backend
+ * gives. The sentences serve every kind of request, so none names the kind. The
+ * interview offers Try again for each: where the key is the problem, the retry's own
  * refusal says so.
  *
- * None names the provider that failed either. The backend keeps the code alone,
- * and the key may have been replaced by another provider's since, so that naming
- * the saved key's provider would lay the failure on one that was never asked.
- * `saved` is that provider, or null where none is known. What is said for one
- * provider alone comes after an "if" that names a key of that provider's.
+ * No sentence says which provider failed. The backend keeps the code alone, and the key
+ * may have been replaced by another provider's since: naming the provider of the key
+ * saved now would lay the failure on one that was never asked. `saved` is that
+ * provider, or null where none is known, and is named only after an "if" about a key of
+ * its own.
  */
 export function failureSentence(code: FailureCode, saved: ModelProvider | null): string {
   if (code === 'rate-limited' && saved?.code === 'google') {

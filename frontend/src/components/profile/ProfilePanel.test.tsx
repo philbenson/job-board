@@ -17,8 +17,6 @@ import type { Reply } from '../../test/requests.ts'
 import { SECTION_HEADINGS } from '../wording/sectionHeadings.ts'
 import { ProfilePanel } from './ProfilePanel.tsx'
 
-// Clerk replaced by a stand-in that hands out a session token, so no test
-// reaches Clerk's servers.
 const clerk = vi.hoisted(() => ({
   getToken: vi.fn<() => Promise<string | null>>(),
 }))
@@ -53,7 +51,6 @@ function sentTitles(fetchMock: ReturnType<typeof service>): string[] {
   return body?.titles ?? []
 }
 
-// The target titles' part, where every query below looks.
 function titlesPart() {
   return within(screen.getByRole('region', { name: 'Target titles' }))
 }
@@ -453,7 +450,6 @@ describe('ProfilePanel', () => {
   })
 })
 
-// A part of the panel, found by its heading.
 function part(heading: string) {
   return within(screen.getByRole('region', { name: heading }))
 }

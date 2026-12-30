@@ -16,11 +16,11 @@
  *       })
  *     }
  *
- * The panel handles "aborted" by doing nothing. For a change that is "unknown"
- * it reads once how things stand before it says anything, since the change may
- * have been made, and says "not yet" where the service can be at work for longer
- * than that. Whatever else `failed` finds, `whyNot` words, and what asks again by
- * itself stops at what `isFinal` finds.
+ * The panel handles "aborted" by doing nothing. After a change that is "unknown" it
+ * reads once how things stand before it says anything, since the change may have been
+ * made. Where the service can still be at work on the change after that read, the panel
+ * says "not yet", and not "no". `whyNot` has the sentence for every other failure. A
+ * panel that asks again by itself stops at a failure that `isFinal` finds.
  */
 
 /** Clerk's session token, or null when nobody is signed in. */
@@ -45,13 +45,11 @@ export type NoAnswer = 'signed-out' | 'page-too-old' | 'not-sent' | 'unknown'
 
 type Final = 'signed-out' | 'page-too-old'
 
-/** What a request came to: "aborted" only when its caller gave it up. */
+/** "aborted" only when the caller gave the request up. */
 export type Outcome<Answer> = Answer | NoAnswer | 'aborted'
 
-/** What to show when no press can work until the person signs in. */
 export const SIGN_IN_AGAIN = 'The service did not accept your sign-in. Sign in again.'
 
-/** What to show when the page cannot read what the service answers. */
 export const RELOAD =
   'This page is older than the service and cannot read its answer. Copy anything you have not saved, then reload the page.'
 
@@ -140,7 +138,6 @@ export function request<Answer>({
   }
 
   return new Promise((resolve) => {
-    // The first outcome wins; a later one finds the promise settled.
     const finish = (outcome: Outcome<Answer>): void => {
       clearTimeout(timer)
       signal?.removeEventListener('abort', giveUp)
@@ -186,9 +183,8 @@ export function isFinal<Came>(outcome: Came): outcome is Extract<Came, Final> {
 }
 
 /**
- * The sentence for a request that failed: the service's own for a refusal, to
- * sign in again or to reload the page when that is the cure, and otherwise the
- * panel's own.
+ * The sentence for a request that failed. `otherwise` is the panel's own, for a failure
+ * that neither the service nor a new sign-in nor a reload explains.
  */
 export function whyNot(failure: NoAnswer | Refused, otherwise: string): string {
   if (typeof failure === 'object') {

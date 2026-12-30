@@ -3,7 +3,6 @@ import type { Part } from './pageParts.ts'
 import { PartHeading } from './PartHeading.tsx'
 
 type Props = {
-  /** What stands in the place of the children once one of them has thrown. */
   fallback: ReactNode
   children: ReactNode
 }
@@ -27,9 +26,9 @@ export class ErrorBoundary extends Component<Props, { stopped: boolean }> {
 }
 
 /**
- * One panel of the page, which leaves the others as they are if it throws. Its
- * heading, that of the `part` it is, then stays, with a sentence under it, so that
- * a link to it still leads there. A panel that has no heading gives no part.
+ * One panel of the page, which leaves the others as they are if it throws. The heading
+ * of its `part` then stays, with a sentence under it, so that a link to it still leads
+ * there. A panel that has no heading gives no part.
  */
 export function PanelBoundary({ part, children }: { part?: Part; children: ReactNode }) {
   return <ErrorBoundary fallback={<Stopped part={part} />}>{children}</ErrorBoundary>

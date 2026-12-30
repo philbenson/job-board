@@ -9,22 +9,18 @@ import type { paths } from './schema.ts'
 type MarksRoute = paths['/marks']['get']
 type MarkRoute = paths['/marks/{posting_id}']['put']
 
-/** The marks route's body: a page of one kind of the person's marks, newest first. */
+/** A page of one kind of the person's marks, newest first. */
 export type MarksBody = MarksRoute['responses'][200]['content']['application/json']
 
 /** One job the person applied for or passed on, with its lead as it stood then. */
 export type Mark = MarksBody['marks'][number]
 
-/** What a person did about a job: applied for it, or passed on it. */
 export type MarkKind = Mark['kind']
 
-/** What a mark sends: its kind, and for a pass the reason, if they gave one. */
 export type MarkToMake = MarkRoute['requestBody']['content']['application/json']
 
-/** A mark the backend refused, with a sentence to show the person. */
 export type MarkRefusedBody = MarkRoute['responses'][409]['content']['application/json']
 
-/** Some of the person's marks of one kind, and how many of that kind they have in all. */
 export type MarksPage = { items: Mark[]; total: number }
 
 /** The service's answer to an undo that would lose updates the person was not told of. */
@@ -34,8 +30,8 @@ export type UndoRefusedBody = Extract<
 >
 
 /**
- * An undo refused for the updates it would lose also says how many those are,
- * and one refused as another mark has replaced the one named says its kind.
+ * `updates` is how many an undo would lose, and `newer` is the kind of the mark that
+ * has replaced the one named.
  */
 export type MarkUndone =
   | 'undone'
@@ -45,12 +41,10 @@ export type MarkUndone =
 type NoSuchMarkBody =
   paths['/marks/{posting_id}']['delete']['responses'][404]['content']['application/json']
 
-// What the backend says of a mark that is not there, and not of a route that is not.
-// Its type is the backend's own sentence, so another wording fails the type check here.
+// The backend says this of a mark that is not there, and something else of a route that
+// is not.
 const NO_SUCH_MARK: NoSuchMarkBody['detail'] = 'no such mark'
 
-// Keyed by the body's own names, so one the backend adds or renames fails the
-// type check here until it is listed; one check per field, the same way.
 const KINDS: Record<MarkKind, true> = { applied: true, passed: true }
 const MARK_FIELDS: Record<keyof Mark, Check> = {
   posting_id: Number.isInteger,
@@ -64,10 +58,6 @@ const MARK_FIELDS: Record<keyof Mark, Check> = {
   updates: (value) => Array.isArray(value) && value.every(isUpdate),
 }
 
-/**
- * The signed-in person's marks of one kind, newest first, from the
- * `offset`-th on.
- */
 export function readMarks(
   getToken: GetToken,
   kind: MarkKind,
@@ -84,9 +74,9 @@ export function readMarks(
 }
 
 /**
- * Marks a lead as applied for or passed on. The job may hold a mark already,
- * made from another board's posting, and that mark is then the answer. A mark
- * refused as the job holds one of the other kind says which in `other`.
+ * The job may hold a mark already, made from another board's posting, and that mark is
+ * then the answer. A mark that is refused because the job holds one of the other kind
+ * says which in `other`.
  */
 export function markLead(
   getToken: GetToken,
@@ -162,7 +152,6 @@ function undoRefusal(body: unknown): MarkUndone | null {
     : null
 }
 
-// Its own names only, never one every object inherits.
 function isKind(value: unknown): value is MarkKind {
   return typeof value === 'string' && Object.hasOwn(KINDS, value)
 }

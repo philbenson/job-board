@@ -26,12 +26,11 @@ const TOO_LONG = {
   ],
 } satisfies SaveRefusalBody
 
-// A body the contract allows, typed so it changes when the backend's does.
 function answer(status: number, body: ProfileBody | SaveRefusalBody): Response {
   return answerText(status, JSON.stringify(body))
 }
 
-// A body outside the contract, written out on purpose.
+// For a body outside the contract.
 function answerText(status: number, text: string): Response {
   return new Response(text, {
     status,
@@ -39,8 +38,7 @@ function answerText(status: number, text: string): Response {
   })
 }
 
-// The full profile as JSON, with one place in it changed by `change`, which
-// may break the contract on purpose.
+// The full profile as JSON, changed by `change`, which may break the contract.
 function fullWith(change: (profile: Record<string, any>) => void): string {
   const profile = structuredClone(FULL) as Record<string, any>
   change(profile)
@@ -118,7 +116,6 @@ describe('fetchProfile', () => {
   })
 })
 
-// One save: the route, its body, and the section the backend then holds.
 function save<Route extends SectionRoute>(
   route: Route,
   body: SectionBody<Route>,
@@ -169,8 +166,7 @@ describe('saveSection', () => {
     ).resolves.toEqual({ section: ['Designer'] })
   })
 
-  // A deploy can add a field while a page is open: the save is stored all
-  // the same, and only the saved section's shape says what was stored.
+  // A deploy can add a field while a page is open: the save is stored all the same.
   it.each([
     ['a section the page does not know', (p: Record<string, any>) => (p.scoring = { weights: [] })],
     ['a key another section does not name', (p: Record<string, any>) => (p.pay.bonus_usd = 1)],
@@ -213,7 +209,6 @@ describe('saveSection', () => {
   })
 
   it('reports a place inside one item of a list, as the backend names it', async () => {
-    // As the backend answers an office whose city is too long.
     const refusal = {
       detail: [
         {

@@ -9,8 +9,8 @@ import { OutsideLink } from '../controls/OutsideLink.tsx'
 import { PAGE_PARTS } from '../panel/pageParts.ts'
 import { PartHeading } from '../panel/PartHeading.tsx'
 
-// What is typed into another panel and not saved is known to that panel alone,
-// so the question warns of it always.
+// Only the panel it is typed into knows of what is not saved, so the question always
+// warns of it.
 const QUESTION =
   'Delete all of this? It cannot be undone. Anything you have typed and not saved is lost too.'
 const MAY_BE_DELETED =
@@ -35,18 +35,16 @@ const NO_ANSWER_AFTER_UNKNOWN: Record<NoAnswer, string> = {
   unknown: PRESS_AGAIN,
 }
 
-/** Whether the question is asked, what became of the last try, and whether one is out. */
 type Shown = { kind: 'closed' } | { kind: 'asking'; problem: string } | { kind: 'deleting' }
 
 /**
- * Deletes everything the service keeps of the signed-in person, once they have
- * read what goes and what stays and have said yes to it. `provider` is whose key
- * is saved, or null where none is known, and then no page is linked for it.
+ * Deletes everything the service keeps of the signed-in person, once they have read
+ * what goes and what stays and have said yes to it. `provider` is whose key is saved,
+ * or null where none is known, and then no page is linked for it.
  *
- * `onBegin` is called before anything is sent, for the rest of the page to stop
- * asking the service: a request that landed after the deletion would make the
- * person's row anew. `onDeleted` is called once the service has said it is
- * done, and `onKeep` when the person decides against it, before a try or after
+ * `onBegin` is called before anything is sent, for the rest of the page to stop asking
+ * the service: a request that landed after the deletion would make the person's row
+ * anew. `onKeep` is called when the person decides against it, before a try or after
  * one that failed.
  */
 export function DeleteMyDataPanel({
@@ -68,8 +66,8 @@ export function DeleteMyDataPanel({
   // is closed and asked again.
   const mayBeDeleted = useRef(false)
 
-  // A deletion still out when the panel goes is not called back; only its
-  // answer has nobody to tell.
+  // A deletion still out when the panel goes is made all the same: aborting only stops
+  // the page from listening for its answer.
   useEffect(
     () => () => {
       request.current?.abort()
@@ -183,8 +181,7 @@ export function DeleteMyDataPanel({
           onKeep={keep}
         />
       )}
-      {/* The status line stays on the page while the panel shows, and changes
-          its words, which is what a screen reader announces. */}
+      {/* Always on the page, for the reason `StatusLine` gives. */}
       <p role="status">
         {shown.kind === 'deleting' && 'Deleting your data…'}
       </p>

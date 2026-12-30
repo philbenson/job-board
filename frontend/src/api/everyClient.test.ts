@@ -36,8 +36,8 @@ const POSTING = 7
 const SHOWN = writtenResumeWith()
 const WEIGHTS = { fit: 50, newness: 0, pay: 40, place: 10 }
 
-// Every function that asks the service as the signed-in person, by its module
-// and its name.
+// Every function that asks the service as the signed-in person, by its module and its
+// name.
 const CLIENTS: Record<string, Client> = {
   'applicationUpdates changeUpdates': changes((token, signal) =>
     changeUpdates(token, POSTING, { do: 'remove', id: 3 }, signal),
@@ -137,7 +137,8 @@ const modules = import.meta.glob<string>(
   ['./*.ts', '!./*.test.ts', '!./request.ts', '!./schema.ts'],
   { query: '?raw', import: 'default', eager: true },
 )
-// Two that the briefs and the resumes ask through, so theirs hold them to the same.
+// The clients of what is written about a job ask through these two, so theirs hold them
+// to the same.
 const SHARED = ['writings askHowItStands', 'writings askToThrowAway']
 const TAKES_A_TOKEN = /^export function (\w+)(?:<.*>)?\(\n? *getToken: GetToken/gm
 
@@ -185,7 +186,6 @@ describe.each(Object.entries(CLIENTS))('%s', (_name, { ask }) => {
 describe.each(Object.entries({ ...CLIENTS, 'health fetchHealth': HEALTH }))(
   '%s',
   (_name, { ask, changes: isChange, limitMs }) => {
-    // A change that left the page may have been made.
     const noAnswer = isChange ? 'unknown' : 'not-sent'
 
     it('has no answer when the connection fails', async () => {

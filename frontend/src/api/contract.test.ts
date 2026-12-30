@@ -1,15 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
-// Every module in this folder as source text, except tests and the generated
-// file itself: only the clients that talk to the backend are held to this.
+// The source of every module in this folder that asks the backend.
 const modules = import.meta.glob<string>(
   ['./*.ts', '!./*.test.ts', '!./schema.ts'],
   { query: '?raw', import: 'default', eager: true },
 )
 
 const CALLS_FETCH = /\bfetch\(/
-// `return request(` or `return request<Answer>(`, as every client asks, and not
-// where a comment shows how.
+// As every client asks, and not where a comment shows how, which is indented by a `*`.
 const ASKS_THE_SERVICE = /^ +return request[<(]/m
 const IMPORTS_SCHEMA = /from\s+['"]\.\/schema(\.ts)?['"]/
 

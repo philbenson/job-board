@@ -6,7 +6,7 @@ import { Confirm } from '../controls/Confirm.tsx'
 import { focusHere } from '../controls/focusHere.ts'
 import { spokenPosting } from '../job/spokenPosting.ts'
 import { LeftToday } from '../panel/LeftToday.tsx'
-import { isSentOnYourKey } from '../wording/providerWords.ts'
+import { sentOnYourKey } from '../wording/providerWords.ts'
 import { copyText } from './copyText.ts'
 import {
   type Held,
@@ -25,7 +25,6 @@ const LEVELS = {
 /** The level of the heading of the job that something written is under. */
 export type Under = keyof typeof LEVELS
 
-/** The level of the headings of the parts of what was written. */
 export type PartLevel = (typeof LEVELS)[Under]['part']
 
 /** What one kind says for itself, besides what its noun does. */
@@ -61,30 +60,32 @@ const saidText = (said: Said, noun: string): string =>
   })[said]
 
 /**
- * A button that shows what is written about a job, below the lead or the
- * application, and closes it again, which keeps focus. Whether there is one is
- * said on the button, by the one itself once it has been read and before then by
- * `listed`, which is what the list says of the job. `writings` are those of its
- * kind in the list, and `body` shows what one says; `asText` is what is copied.
+ * A button that shows what is written about a job, below the lead or the application,
+ * and closes it again, which keeps focus. The button says whether there is one, by the
+ * one itself once it has been read and before then by `listed`, which is what the list
+ * says of the job.
  *
- * Every word of it is shown as text: a model wrote it from a posting, which may
- * have told it to put an address there.
+ * Every word of it is shown as text: a model wrote it from a posting, which may have
+ * told it to put an address there.
  *
- * The status and alert lines stay while it is open, empty when there is nothing
- * to say, so a screen reader hears each change of their words. So does the button
- * that has one written, held while one is. When what was written is thrown away
- * focus goes to the heading, and not to that button: Enter pressed again would
- * have another written, which is paid for. Throwing away is asked about first. So is
- * writing it again where `losesTheirs` says the person changed it, in the place
- * of that button, and both questions then say that the changes go too. Each is of
- * the one shown, so when a newer one stands by then it closes.
+ * The status and alert lines stay while it is open, for the reason `StatusLine` gives.
+ * The button that asks for one to be written stays too, held while one is being
+ * written. A held control has `aria-disabled`, since `disabled` would drop keyboard
+ * focus. That stops no press, so its handler must do nothing too. When what was written
+ * is thrown away focus goes to the heading, and not to that button: Enter pressed again
+ * would have another written, which is paid for.
  *
- * What came of copying has lines of its own, by its button, since another may be
- * on its way: the first lines go on saying so, and it is left as it is.
+ * Throwing away is asked about first. So is writing it again where `losesTheirs` says
+ * the person changed it, in the place of that button, and both questions then say that
+ * the changes go too. Each question is about the one shown. When a newer one stands by
+ * the time Yes is pressed, that one is kept and shown, and the question closes.
  *
- * `change` is the box in which the person changes it, while they do. It stands
- * where the buttons would, and says for itself what came of saving. `onward` is
- * given the heading, for focus to go to from there.
+ * What came of copying has lines of its own, by its button, since another may be on its
+ * way: the first lines go on saying so.
+ *
+ * `change` is the box in which the person changes it, while they do. It stands where
+ * the buttons would, and says for itself what came of saving. `onward` is given the
+ * heading, for focus to go to from there.
  */
 export function LeadWriting<Of extends WritingStanding, Written extends { id: number }>({
   lead,
@@ -110,7 +111,8 @@ export function LeadWriting<Of extends WritingStanding, Written extends { id: nu
   onward?: RefObject<HTMLHeadingElement | null>
 }) {
   const [asking, setAsking] = useState<Asking>(null)
-  // What came of copying one last, and which, as it read: nothing is said of another.
+  // What came of the last copy, with the number and the text of what was copied. Once
+  // the page shows another, or the text reads differently, nothing is said of it.
   const [copied, setCopied] = useState<{ id: number; text: string; done: boolean } | null>(null)
   const area = useRef<HTMLDivElement>(null)
   const ownHeading = useRef<HTMLHeadingElement>(null)
@@ -130,7 +132,8 @@ export function LeadWriting<Of extends WritingStanding, Written extends { id: nu
   const held = isHeld(one)
   const isOpen = one?.open === true
   if (change !== null && asking !== null) {
-    // The person went on to change it, so the question is not one they left open.
+    // The person began to change the text and left the question unanswered. It closes,
+    // or it would be back on the page once they stop.
     setAsking(null)
   }
 
@@ -234,7 +237,7 @@ export function LeadWriting<Of extends WritingStanding, Written extends { id: nu
           {written !== null && body(written, part)}
           {of !== null && written === null && change === null && (
             <p>
-              {words.is} {isSentOnYourKey(writings.provider)} {words.sends}
+              {words.is} {sentOnYourKey(writings.provider)} {words.sends}
             </p>
           )}
           {change}
@@ -325,7 +328,7 @@ export function LeadWriting<Of extends WritingStanding, Written extends { id: nu
               {written !== null && (
                 <span id={againId}>
                   Writing it again replaces this one, and counts toward the {writings.left.a_day} a
-                  day. {isSentOnYourKey(writings.provider)} {words.sends}
+                  day. {sentOnYourKey(writings.provider)} {words.sends}
                 </span>
               )}{' '}
               <LeftToday left={writings.left} many={`${noun}s`} ask="ask for" />
@@ -347,7 +350,6 @@ function statusOf({ of, doing, lostTouch, said }: Held<WritingStanding>, noun: s
   return said === null ? '' : saidText(said, noun)
 }
 
-/** A part of what was written under its heading, which names its list too. */
 export function WrittenPart({
   heading,
   level: Heading,

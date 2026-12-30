@@ -16,44 +16,43 @@ import { type StatusWords, useStatusLine } from '../controls/useStatusLine.ts'
 import { noticeAnd } from '../wording/noticeText.ts'
 
 /**
- * The notice line's words when a section being edited was saved or deleted
- * elsewhere. The page cannot tell who did it: the interviewer may run on
- * another page.
+ * Said when a section being edited was saved or deleted elsewhere. The page cannot tell
+ * who did it: the interviewer may run on another page.
  */
 export const KEPT_YOURS =
   'This section was changed elsewhere while you were editing it, by you or the interviewer. Save keeps your version; reloading the page shows the other one, and loses anything not yet saved on the page.'
 
 /**
- * The profile panel's reads after its first: `version` numbers the read the
- * stored sections came from, counted when it was sent, and `newestSent` the
- * newest read sent so far.
+ * The profile panel's reads after its first, each numbered as it is sent. `version` is
+ * the one that the stored sections came from. `newestSent` gives the newest sent so
+ * far. It is a function because a part calls it as a save of its own answers, to know
+ * which reads were sent before that.
  */
 export type ProfileReads = { version: number; newestSent: () => number }
 
-/** What the line under Save says; nothing until a save has been tried. */
 type SaveShown =
   | { kind: 'idle' }
   | { kind: 'saving' }
   | { kind: 'said'; message: string }
 
-/** One part's save, its two lines, and whether it has been answered. */
 export type ProfilePart<Route extends SectionRoute> = {
   /** A save is out: every control in the part changes nothing. */
   held: boolean
-  /** Whether the section is stored: false until it is first saved, by any visit, and once it is deleted. */
+  /**
+   * False until the section is first saved, by any visit, and once it is deleted.
+   * Always true of the target titles, which the service gives as a list from the start.
+   */
   answered: boolean
   /** The editors' notice line, which also says a section was changed elsewhere. */
   notice: StatusWords
-  /** The save's line. */
   saveLine: string
-  /** Puts a notice on the editors' line, as an editor adds an item or refuses to. */
   say: (notice: string) => void
   /** Clears both lines, for a Save that sends nothing and says why itself. */
   clearLines: () => void
   /**
-   * Applies an edit, unless held; an edit makes both lines out of date, so
-   * it clears them, but not that the section was changed elsewhere: Save would
-   * still replace that change.
+   * Applies an edit, unless held. An edit clears both lines, which it makes out of
+   * date, but not that the section was changed elsewhere: Save would still replace that
+   * change.
    */
   edit: (apply: () => void) => void
   /**
@@ -64,40 +63,38 @@ export type ProfilePart<Route extends SectionRoute> = {
 }
 
 /**
- * The save of one section, kept apart from every other part's: its own
- * request, aborted when the part goes, and its own lines. `stored` is the
- * section as the profile panel last read it, and `reads` numbers the panel's
- * reads after its first, made when the interviewer saves and as the page
- * comes back into view.
- * `take` shows a stored section in the part's editors: the one a save
- * answers, or one a later read brings, which it takes while rendering, so a
- * part declares the state `take` sets before it calls this hook. A later read
- * may bring null, for a section deleted since, and the part is then empty.
- * `shows` says whether the editors show a section as it is stored, or are as
- * empty as `take` leaves them for null. By it the part knows an unsaved edit,
- * so one that is undone by hand counts no more.
+ * The save of one section, kept apart from every other part's. `stored` is the section
+ * as the profile panel last read it, and `reads` numbers the panel's reads after its
+ * first.
  *
- * Invariant: what the part shows after "Saved" is what the database holds
- * for its section, unless an earlier save that had no answer lands after it:
- * the service takes the last save to arrive, and the part shows that one at
- * the next reading. At most one of its saves is in flight, so the part
- * is held while a save is out: nothing can change what the answer will
- * replace, and Save cannot send a second body. No later read shows a section
- * older than the part's own last save: a read sent before that save answered
- * may have been served before it committed, so the part takes only reads
- * sent after. A read that answers while a save is out waits for the save's
- * answer, which settles whether it is older. Nor does a read replace what the
- * person has typed: a part with unsaved edits keeps them and says the section
- * was changed elsewhere, until its own save is stored or they are undone to the
- * section as it was last read. Those edits are nowhere but on the page, so the
- * browser asks before it is left with any.
+ * `take` shows a stored section in the part's editors: the one a save answers, or one a
+ * later read brings, which it takes while rendering, so a part declares the state
+ * `take` sets before it calls this hook. A later read may bring null, for a section
+ * deleted since, and the part is then empty. `shows` says whether the editors show a
+ * section as it is stored, or are as empty as `take` leaves them for null. By it the
+ * part knows an unsaved edit, so one that is undone by hand counts no more.
  *
- * A save that had no answer may have been made, so the part reads its section
- * before it says anything of it. When that read does not find it, a later one
- * may, and the save is then said to have been made, not to be somebody else's.
- * The backend may keep a body in other words than were sent, which the part
- * cannot tell from somebody else's: that alone is still said to have been
- * changed elsewhere.
+ * What the part shows after "Saved" is what the database holds for its section, unless
+ * an earlier save that had no answer lands after it: the service takes the last save to
+ * arrive, and the part shows that one at the next reading. At most one of its saves is
+ * in flight, so the part is held while a save is out: nothing can change what the
+ * answer will replace, and Save cannot send a second body.
+ *
+ * No later read shows a section older than the part's own last save: a read sent before
+ * that save answered may have been served before it committed, so the part takes only
+ * reads sent after. A read that answers while a save is out waits for the save's
+ * answer, which settles whether it is older. Nor does a read replace what the person
+ * has typed: a part with unsaved edits keeps them and says the section was changed
+ * elsewhere, until its own save is stored or they are undone to the section as it was
+ * last read. Those edits are nowhere but on the page, so the browser asks before it is
+ * left with any.
+ *
+ * A save that had no answer may have been made, so the part reads its section before it
+ * says anything of it. A save that this read does not find may be found by a later one.
+ * The part then says that the save was made, and not that somebody else changed the
+ * section. The backend may store other words than were sent, though, and the part
+ * cannot tell those from somebody else's: the section is then said to have been changed
+ * elsewhere.
  */
 export function useProfilePart<Route extends SectionRoute>(
   route: Route,
@@ -111,8 +108,8 @@ export function useProfilePart<Route extends SectionRoute>(
   const [answered, setAnswered] = useState(stored !== null)
   const [notice, say] = useStatusLine()
   const [save, setSave] = useState<SaveShown>({ kind: 'idle' })
-  // Whether the section was changed elsewhere under unsaved edits, so that a
-  // save of them would replace what the person has not seen.
+  // Whether the section was changed elsewhere under unsaved edits. A save of them would
+  // replace that change, which the person has not seen.
   const [overtaken, setOvertaken] = useState(false)
   const controller = useRef<AbortController | null>(null)
   // The section as the part last heard it stored, by any read or save, so a
@@ -128,17 +125,17 @@ export function useProfilePart<Route extends SectionRoute>(
   const unsaved = !shows(known)
   useAskBeforeLeaving(unsaved)
 
-  // A newer read of the profile, taken in render as a prop change is, so the
-  // part never shows the old section beside the new version. One that comes
-  // while a save is out is judged once the save has answered. After a save that
-  // was stored the read is older and dropped, so a section changed elsewhere
-  // just after that save landed is not shown until the next read. After one
-  // that failed or was refused it counts as any other.
+  // Taken in render, as a prop change is, so the part never shows the old section
+  // beside the new version. A read that comes while a save is out is judged once the
+  // save has answered. After a save that was stored the read is older and dropped, so a
+  // section changed elsewhere just after that save landed is not shown until the next
+  // read. After one that failed or was refused it counts as any other.
   if (!held && reads.version !== seenVersion) {
     setSeenVersion(reads.version)
     if (reads.version > savedAfter && !sameSection(stored, known)) {
       setKnown(stored)
       setAnswered(stored !== null)
+      // The save that had no answer was made after all.
       if (lost !== null && holdsSent(stored, lost)) {
         setLost(null)
         setOvertaken(false)
@@ -161,7 +158,7 @@ export function useProfilePart<Route extends SectionRoute>(
     }
   }
 
-  // Undone to what is stored, the edits stand over nobody else's change.
+  // Once the edits are undone, a save would replace nobody else's change.
   if (overtaken && !unsaved) {
     setOvertaken(false)
   }
@@ -249,8 +246,8 @@ export function useProfilePart<Route extends SectionRoute>(
   }
 }
 
-// Two reads of one section, each as the backend wrote it, so the same
-// section is the same text.
+// The backend writes one section the same way each time, so the same section is the
+// same text.
 function sameSection(one: unknown, other: unknown): boolean {
   return JSON.stringify(one) === JSON.stringify(other)
 }

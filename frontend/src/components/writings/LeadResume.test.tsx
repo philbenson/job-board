@@ -17,8 +17,6 @@ import { type Stands, thrownAway } from '../../test/writingService.ts'
 import { LeadResume } from './LeadResume.tsx'
 import { useResumes, useTyping } from './useResumes.ts'
 
-// Clerk replaced by a stand-in that hands out a session token, so no test
-// reaches Clerk's servers.
 const clerk = vi.hoisted(() => ({
   getToken: vi.fn<() => Promise<string | null>>(),
 }))
@@ -58,7 +56,6 @@ function List({ leads, provider }: { leads: ListedLead[]; provider: ModelProvide
 function mount(leads: ListedLead[] = [HARBOUR], provider: ModelProvider | null = ANTHROPIC) {
   const { rerender } = render(<List leads={leads} provider={provider} />)
   return {
-    /** The list read again, with these leads on it. */
     list: (now: ListedLead[]) => {
       rerender(<List leads={now} provider={provider} />)
     },

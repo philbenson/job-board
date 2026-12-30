@@ -2,7 +2,6 @@ import { type Check, isDay, isPageAddress, isText, orNull, passes, wholeFrom } f
 import { type GetToken, type Outcome, request } from './request.ts'
 import type { paths } from './schema.ts'
 
-/** What the person's key was used for lately, as the backend answers it. */
 export type UsageBody = paths['/usage']['get']['responses'][200]['content']['application/json']
 
 /** What the requests for one purpose to one model came to. */
@@ -11,10 +10,8 @@ export type UsageLine = UsageBody['lines'][number]
 /** A provider whose published prices some of the costs were worked out from. */
 export type PricedBy = UsageBody['priced_by'][number]
 
-/** What the person's key is used for. */
 export type Purpose = UsageLine['purpose']
 
-// Keyed by purpose, so one the backend adds fails the type check here.
 const PURPOSES: Record<Purpose, true> = {
   scoring: true,
   interview: true,
@@ -26,7 +23,6 @@ const PURPOSES: Record<Purpose, true> = {
 const isCount = wholeFrom(0, Number.MAX_SAFE_INTEGER)
 
 const LINE_FIELDS: Record<keyof UsageLine, Check> = {
-  // One of the record's own keys, never one every object inherits.
   purpose: (value) => typeof value === 'string' && Object.hasOwn(PURPOSES, value),
   model: isText,
   calls: isCount,
@@ -53,10 +49,6 @@ const USAGE_FIELDS: Record<keyof UsageBody, Check> = {
   counted_since: orNull(isDay),
 }
 
-/**
- * Reads what the signed-in person's key was used for lately, and about what it
- * cost.
- */
 export function fetchUsage(
   getToken: GetToken,
   signal?: AbortSignal,

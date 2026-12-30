@@ -7,7 +7,7 @@ import { joined } from './useWritings.ts'
 export type AllWritings = {
   briefs: Briefs
   resumes: Resumes
-  /** What the list says of either whose job has left it, for its status line. */
+  /** What the list says of anything written whose job has left it, for its status line. */
   said: string
   /** Why one was not written whose job has left, for its alert line. */
   problem: string
@@ -16,11 +16,9 @@ export type AllWritings = {
 }
 
 /**
- * Everything written about the jobs of one list, each kind held apart, so that
- * one of each can be under way for the same job. `onEnded` is called after each
- * of either kind that is written or was not, with why it was not, or null, and
- * `onRefused` after each that the service would not begin. `isRead` is whether the
- * list is being read, for `typing` to know.
+ * Everything written about the jobs of one list, each kind held apart, so that one of
+ * each can be under way for the same job. `onEnded` and `onRefused` hear of every kind,
+ * as `useWritings` says, and `isRead` is as `useResumes` says.
  */
 export function useLeadWritings(
   listed: number[],

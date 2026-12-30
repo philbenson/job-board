@@ -3,7 +3,6 @@ import { type RefusedAt, refusedAt } from './profile.ts'
 import { type GetToken, type Outcome, request } from './request.ts'
 import type { paths } from './schema.ts'
 
-/** The person's list of words, as the backend's OpenAPI description defines it. */
 export type FilterWordsBody =
   paths['/filters/words']['get']['responses'][200]['content']['application/json']
 
@@ -15,31 +14,27 @@ export type FilterPreview =
 export type FilteredPostings =
   paths['/filters/dropped']['get']['responses'][200]['content']['application/json']
 
-/** One open posting, with what about its title drops it. */
 export type FilteredPosting = FilteredPostings['postings'][number]
 
-/** A check is already running: this person's, perhaps in another tab, or as many as run at once. */
+/**
+ * A check is already running for this person, perhaps in another tab, or as many run as
+ * the service runs at once.
+ */
 export type Busy = 'busy'
 
 type BusyBody =
   paths['/filters/words/preview']['post']['responses'][503]['content']['application/json']
 
-// The backend's sentence for the preview's 503. Its type is that sentence, so
-// another wording fails the type check here.
 const CHECKING_BUSY_DETAIL: BusyBody['detail'] = 'A check is already running; try again in a moment'
 
 // A preview waits up to 5 seconds for its turn (`PreviewTurns` in
-// backend/src/job_board/title_filters/preview_turns.py), then puts every open title
-// still to be rated to the person's search and judges those inside it twice. That is
-// half a second at 10,000 of them, and under a second for a full profile, so it is given longer.
+// backend/src/job_board/title_filters/preview_turns.py), then goes through the open
+// titles still to be rated, which takes under a second for 10,000 of them and a full
+// profile.
 const PREVIEW_LIMIT_MS = 15_000
 
-// Keyed by the backend's own kinds, so one it adds fails the type check here
-// until the page can say what it means.
 const KINDS: Record<FilteredPosting['kind'], true> = { word: true, level: true, language: true }
 
-// One check per field, keyed by the body's own field names, so a field the
-// backend adds or renames fails the type check here until it is checked.
 const POSTING_FIELDS: Record<keyof FilteredPosting, (value: unknown) => boolean> = {
   posting_id: Number.isInteger,
   title: isText,
@@ -50,7 +45,6 @@ const POSTING_FIELDS: Record<keyof FilteredPosting, (value: unknown) => boolean>
   word: isText,
 }
 
-/** Reads the signed-in person's words. */
 export function fetchFilterWords(
   getToken: GetToken,
   signal?: AbortSignal,
@@ -63,7 +57,7 @@ export function fetchFilterWords(
   })
 }
 
-/** Replaces the person's words with `words`, which come back as the backend stored them. */
+/** The words come back as the backend stored them. */
 export function saveFilterWords(
   getToken: GetToken,
   words: string[],
@@ -84,10 +78,7 @@ export function saveFilterWords(
   })
 }
 
-/**
- * Asks what saving `words` would change, saving nothing: refused as a save is,
- * and "busy" when the service has no turn for it.
- */
+/** Asks what saving `words` would change, saving nothing. Refused as a save is. */
 export function previewFilterWords(
   getToken: GetToken,
   words: string[],
@@ -113,7 +104,7 @@ export function previewFilterWords(
   })
 }
 
-/** Reads the open postings the last scoring run dropped for the person. */
+/** The open postings that the last scoring run dropped for the person. */
 export function fetchDropped(
   getToken: GetToken,
   signal?: AbortSignal,

@@ -36,12 +36,11 @@ const BLANK = {
   detail: [{ type: 'answer_blank', loc: ['body', 'text'], msg: 'An answer cannot be blank' }],
 } satisfies AnswerRefusalBody
 
-// A body the contract allows, typed so it changes when the backend's does.
 function answer(status: number, body: InterviewBody | ConflictBody | AnswerRefusalBody): Promise<Response> {
   return Promise.resolve(answerText(status, JSON.stringify(body)))
 }
 
-// A body outside the contract, written out on purpose.
+// For a body outside the contract.
 function answerText(status: number, text: string): Response {
   return new Response(text, { status, headers: { 'Content-Type': 'application/json' } })
 }

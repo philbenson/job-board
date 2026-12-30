@@ -1,6 +1,6 @@
 import type { AddRefusedBody, Link, LinksBody } from '../api/links.ts'
 
-/** A link no reading of its board has reached yet, with any field replaced. */
+/** A link no reading of its board has reached yet. */
 export function linkWith(fields: Partial<Link> = {}): Link {
   return {
     id: 7,
@@ -14,7 +14,7 @@ export function linkWith(fields: Partial<Link> = {}): Link {
   }
 }
 
-/** A link whose board lists the job, with any field of the posting replaced. */
+/** A link whose board lists the job. */
 export function openLink(posting: Partial<NonNullable<Link['posting']>> = {}): Link {
   return linkWith({
     state: 'open',
@@ -33,7 +33,6 @@ export function openLink(posting: Partial<NonNullable<Link['posting']>> = {}): L
   })
 }
 
-/** A reply the contract allows, typed so it changes when the backend's does. */
 export function linksAnswer(
   status: number,
   body: LinksBody | Link | AddRefusedBody | { detail: string },

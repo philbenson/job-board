@@ -7,7 +7,6 @@ import { linkWith, linksAnswer, openLink } from '../../test/linkAnswers.ts'
 import { never, type Reply } from '../../test/requests.ts'
 import { LinksPanel } from './LinksPanel.tsx'
 
-// Clerk replaced by a stand-in, so no test reaches Clerk.
 const clerk = vi.hoisted(() => ({ getToken: vi.fn<() => Promise<string | null>>() }))
 
 vi.mock('@clerk/react', () => ({
@@ -28,8 +27,8 @@ const SIGN_IN_AGAIN = 'The service did not accept your sign-in. Sign in again.'
 const NOT_LOADED = 'Could not load your links.'
 const NOT_REFRESHED = 'Could not refresh your links.'
 
-// The panel's routes, answered per method; each reply is used once, the last
-// one again and again, and a method a test does not answer never answers.
+// The panel's routes, answered by method: each reply once, the last one again and
+// again, and never for a method the test does not answer.
 function service(replies: { get?: Reply[]; post?: Reply[]; delete?: Reply[] }) {
   const fetchMock = vi.fn((_url: string, init?: RequestInit) => {
     const method = (init?.method ?? 'GET').toLowerCase() as keyof typeof replies
@@ -48,7 +47,6 @@ function listed(...links: Link[]): Reply {
 const broken: Reply = () => linksAnswer(500, { detail: 'no' })
 const removed: Reply = () => Promise.resolve(new Response(null, { status: 204 }))
 
-// A reply that waits until the test gives it.
 function heldReply() {
   let give: (response: Promise<Response>) => void = () => {}
   const waiting = new Promise<Response>((resolve) => {

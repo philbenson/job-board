@@ -1,13 +1,12 @@
 import { fieldsOf } from './checks.ts'
 import type { Refused } from './request.ts'
 
-/** A rule that a body broke, with where in the request it did; `at` may be of any type. */
+/** A rule that a body broke, and where in the request it did. */
 export type Problem = { says: string; at: unknown }
 
 /**
- * A refusal for a form to show beside its box. `unfit` is set when what was typed
- * there is why, and not how things stand, as a limit reached or a lead that has
- * gone: only then does the form mark the box as wrong.
+ * `unfit` is set when what was typed is why, and not how things stand, as a limit
+ * reached or a lead that has gone: only then does the form mark its box as wrong.
  */
 export type RefusedForm = Refused & { unfit?: true }
 
@@ -27,10 +26,9 @@ export function refusedFor(body: unknown): Refused | null {
 }
 
 /**
- * What the service said of a change it refused, as a sentence to show: its own
- * for a 409 or a 429, and for a 422 the first of its text rules that what was
- * typed does not keep, which it says without a full stop. Null when it said
- * neither.
+ * The sentence to show for a change the service refused: its own for a 409 or a 429,
+ * and for a 422 the first of its text rules that was broken, which it says without a
+ * full stop. Null when it said neither.
  */
 export function refusalIn(status: number, body: unknown): Refused | null {
   if (status === 409 || status === 429) {
@@ -40,7 +38,7 @@ export function refusalIn(status: number, body: unknown): Refused | null {
   return problem && { refused: `${problem.says}.` }
 }
 
-/** The same refusal, `unfit` when the status is the one that says so of what was sent. */
+/** Marks a refusal `unfit` when the status says that what was sent is why. */
 export function forForm(status: number, refusal: Refused | null): RefusedForm | null {
   return refusal !== null && status === 422 ? { ...refusal, unfit: true } : refusal
 }

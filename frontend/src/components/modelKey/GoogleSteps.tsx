@@ -17,7 +17,6 @@ const STEPS_READ = 'December 24, 2026'
 
 const STUDIO = 'https://aistudio.google.com'
 
-/** From no account with Google to a key saved here. */
 export function GoogleSteps({ offered, provider }: StepsProps) {
   const { keys_page, limits_page } = provider
   const keysPage = <OutsideLink to={keys_page.address}>{keys_page.name}</OutsideLink>

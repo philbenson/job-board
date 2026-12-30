@@ -4,12 +4,11 @@ import { beforeAll, describe, expect, it, vi } from 'vitest'
 
 const FRONTEND = `${import.meta.dirname}/..`
 
-/** The folder of the package a module comes from, or null for a module of the app's own. */
+/** Null for a module of the app's own. */
 function packageFolder(moduleId: string): string | null {
   return /^.*\/node_modules\/(?:@[^/]+\/)?[^/]+/.exec(moduleId)?.[0] ?? null
 }
 
-/** The text of a package's own license file, or nothing if it has none. */
 function ownLicense(folder: string): string {
   const file = readdirSync(folder).find((name) => /^licen[sc]e/i.test(name))
   return file ? readFileSync(`${folder}/${file}`, 'utf8').trim() : ''

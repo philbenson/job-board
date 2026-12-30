@@ -50,7 +50,6 @@ type Loading =
   | { kind: 'loaded'; resume: Resume | null }
   | { kind: 'failed'; why: NoAnswer }
 
-/** What the status line says, and whether a request is out. */
 type Shown =
   | { kind: 'idle' }
   | { kind: 'checking' }
@@ -59,23 +58,19 @@ type Shown =
   | { kind: 'said'; message: string }
 
 /**
- * The signed-in person's resume: loads it once on mount, and again with Retry
- * where that failed, which hands focus to the heading. It shows its size and
- * when it was uploaded, and uploads a chosen PDF or removes the one held. The
- * service reads the file once and keeps its text alone, which is said before the
- * person chooses. Below a resume held, the text read from it, for the person to check.
- * `onChange` hears of each upload, removal and saved text, which can change
- * what the interview is missing.
+ * The signed-in person's resume, read on mount, and again with Retry where that failed,
+ * which hands focus to the heading. The service reads an uploaded file once and keeps
+ * its text alone, which is said before the person chooses one. `onChange` hears of each
+ * upload, removal and saved text, which can change what the interview is missing.
  *
- * Removing or replacing it asks first only where its text may hold words the
- * person corrected or typed, which the file could not give back.
+ * Removing or replacing it asks first only where its text may hold words the person
+ * corrected or typed, which the file could not give back.
  *
- * Invariant: at most one of the panel's own requests is out at a time, and
- * what is shown after one answers is what the backend recorded. A change that
- * had no answer may have been made, so the resume is read before anything is
- * said of it. While one is out the buttons are held with aria-disabled and
- * guarded handlers rather than disabled, which would drop keyboard focus to the
- * page.
+ * At most one of the panel's own requests is out at a time, and what is shown after one
+ * answers is what the backend recorded. A change that had no answer may have been made,
+ * so the resume is read before anything is said of it. While a request is out the
+ * buttons are held. A held control has `aria-disabled`, since `disabled` would drop
+ * keyboard focus. That stops no press, so its handler must do nothing too.
  */
 export function ResumePanel({ onChange }: { onChange?: () => void }) {
   const { getToken } = useAuth()
@@ -87,8 +82,8 @@ export function ResumePanel({ onChange }: { onChange?: () => void }) {
   const [chosen, setChosen] = useState<File | null>(null)
   const [shown, setShown] = useState<Shown>({ kind: 'idle' })
   const requestController = useRef<AbortController | null>(null)
-  // The read of the resume, which a change to it gives up as it is sent, and not
-  // before: it would show the resume as it was, and a change not sent alters nothing.
+  // The read of the resume. A change to the resume gives it up as the change is sent,
+  // since it would show the resume as it was. A change that is not sent leaves it be.
   const readController = useRef<AbortController | null>(null)
   // Whether the text may hold the person's own words, as its check tells, and the
   // change that waits for them to say so.
@@ -107,8 +102,7 @@ export function ResumePanel({ onChange }: { onChange?: () => void }) {
     const controller = new AbortController()
     readController.current = controller
     void fetchResume(getToken, controller.signal).then((read) => {
-      // An aborted load belongs to an effect that has been cleaned up; see
-      // ServiceStatus for why its answer must not be shown.
+      // An aborted load is not shown, for the reason ServiceStatus gives.
       if (read === 'aborted') {
         return
       }
@@ -166,7 +160,6 @@ export function ResumePanel({ onChange }: { onChange?: () => void }) {
       say('Choose a PDF first')
       return
     }
-    // Read from the file itself, not its name or the type the browser guessed.
     if (chosen.size > MAX_RESUME_BYTES) {
       // Said at once, before the file goes up a slow line for nothing.
       say(`A resume can be at most ${MAX_RESUME_BYTES / MEGABYTE} MB`)
@@ -174,6 +167,7 @@ export function ResumePanel({ onChange }: { onChange?: () => void }) {
     }
     const file = chosen
     const signal = begin('checking')
+    // Asked of the file itself, not of its name or the type the browser guessed.
     let startsRight: boolean
     try {
       startsRight = await startsAsAPdf(file)
@@ -354,8 +348,7 @@ export function ResumePanel({ onChange }: { onChange?: () => void }) {
               resumes until you delete those, and what your profile took from it.
             </p>
           )}
-          {/* The status line stays on the page while the panel shows, and
-              changes its words, which is what a screen reader announces. */}
+          {/* Always on the page, for the reason `StatusLine` gives. */}
           <p role="status">{statusLine(shown)}</p>
           {/* Keyed on the upload, so a new file is read and checked afresh. */}
           {loading.resume !== null && (
@@ -402,7 +395,6 @@ async function uploadedAfterAll(
     : { refused: notThere }
 }
 
-// What a removal that had no answer came to.
 async function removedAfterAll(
   getToken: GetToken,
   signal: AbortSignal,
@@ -436,8 +428,8 @@ async function startsAsAPdf(file: File): Promise<boolean> {
   return new TextDecoder('latin1').decode(head) === PDF_SIGNATURE
 }
 
-// Kilobytes under a megabyte, as whole numbers and never 0; megabytes with
-// one decimal from there. Binary units, as the 5 MB cap is.
+// Whole kilobytes under a megabyte, and never 0; megabytes with one decimal from there.
+// Binary units, as the 5 MB cap is.
 function sizeOf(bytes: number): string {
   if (bytes < MEGABYTE) {
     return `${Math.max(1, Math.floor(bytes / KILOBYTE))} KB`

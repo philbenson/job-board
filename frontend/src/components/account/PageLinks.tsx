@@ -3,10 +3,9 @@ import { PAGE_PARTS } from '../panel/pageParts.ts'
 const LINKS_ID = 'on-this-page'
 
 /**
- * A link to each part of the page. The parts stand one under another, and on a
- * phone a hundred leads are as long as a hundred screens. A link followed before
- * the leads have loaded can be left above its part, since they push down what
- * is below them.
+ * A link to each part of the page: on a phone a hundred leads are as long as a hundred
+ * screens. A link followed before the leads have loaded can be left above its part,
+ * since they push down what is below them.
  */
 export function PageLinks() {
   return (
@@ -22,7 +21,6 @@ export function PageLinks() {
   )
 }
 
-/** The way back to those links, from the end of a part that they lead to. */
 export function BackToTop() {
   return (
     <p className="page-links">

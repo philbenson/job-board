@@ -2,12 +2,12 @@ import type { ReactNode } from 'react'
 import type { LeadQuery, LeadSort, ListedLead } from '../../api/leads.ts'
 import { LeadName, LeadRating } from '../job/LeadParts.tsx'
 
-// What is known and no more: a date of the last change, which may be one that no
-// reader would notice. Only Greenhouse gives it, so of the rest nothing is said.
+// The board gives the date of the last change and not what changed, which may be too
+// little for a reader to notice, so this says no more. Only Greenhouse gives that date,
+// so nothing is said of a posting from elsewhere.
 const CHANGED_SINCE =
   'Its job board says this posting was changed after it was rated. The rating was made from the earlier version.'
 
-// The list's name, and what its order goes by after the starred leads.
 const ORDERS: Record<LeadSort, { name: string; note: string }> = {
   best: {
     name: 'best first',
@@ -25,9 +25,9 @@ const ORDERS: Record<LeadSort, { name: string; note: string }> = {
 }
 
 /**
- * The leads in their order, each with what `children` gives it under its
- * rating, or each company's under its name when they were asked for so.
- * `children` is told the level of the lead's heading.
+ * The leads in their order, each with what `children` gives it under its rating, or
+ * each company's under its name when they were asked for so. `children` is told the
+ * level of the lead's heading.
  */
 export function LeadList({
   leads,
@@ -51,8 +51,6 @@ export function LeadList({
     ))
   return (
     <>
-      {/* Scoring rates each posting once per person, so a change of profile
-          or of a posting re-scores nothing already rated. */}
       <p>
         Each lead was rated against your profile and its posting as they were
         when the lead was scored. A change to your profile applies to postings
@@ -87,9 +85,8 @@ export function LeadList({
 }
 
 /**
- * What applying asks for, as far as the job board's own form tells. Null is an
- * unknown form, which is said, so that it is told apart from one that asks for
- * more, of which nothing is said.
+ * What applying asks for, as far as the job board's own form tells. An unknown form is
+ * said, so that it is told apart from one that asks for more, of which nothing is said.
  */
 function LeadForm({ quick }: { quick: boolean | null }) {
   if (quick === null) {

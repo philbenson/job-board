@@ -12,7 +12,6 @@ const WORDS: Words = {
     'the posting, your profile, and the text of your resume as you checked it. It looks nothing up on the web.',
 }
 
-/** The brief about a job, which `LeadWriting` shows as it does anything written about one. */
 export function LeadBrief({
   lead,
   listed,

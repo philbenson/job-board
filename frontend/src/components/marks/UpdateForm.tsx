@@ -12,7 +12,7 @@ import { ChoiceField } from '../controls/ProfileFields.tsx'
 import { type OnUnsent, useUnsent } from '../controls/useUnsent.ts'
 import { todayHere } from '../wording/dayText.ts'
 
-/** What a change came to: made, refused or failed with a sentence, or nothing to say. */
+/** What a change came to; null when there is nothing to say. */
 export type UpdateOutcome = 'made' | { problem: string } | null
 
 const STAGES: readonly Choice<string>[] = [['', 'Choose one'], ...Object.entries(STAGE_NAMES)]
@@ -25,16 +25,15 @@ const CHANGED = 'This update was changed somewhere else. Saving replaces it.'
 const GONE = 'This update was removed somewhere else, so it can no longer be saved.'
 
 /**
- * The day, stage and note of an update, to add one or to correct `update`. The
- * day starts from the person's own today, which the service cannot know, so
- * the page is what refuses a day after it, with focus on the field it refuses.
- * The day a correction started from is never refused: it may have been saved
- * where the date was already the next. What was typed stays until `onSave`
- * resolves to "made", which it does not while another change runs.
+ * The day, stage and note of an update, to add one or to correct `update`. The day
+ * starts from the person's own today, which the service cannot know, so the page is
+ * what refuses a day after it. The day a correction started from is never refused: it
+ * may have been saved where the date was already the next. What was typed stays until
+ * `onSave` resolves to "made", which it does not while another change runs.
  *
- * A correction replaces all of the update, and the last one saved wins. So when
- * `update` is no longer as it was when the form was opened, nor as the form has
- * it, the form says so before it is saved, and when it is `gone`, that it was
+ * A correction replaces all of the update, and the last one saved wins. So the form
+ * says, before it is saved, that `update` was changed elsewhere since the form was
+ * opened, unless the form already holds the same; and when it is `gone`, that it was
  * removed.
  */
 export function UpdateForm({
@@ -189,8 +188,9 @@ export function UpdateForm({
   )
 }
 
-// The letters of two days compare as the days do only while both have a year of
-// four digits. The field takes one of six, and any with more than four is to come.
+// The letters of two days compare as the days do only while both years have four
+// digits. The field takes a year of up to six digits, and any day in one of more than
+// four is to come.
 function isToCome(day: string): boolean {
   const today = todayHere()
   return day.length > today.length || day > today

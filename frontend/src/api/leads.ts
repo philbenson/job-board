@@ -14,20 +14,17 @@ import { type GetToken, type Outcome, type Refused, request } from './request.ts
 import type { components, paths } from './schema.ts'
 import { HIGHEST_RANK } from './serviceLimits.ts'
 
-/** The leads route's body, as the backend's OpenAPI description defines it. */
 export type LeadsBody =
   paths['/leads/search']['post']['responses'][200]['content']['application/json']
 
-/** One posting scored for the signed-in person, as the list or a mark gives it. */
+/** One posting scored for the person, as the list or a mark gives it. */
 export type Lead = components['schemas']['Lead']
 
-/** A lead on the list, open, with what the list says of it beyond what `Lead` holds. */
+/** An open lead on the list, with what only the list says of it. */
 export type ListedLead = LeadsBody['leads'][number]
 
-/** Where a posting says the work is done. */
 export type Workplace = NonNullable<Lead['workplace']>
 
-/** What to look for among the person's leads: which, and in what order. */
 export type LeadQuery = Required<
   Omit<
     paths['/leads/search']['post']['requestBody']['content']['application/json'],
@@ -35,10 +32,8 @@ export type LeadQuery = Required<
   >
 >
 
-/** The orders the backend can put leads in. */
 export type LeadSort = LeadQuery['sort']
 
-/** Every lead, best first. */
 export const EVERY_LEAD: LeadQuery = {
   company: null,
   place: null,
@@ -48,25 +43,21 @@ export const EVERY_LEAD: LeadQuery = {
   by_company: false,
 }
 
-/** Some of the leads a query finds, and how many it finds in all. */
 export type LeadsPage = { items: ListedLead[]; total: number }
 
 /**
- * The longest wait for a page of the leads, and for one of the marks, which the
- * page asks for at the same moment. For each page the service ranks all of a
- * person's open leads, which on a small database takes seconds for a few thousand.
+ * For a page of the leads and for one of the marks, which are asked for at the same
+ * moment. For each, the service ranks all of a person's open leads, which on a small
+ * database takes seconds for a few thousand.
  */
 export const LIST_LIMIT_MS = 15_000
 
-/** Each workplace the backend knows, as the page says it. */
 export const WORKPLACE_NAMES: Record<Workplace, string> = {
   remote: 'Remote',
   hybrid: 'Hybrid',
   'on-site': 'On site',
 }
 
-// One check per field, keyed by the body's own field names, so a field the
-// backend adds or renames fails the type check here until it is checked.
 const LEAD_FIELDS: Record<keyof Lead, Check> = {
   posting_id: Number.isInteger,
   title: isText,
@@ -84,14 +75,12 @@ const LEAD_FIELDS: Record<keyof Lead, Check> = {
   pay_ask: orNull(Number.isInteger),
   posted_pay_low: orNull(Number.isInteger),
   posted_pay_high: orNull(Number.isInteger),
-  // Its own names only, never one every object inherits.
   workplace: orNull(
     (value) => isText(value) && Object.hasOwn(WORKPLACE_NAMES, value as string),
   ),
   rank: wholeFrom(0, HIGHEST_RANK),
 }
 
-// What the list says of a lead beyond what `Lead` holds, in the same way.
 const LISTED_FIELDS: Record<Exclude<keyof ListedLead, keyof Lead>, Check> = {
   starred: isYesOrNo,
   quick_apply: orNull(isYesOrNo),
@@ -101,10 +90,8 @@ const LISTED_FIELDS: Record<Exclude<keyof ListedLead, keyof Lead>, Check> = {
 }
 
 /**
- * The signed-in person's leads that `query` finds, in the order it asks for,
- * from the `offset`-th on. What is looked for goes in the body and never in
- * the address, which servers write to their logs. Refused, with the rule it
- * breaks, for text the backend does not look for.
+ * What is looked for goes in the body and never in the address, which servers write to
+ * their logs. Refused, with the rule it breaks, for text the backend does not look for.
  */
 export function readLeads(
   getToken: GetToken,
@@ -136,7 +123,6 @@ function pageIn(body: unknown): LeadsPage | null {
     : null
 }
 
-/** Whether a value is a lead the page can show. */
 export function isLead(value: unknown): value is Lead {
   if (typeof value !== 'object' || value === null) {
     return false

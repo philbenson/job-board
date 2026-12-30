@@ -8,21 +8,18 @@ import { UpdateForm, type UpdateOutcome } from './UpdateForm.tsx'
 import { type Doing, UpdateItem } from './UpdateItem.tsx'
 
 /**
- * What has happened since the person applied for `job`, closed at first: each
- * update, the latest first, and a form to add one.
+ * What has happened since the person applied for `job`, closed at first: each update,
+ * the latest first, and a form to add one.
  *
- * `onChange` sends one change and resolves to "made" once the page shows it. A
- * removed update leaves with the button that held focus: focus goes to the
- * update now in its place, or, when it was the last, to the one before it, or to
- * the summary once none is left.
+ * `onChange` sends one change and resolves to "made" once the page shows it. A removed
+ * update leaves with the button that held focus: focus goes to the update now in its
+ * place, or, when it was the last, to the one before it, or to the summary once none is
+ * left.
  *
- * Invariant: one removal is asked about at a time, so focus sent to another
- * update never lands on the button that would remove it. Several can be
- * corrected at once, since closing a form would lose what was typed in it. For
- * the same reason an update removed somewhere else keeps its place until its
- * form is closed.
- *
- * `onUnsent` hears of each form that holds a note not sent yet.
+ * Only one removal is asked about at a time, so focus sent to another update never
+ * lands on the button that would remove it. Several can be corrected at once, since
+ * closing a form would lose what was typed in it. For the same reason an update removed
+ * somewhere else keeps its place until its form is closed.
  */
 export function ApplicationUpdates({
   job,

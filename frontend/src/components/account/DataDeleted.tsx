@@ -4,12 +4,11 @@ import { focusHere } from '../controls/focusHere.ts'
 import { OutsideLink } from '../controls/OutsideLink.tsx'
 
 /**
- * Stands where the signed-in page was once the person's data is deleted, with
- * focus on its heading unless they have moved on. It asks the service for
- * nothing, since any request would make the person's row anew: only
- * `onStartAgain`, which they press, brings the page back. So `provider`, whose
- * key was saved, is what the page knew before the deletion, and null where it
- * knew of none.
+ * Stands where the signed-in page was once the person's data is deleted, with focus on
+ * its heading unless they have moved on. It asks the service for nothing, since any
+ * request would make the person's row anew: only `onStartAgain`, which they press,
+ * brings the page back. `provider`, whose key was saved, is what the page knew before
+ * the deletion, and null where it knew of none.
  */
 export function DataDeleted({
   provider,

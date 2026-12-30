@@ -5,7 +5,7 @@ import { whyNothingHappens } from './whyNothingHappens.ts'
 
 type Props = {
   label: string
-  // The most code points the backend takes; it holds the same cap and refuses past it.
+  // In code points. The backend holds the same cap and refuses past it.
   cap: number
   rows: number
   text: string
@@ -14,28 +14,26 @@ type Props = {
   onText: (text: string) => void
   // While what was sent is out, and while what it started runs.
   held: boolean
-  // The id of the words the box is about, when there are some.
+  // The id of the words the box is about.
   aboutId: string | null
-  // The word on the button that sends it, and its whole name where the page may
-  // have another such box.
+  // The word on the button, and its whole name where the page may have another such
+  // box.
   send: string
   sendName?: string
-  // What the button does, for the words that say why a press did not.
+  // For the words that say why a press did nothing.
   does?: 'save' | 'send'
   onSend: () => void
   ref?: Ref<HTMLTextAreaElement>
 }
 
 /**
- * A box to write in, with the button that sends what was written. Enter adds a
- * line, as in the resume's text box; the button sends. The box describes itself
- * by what it is about and its count, which is in code points of the text as the
- * backend stores it. While the box shows nothing or is past the cap, the button
- * sends nothing, and a press on it says why until the text changes. The backend
- * stays the guard, and refuses what this lets past.
+ * A box to write in, with the button that sends what was written. Enter adds a line.
+ * The box describes itself by what it is about and its count. While it shows nothing or
+ * is past the cap, the button sends nothing, and a press on it says why until the text
+ * changes.
  *
- * Held, the box is read-only and ignores input, and the button does nothing, so
- * focus stays where it is and what the box shows is what was sent.
+ * Held, the box is read-only and ignores input, and the button does nothing, so focus
+ * stays where it is and what the box shows is what was sent.
  */
 export function WritingBox({
   label,

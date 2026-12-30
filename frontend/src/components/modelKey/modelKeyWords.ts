@@ -1,9 +1,9 @@
 import type { SavedModelKeyBody } from '../../api/modelKey.ts'
 import type { ModelProvider } from '../../api/modelProviders.ts'
 
-// Sentences of the key's panel, but for those it writes where it shows them. Why the
-// scoring stopped on a key that still works is said in `ScoringStopped.tsx`, and how to
-// get one in `KeySetup.tsx`.
+// Sentences of the key's panel, but for those it writes where it shows them.
+// `ScoringStopped.tsx` says why the scoring stopped on a key that still works, and
+// `KeySetup.tsx` how to get one.
 
 export const READ_FAILED = 'Could not load your model key.'
 export const SAVE_FAILED = 'Could not save the key. Try again.'
@@ -30,7 +30,7 @@ const CHECKED_DATE = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium' })
 
 type KeyFailure = NonNullable<SavedModelKeyBody['failure']>
 
-/** Why the service stopped using the saved key, shown until a key is saved again. */
+/** Shown until a key is saved again. */
 export function stoppedSentence(
   failure: KeyFailure,
   { name, model, not_permitted_advice }: ModelProvider,
@@ -52,9 +52,10 @@ export function stoppedSentence(
 const UNTIL_A_NEW_ONE = 'Nothing more is asked of a model until you save a new one.'
 
 /**
- * What a key is used for and how much, said before one is given. The number
- * bounds what scoring asks for and may be billed, answered or not, but for a request
- * that the service was stopped in the middle of. It promises no amount of money.
+ * What a key is used for and how much, said before one is given. The number is the most
+ * ratings that scoring asks for, answered or not, and so the most it may be billed for,
+ * but for a request that was out when the service was stopped. The sentence promises no
+ * amount of money.
  */
 export function dailyLimit(ratings: number, { name }: ModelProvider): string {
   return `Scoring rates up to ${ratings} new postings for you in any 24 hours, newest first, and ${name} bills each one to this key, as it does your interview, the questions you ask about your leads, and the briefs and tailored resumes you ask for.`

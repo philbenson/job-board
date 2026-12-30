@@ -23,7 +23,7 @@ import { PAGE_PARTS } from '../panel/pageParts.ts'
 import { PartHeading } from '../panel/PartHeading.tsx'
 import { LOST_TOUCH, usePoll } from '../panel/usePoll.ts'
 import { failureSentence } from '../wording/modelFailures.ts'
-import { isSentOnYourKey } from '../wording/providerWords.ts'
+import { sentOnYourKey } from '../wording/providerWords.ts'
 
 const LOADING = 'Loading your last question…'
 const NOT_LOADED = 'Could not load your last question.'
@@ -37,36 +37,32 @@ const LOOK_BELOW =
   'Could not tell whether your question was asked. Your last question is below: look at it before you ask again.'
 
 /**
- * A box to ask a question about the leads in, and the last question with its
- * answer. `about` is the job the page was asked to ask about, shown above the
- * box until the person takes it off or its question is answered. `onForget` hears
- * of either, by the lead, since another can take its place meanwhile. Until then a
- * button beside it asks the page, by `onBack`, to go back to that job in its list.
- * The page holds `box`, to put focus there when it sets a job.
+ * A box to ask a question about the leads in, and the last question with its answer.
+ * `about` is the job the page was asked to ask about, shown above the box until the
+ * person takes it off or its question is answered. `onForget` hears of either, by the
+ * lead, since another can take its place meanwhile. Until then a button beside it asks
+ * the page, by `onBack`, to go back to that job in its list. The page holds `box`, to
+ * put focus there when it sets a job. `provider` is whose key is saved.
  *
- * `provider` is whose key is saved, which it names as the one sent the question
- * and paid for the answer.
+ * The words stay in the box, and the job above it, until the question asked here is
+ * answered, so that one that failed is asked again by pressing Ask.
  *
- * The words stay in the box, and the job above it, until the question asked here
- * is answered, so that one that failed is asked again by pressing Ask.
+ * It reads the last question on mount, and again as `usePoll` does while one is being
+ * answered. `onEnded` hears of each that a poll, or the answer to asking it, finds
+ * ended, with the failure or null, and `onRefused` of each the service would not take.
  *
- * It reads the last question on mount, and again as `usePoll` does while one is
- * being answered; `onEnded` hears once of each that ended while it was on the
- * page, however it ended, with the failure it ended in, or null, and `onRefused`
- * of each the service would not take. A question refused reads it again, since
- * another tab can have asked one. So does one whose reply was lost, before
- * anything is said of it: asked twice, it is paid for twice. Whether that one was
- * asked is told by the last question before it, and by its words, since another tab
- * may have asked one meanwhile. Where the one before was never read, or the words
- * are others, the person is shown what is last now, and left to tell.
+ * A question refused reads the last one again, since another tab can have asked one. So
+ * does one whose reply was lost, before anything is said of it: asked twice, it is paid
+ * for twice. Whether that one was asked is told by the last question before it, and by
+ * its words, since another tab may have asked one meanwhile. Where the one before was
+ * never read, or the words are others, the person is shown what is last now, and left
+ * to tell.
  *
- * Where the last question could not be read, Retry reads it, held while it does,
- * and hands focus to the heading as it goes.
- *
- * The status and alert lines stay on the page, empty when there is nothing to
- * say, so a screen reader hears each change of their words. The box and its
- * button stay too, held while a question is out or being answered, so focus on
- * either stays where it is.
+ * Retry, for a last question that could not be read, hands focus to the heading as it
+ * goes. The status and alert lines stay on the page, for the reason `StatusLine` gives.
+ * The box and its button are held while a question is out or being answered. A held
+ * control has `aria-disabled`, since `disabled` would drop keyboard focus. That stops
+ * no press, so its handler must do nothing too.
  */
 export function QuestionPanel({
   box,
@@ -87,7 +83,9 @@ export function QuestionPanel({
 }) {
   const { getToken } = useAuth()
   const [questions, setQuestions] = useState<QuestionsBody | null>(null)
-  // The first read, or why it failed, until a read answers or a question takes its place.
+  // How the first read stands, or the one that Retry asks for: out; over, once a read
+  // has answered or a question was asked in its place; or why it failed, which puts
+  // Retry on the page.
   const [first, setFirst] = useState<'out' | 'over' | NoAnswer>('out')
   // Whether the read that Retry asked for is out.
   const [retrying, setRetrying] = useState(false)
@@ -98,8 +96,9 @@ export function QuestionPanel({
   const [lostTouch, setLostTouch] = useState('')
   // Why the last press of Ask came to nothing, until the next.
   const [problem, setProblem] = useState('')
-  // Whether a question whose reply was lost may have been asked, until a read
-  // shows the last: a press of Ask that comes to nothing says no more of it.
+  // Whether a question whose reply was lost may have been asked all the same. Only a
+  // read that shows the last question clears it. A later press of Ask that comes to
+  // nothing does not.
   const mayBeAsked = useRef(false)
   const [text, setText] = useState('')
   const heading = useRef<HTMLHeadingElement>(null)
@@ -124,9 +123,8 @@ export function QuestionPanel({
   }
 
   /**
-   * Says that the last question was answered, or came to nothing. Its words and
-   * its job go once it is answered, if it was asked here: one that another tab
-   * asked leaves in the box what was refused meanwhile.
+   * The words and the job of the last question go once it is answered, if it was asked
+   * here: one that another tab asked leaves in the box what was refused meanwhile.
    */
   function sayEnded({ last: ended }: QuestionsBody): void {
     const isAnswered = ended?.answer != null
@@ -137,7 +135,8 @@ export function QuestionPanel({
         onForget(asked.current.about)
       }
     }
-    // It may say that a question is still being answered.
+    // A press of Ask may have been refused because this question was still being
+    // answered, and the line then says so.
     setProblem('')
     onEnded(ended?.failure ?? null)
   }
@@ -167,9 +166,9 @@ export function QuestionPanel({
     }
   }
 
-  // The latest readAgain, so the panel's lifetime below depends on nothing: were
-  // it to end and begin again while a question was out, the question would be
-  // aborted, and the box stay held.
+  // The latest readAgain, so that the effect below depends on nothing: were it to end
+  // and begin again while a question was out, the question would be aborted, and the
+  // box stay held.
   const firstRead = useRef(readAgain)
   useEffect(() => {
     firstRead.current = readAgain
@@ -226,6 +225,8 @@ export function QuestionPanel({
         readAgain()
         onRefused()
       } else {
+        // A failure here puts Retry on the page, which NOT_KNOWN tells the person to
+        // press.
         setFirst(questions === null || mayBeAsked.current ? now : 'over')
       }
       setProblem(whyNot(now, mayBeAsked.current ? NOT_KNOWN : NOT_ASKED))
@@ -246,7 +247,7 @@ export function QuestionPanel({
     }
     asked.current = { at: taken.asked_at, about }
     if (!taken.running) {
-      // Ended before its reply was given up on, so no poll watches it end.
+      // It had ended by the time the answer came, so no poll watches it end.
       sayEnded(now.questions)
     }
   }
@@ -266,8 +267,9 @@ export function QuestionPanel({
   if (alertLine === '' && first !== 'out' && first !== 'over') {
     alertLine = whyNot(first, NOT_LOADED)
   } else if (alertLine === '' && last?.answer === null && !running && !asking) {
-    // Not while the next is being sent, or it would be heard as that one's failure.
-    // The backend names why; without that, the fault is its own.
+    // Not while the next question is being sent, or this would be heard as the failure
+    // of that one. The backend says why a question failed. Where it does not, the fault
+    // is the backend's own.
     alertLine = failureSentence(last.failure ?? 'unexpected', provider)
   }
 
@@ -281,7 +283,7 @@ export function QuestionPanel({
         nothing of the one before.
       </p>
       <p>
-        {isSentOnYourKey(provider)} your question and what is read to answer it:
+        {sentOnYourKey(provider)} your question and what is read to answer it:
         your leads and their postings, your profile, and the jobs you marked,
         with your reasons and updates. Your resume is not sent.
       </p>
@@ -340,7 +342,6 @@ export function QuestionPanel({
   )
 }
 
-/** The last question, the job it was about, and its answer once there is one. */
 function LastAsked({ last: { question, about, answer } }: { last: LastQuestion }) {
   return (
     <>
@@ -370,7 +371,6 @@ function LastAsked({ last: { question, about, answer } }: { last: LastQuestion }
   )
 }
 
-/** A lead in the middle of a sentence, linked as in the list of leads. */
 function LeadInWords({ lead }: { lead: NamedLead }) {
   return (
     <>

@@ -8,8 +8,6 @@ import { comeBack, marksService, settle } from '../../test/marksService.ts'
 import { dayText } from '../wording/dayText.ts'
 import { MarksPanel } from './MarksPanel.tsx'
 
-// Clerk replaced by a stand-in that hands out a session token, so no test
-// reaches Clerk's servers.
 vi.mock('@clerk/react', () => {
   const getToken = () => Promise.resolve('header.payload.signature')
   return { useAuth: () => ({ isLoaded: true, isSignedIn: true, getToken }) }

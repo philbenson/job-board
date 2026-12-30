@@ -6,7 +6,6 @@ import { useRemoveFocus } from './useRemoveFocus.ts'
 
 type TextListEditorProps = {
   items: readonly string[]
-  /** The list after an Add or a Remove; never called while held. */
   onChange: (next: string[]) => void
   /**
    * What an Add came to, for the part's notice line: why it was refused or, after
@@ -14,33 +13,31 @@ type TextListEditorProps = {
    */
   onNotice: (notice: string) => void
   held: boolean
-  /** The input's label, "Add a nearby title". */
+  /** "Add a nearby title". */
   inputLabel: string
-  /** The list's name, "Your nearby titles". */
+  /** "Your nearby titles". */
   listLabel: string
-  /** One item, as a sentence starts: "A nearby title". */
+  /** As a sentence starts: "A nearby title". */
   oneNoun: string
-  /** One item as its Add names it, after the word: "nearby title". */
+  /** As its Add names it: "nearby title". */
   itemNoun: string
-  /** Many items, as a sentence goes on: "nearby titles". */
+  /** As a sentence goes on: "nearby titles". */
   pluralNoun: string
   cap: number
   maxLength: number
-  /** What an empty list says; nothing when not given. */
   emptyText?: string
-  /** The id of a condition the input is read with, when the list has one. */
+  /** The id of a condition the input is read with. */
   describedBy?: string
 }
 
 /**
- * A list of texts: each shown as text with a Remove named for it, then an
- * input and Add. An Add is refused, with a notice, for a blank input, a text
- * past the longest length, a repeat within the list, or a list at its cap. One
- * that works says so, since the list grows where a screen reader is not reading.
+ * A list of texts: each with a Remove named for it, then an input and Add. An Add is
+ * refused, with a notice, for a blank input, a text past the longest length, a repeat
+ * within the list, or a list at its cap. One that works says so, since the list grows
+ * where a screen reader is not reading.
  *
- * While held, every control keeps focus but changes nothing: they are held
- * with aria-disabled and guarded handlers rather than disabled, which would
- * drop keyboard focus to the page.
+ * While held, every control keeps focus but changes nothing: it has aria-disabled and a
+ * guarded handler, as disabled would drop keyboard focus to the page.
  */
 export function TextListEditor({
   items,
@@ -62,10 +59,7 @@ export function TextListEditor({
   const inputId = useId()
   useUnadded(composed(draft) === '' ? null : inputLabel)
 
-  /**
-   * Removes `item` and moves focus to the next item's Remove button, else
-   * the one before, else the input, so a keyboard stays where it was working.
-   */
+  /** Focus goes to the next item's Remove button, else the one before, else the input. */
   function remove(item: string): void {
     if (held) {
       return
@@ -146,7 +140,8 @@ export function TextListEditor({
             }
           }}
         />{' '}
-        {/* Named for its item, after the word it shows, as each part's Save. */}
+        {/* Named for its item, after the word it shows, for the reasons `ProfilePart`
+            gives. */}
         <button type="submit" aria-disabled={held}>
           Add{' '}
           <span className="visually-hidden">{itemNoun}</span>

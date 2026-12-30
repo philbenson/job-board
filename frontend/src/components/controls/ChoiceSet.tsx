@@ -4,15 +4,11 @@ type ChoiceSetProps<Value extends string> = {
   legend: string
   choices: readonly Choice<Value>[]
   selected: readonly Value[]
-  /** The choices ticked after a change; never called while held. */
   onChange: (next: Value[]) => void
   held: boolean
 }
 
-/**
- * A set of check boxes in a fieldset, one per choice, each labelled by its
- * words. A choice ticked is added at the end; one unticked is dropped.
- */
+/** A check box for each choice. One ticked goes to the end of `selected`. */
 export function ChoiceSet<Value extends string>({
   legend,
   choices,

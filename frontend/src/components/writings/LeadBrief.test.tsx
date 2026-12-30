@@ -21,8 +21,6 @@ import { briefAsText } from './briefText.ts'
 import { LeadBrief } from './LeadBrief.tsx'
 import { useBriefs } from './useBriefs.ts'
 
-// Clerk replaced by a stand-in that hands out a session token, so no test
-// reaches Clerk's servers.
 const clerk = vi.hoisted(() => ({
   getToken: vi.fn<() => Promise<string | null>>(),
 }))
@@ -78,7 +76,6 @@ function mount(leads: ListedLead[] = [HARBOUR], provider: ModelProvider | null =
   return {
     onEnded,
     unmount,
-    /** The list read again, with these leads on it. */
     list: (now: ListedLead[]) => {
       rerender(<List leads={now} provider={provider} onEnded={onEnded} />)
     },

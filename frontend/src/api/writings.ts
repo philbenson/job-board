@@ -5,18 +5,19 @@ import { refusalIn } from './refusals.ts'
 import { type GetToken, type Outcome, type Refused, request } from './request.ts'
 import type { components, paths } from './schema.ts'
 
-/** How any one kind of thing written about a job stands, besides what was written. */
+/** How anything a model writes about a job stands, besides what was written. */
 export type WritingStanding = Omit<components['schemas']['BriefOfJob'], 'brief'>
 
-/** What asking how it stands came to, or asking for a change that is answered with that. */
+/** Refused when the job is not rated for the person, or the service will not. */
 export type Read<Of> = Outcome<{ stands: Of } | Refused>
 
-/** What throwing one away came to; refused, it is not the one that stands. */
+/** Refused when the one named is not the one that stands, which is left as it is. */
 export type ThrownAway = Outcome<'thrown-away' | Refused>
 
 const NOT_RATED = 'This job is no longer among those rated for you.'
 
 export const isCount = wholeFrom(0, Number.MAX_SAFE_INTEGER)
+/** A whole number from 1. */
 export const isNumber = wholeFrom(1, Number.MAX_SAFE_INTEGER)
 
 export const listOf =
@@ -27,8 +28,6 @@ export const listOf =
 export const STANDING_FIELDS: Record<keyof WritingStanding, Check> = {
   running: isYesOrNo,
   last_asked: orNull(isNumber),
-  // One this page does not know means it is older than the service, and only a
-  // reload brings the newer, so the whole body reads as "page-too-old".
   failure: orNull(isFailureCode),
   left: isCount,
   a_day: isCount,
@@ -39,21 +38,20 @@ type Brief = paths['/leads/{posting_id}/brief']
 type Resume = paths['/leads/{posting_id}/resume']
 type ResumeText = paths['/leads/{posting_id}/resume/text']
 
-/** What each request that is answered with how it stands says when it did as asked. */
+/** The status that says a request did as it was asked. */
 const DONE = {
   GET: 200 satisfies keyof Brief['get']['responses'] & keyof Resume['get']['responses'],
   POST: 202 satisfies keyof Brief['post']['responses'] & keyof Resume['post']['responses'],
   PUT: 200 satisfies keyof ResumeText['put']['responses'],
 }
 
-/** What a route answers when there is none any more, whether or not there was. */
+/** The status that says there is none any more, whether or not there was. */
 const THROWN_AWAY: keyof Brief['delete']['responses'] & keyof Resume['delete']['responses'] = 204
 
 /**
- * Asks a route of a job, named from the posting's number on, that is answered
- * with how things stand. A change comes back as it runs: the route starts a
- * task and does not wait for the model. Refused when the job is not rated for
- * the person or the service will not.
+ * Asks how something written about a job stands, or for a change to it. `path` is what
+ * follows `/leads/`, from the posting's number on. The answer to asking for one to be
+ * written comes while the model is still at work: the route does not wait for it.
  */
 export function askHowItStands<Of extends WritingStanding>(
   getToken: GetToken,
@@ -76,11 +74,7 @@ export function askHowItStands<Of extends WritingStanding>(
   })
 }
 
-/**
- * Asks a route of a job to throw away the one its path names, which is safe to
- * ask for twice. Refused when that is not the one that stands, which is left as
- * it is.
- */
+/** Throws away the one that `path` names, which is safe to ask for twice. */
 export function askToThrowAway(
   getToken: GetToken,
   path: string,

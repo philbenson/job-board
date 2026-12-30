@@ -8,15 +8,14 @@ import { whenVisible } from './whenVisible.ts'
 /** Some of a list, from its start, and how many it holds in all. */
 export type Page<Item> = { items: Item[]; total: number }
 
-/** How much of a list is shown. */
 export function countText({ items, total }: Page<unknown>): string {
   return `Showing ${grouped(items.length)} of ${grouped(total)}`
 }
 
 /**
- * What to say once the next page has joined the list. `onMore` is whether "Show
- * more" held focus: nothing is said if so once all are shown, since the button has
- * then gone and focus is on the count, which is read out.
+ * What to say once the next page has joined the list. When all are shown and "Show
+ * more" held focus (`onMore`), that is nothing: the button has gone, and focus is on
+ * the count, which a screen reader reads out.
  */
 export function shownMore(list: Page<unknown>, onMore: boolean): string {
   return onMore && list.items.length >= list.total ? '' : countText(list)
@@ -30,13 +29,9 @@ export type ReadPage<Item, Query> = (
   query: Query,
 ) => Promise<Outcome<Page<Item> | Refused>>
 
-/** Why the newest read showed nothing, and what it was a read of. */
 export type ReadFailure = { of: 'list' | 'more' | 'search'; why: NoAnswer | Refused }
 
-/**
- * What the person is waiting on: the first load, a read they asked for with
- * Retry, the next page, or a search. A refresh of the page's own keeps quiet.
- */
+/** What the person is waiting on. A refresh of the page's own keeps quiet. */
 export type Reading = 'first' | 'retry' | 'more' | 'search' | null
 
 /**
@@ -51,38 +46,36 @@ export type PageRefs = {
 }
 
 /**
- * A list read a page at a time: on mount, again each time the page comes back
- * into view or `changes` does, its next page when asked, and what another
- * query finds when searched. A list already shown stays until a new one
- * replaces it, so a refresh that fails keeps it, and after a search that fails
- * the list is still the one that was there, for reads that follow too.
+ * A list read a page at a time: on mount, again each time the page comes back into view
+ * or `changes` does, its next page when asked, and what another query finds when
+ * searched. A list already shown stays until a new one replaces it, and after a search
+ * that fails it is still the one there for the reads that follow.
  *
- * Invariant: only the newest read is ever shown. A read gives up the one
- * before it, and a refresh reads as many pages as are shown, and the one being
- * waited on, so it never shortens the list under the person.
+ * Only the newest read is ever shown. A refresh reads as many pages as are shown, and
+ * the one being waited on, so it never shortens the list under the person.
  *
- * The next page joins the list only while that list is the service's, as far as
- * this can tell. After a refresh that failed or was given up, or a change the
- * caller tells of, the whole list is read again instead: what was added at its
- * start would be missing, and what was taken off it would stay. So it is, once,
- * when a page shows that the list changed since the page before it, by counting
- * another total or by repeating an item: another can have moved the other way,
- * and be on neither. When it changes under that reading too, what came is shown,
- * and the next page asked for reads the whole list.
+ * The next page joins the list only while the list shown is still the service's, as far
+ * as this can tell. After a refresh that failed or was given up, or a change the caller
+ * tells of, the whole list is read again instead: what was added at its start would be
+ * missing, and what was taken off it would stay. The whole list is also read again,
+ * once, when a page shows that the list changed since the page before it, by another
+ * total or by an item of that page: some other item may then have moved the other way,
+ * and be on neither page. When the list changes under that reading too, what came is
+ * shown, and the next page asked for reads the whole list.
  *
- * An item whose form holds words not sent yet would leave with them once others
- * moved it past the pages shown. So a refresh reads on until it has every item
- * the panel tells of through `hold`, and the pages up to it are shown. One it does
- * not find may have moved to a page already read, as one item left the list and another
- * joined it, which no total shows: so the list is read once more. One that this does
- * not find either goes, its words with it, and makes the list no longer. Past the pages
- * shown a reading asks for no more items than the list had as it began, and stops at a
- * page that adds none: a list that changes meanwhile might otherwise be read without end.
+ * An item whose form holds words not sent yet has to stay on the page, or the words are
+ * gone. Other items may move it past the pages shown, so a refresh reads on until it
+ * has every item that the panel named through `hold`, and shows the pages up to the
+ * last of them. An item it does not find may have moved to a page already read, as one
+ * item left the list and another joined it, which no total shows. The list is then read
+ * once more. An item that this does not find either leaves the page with its words, and
+ * no further page is shown for it. Past the pages shown, a reading asks for no more
+ * items than the list had as it began, and stops at a page that adds none: a list that
+ * changes meanwhile might otherwise be read without end.
  *
- * `readPage`, `keyOf` and `onList` must keep their identity between renders.
- * `onList` is called with each list as it is shown, for the state a panel keeps
- * of the one before, and told what the person was waiting on and whether "Show
- * more" held focus.
+ * `readPage`, `keyOf` and `onList` must keep their identity between renders. `onList`
+ * is called with each list as it is shown, and told what the person was waiting on and
+ * whether "Show more" held focus.
  */
 export function useListPages<Item, Query>(
   readPage: ReadPage<Item, Query>,
@@ -98,10 +91,11 @@ export function useListPages<Item, Query>(
   const [failure, setFailure] = useState<ReadFailure | null>(null)
   // Whether a read is under way, one that `reading` keeps quiet about too.
   const [isRead, setIsRead] = useState(true)
-  // The read under way, if any is.
   const newest = useRef<AbortController | null>(null)
   // `reading`, for a read to look at when it ends.
   const waitedOn = useRef<Reading>('first')
+  // The query of the list shown and how many of its pages are, then those of the list
+  // asked for. No control or item that is held is meant.
   const held = useRef({ query: firstQuery, pages: 0 })
   const wanted = useRef({ query: firstQuery, pages: 1 })
   // Whether the service's list may be another than the one shown.
@@ -123,6 +117,7 @@ export function useListPages<Item, Query>(
       const askPage = (offset: number) =>
         readPage(getToken, offset, controller.signal, query)
       const toRead = start === null ? pages : pages - held.current.pages
+      // A search looks for no item that holds words: the person asked for another list.
       const kept = start === null && waitedOn.current !== 'search' ? holding.current : null
       void readOn(start, toRead, keyOf, askPage, kept).then((found) => {
         // An aborted read has been replaced by a newer one, or the list has gone.
@@ -193,13 +188,13 @@ export function useListPages<Item, Query>(
     }
   }
 
-  /** Shows the first page of what `query` finds, in place of any read under way. */
+  /** In place of any read under way. */
   const search = (query: Query): void => {
     wanted.current = { query, pages: 1 }
     ask('search', null)
   }
 
-  /** Reads the list again on the panel's own account, as when the page comes back into view. */
+  /** For a reading on the panel's own account, as when the page comes back into view. */
   const refresh = (): void => {
     read(null)
   }
@@ -280,12 +275,12 @@ export function useListPages<Item, Query>(
 }
 
 /**
- * `start`, or nothing, with the next `pages` pages after it, or with as many as
- * there are, and with those after them up to the last that holds an item of
- * `kept`, looked for as far as `useListPages` says. An item a page repeats is held
- * once. `moved` is whether a page showed that the list had changed since the one
- * before it, `missed` whether an item of `kept` was on none, and `pages` how many the
- * list was made of.
+ * Resolves to the list of `start`, or an empty one, with the next `pages` pages after
+ * it, or as many as there are. The pages after those join it too, up to the last that
+ * holds an item of `kept`, which is looked for as far as `useListPages` says. An item
+ * that a page repeats is in the list once. `moved` is whether a page showed that the
+ * list had changed since the one before it, `missed` whether an item of `kept` was on
+ * none, and `pages` how many the list was made of.
  */
 async function readOn<Item>(
   start: Page<Item> | null,

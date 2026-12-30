@@ -8,7 +8,6 @@ import { scoreFacts } from './scoreText.ts'
 import { SourceCredit } from './SourceCredit.tsx'
 import { isWebAddress } from './webAddress.ts'
 
-/** A lead's title, linked to its posting where its address is one a browser may open. */
 export function LeadLink({ lead }: { lead: { title: string; url: string } }) {
   return isWebAddress(lead.url) ? (
     <a href={lead.url} target="_blank" rel="noopener noreferrer">
@@ -19,11 +18,7 @@ export function LeadLink({ lead }: { lead: { title: string; url: string } }) {
   )
 }
 
-/**
- * What a lead's job is: its title, linked to its posting, its company and its
- * place. The title is a heading of `level`, under the one over its list, and
- * can be given focus, by `jobHeading`.
- */
+/** The title can be given focus, by `jobHeading`. */
 export function LeadName({ lead, level: Heading = 'h3' }: { lead: Lead; level?: 'h3' | 'h4' }) {
   return (
     <>
@@ -41,9 +36,9 @@ export function LeadName({ lead, level: Heading = 'h3' }: { lead: Lead; level?: 
 }
 
 /**
- * How a lead was rated, and what its posting states. A rating made before the
- * details were asked for has none of them, and a posting may state no pay or
- * workplace, so each shows only when there is one.
+ * How a lead was rated, and what its posting states. A rating made before the details
+ * were asked for has none of them, and a posting may state no pay or workplace, so each
+ * shows only when there is one.
  */
 export function LeadRating({ lead }: { lead: Lead }) {
   return (
@@ -76,9 +71,8 @@ export function LeadRating({ lead }: { lead: Lead }) {
 }
 
 /**
- * A list under its own name, which is shown and is the list's own name too, so
- * a screen reader tells a lead's matches from its gaps. Nothing to list shows
- * nothing.
+ * A list whose name is shown and is the list's own too, so a screen reader tells a
+ * lead's matches from its gaps.
  */
 function NamedLines({ name, lines }: { name: string; lines: string[] | null }) {
   const nameId = useId()
@@ -98,7 +92,6 @@ function NamedLines({ name, lines }: { name: string; lines: string[] | null }) {
   )
 }
 
-/** The pay a posting states, or false when it states none. */
 function postedPayWords(low: number | null, high: number | null): string | false {
   if (low !== null && high !== null) {
     return low === high

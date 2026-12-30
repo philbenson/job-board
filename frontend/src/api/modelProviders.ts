@@ -6,10 +6,8 @@ import type { paths } from './schema.ts'
 export type ModelProvidersBody =
   paths['/model-providers']['get']['responses'][200]['content']['application/json']
 
-/** One of them: its own pages, the model asked, and about what a key of it is billed. */
 export type ModelProvider = ModelProvidersBody['providers'][number]
 
-/** The name the service knows a provider by. */
 export type ProviderCode = ModelProvider['code']
 
 /** Whole US cents, estimates all. */
@@ -17,7 +15,6 @@ export type LikelyCosts = ModelProvider['costs']
 
 type ProvidersPage = ModelProvider['keys_page']
 
-// Keyed by code, so one the backend adds fails the type check here.
 const CODES: Record<ProviderCode, true> = { anthropic: true, openai: true, google: true }
 
 const isCents = wholeFrom(0, Number.MAX_SAFE_INTEGER)
@@ -62,16 +59,11 @@ const OFFERED_FIELDS: Record<keyof ModelProvidersBody, Check> = {
   tailored_resumes_a_day: isCount,
 }
 
-/** Whether a value is the code of a provider this page knows. */
 export function isProviderCode(value: unknown): value is ProviderCode {
-  // One of the record's own keys, never one every object inherits.
   return typeof value === 'string' && Object.hasOwn(CODES, value)
 }
 
-/**
- * The providers a person can choose between. An answer that lacks one this page
- * knows is outside the contract.
- */
+/** An answer that lacks a provider this page knows is outside the contract. */
 export function readModelProviders(
   getToken: GetToken,
   signal: AbortSignal,

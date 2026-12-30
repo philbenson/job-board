@@ -18,8 +18,6 @@ import { failureSentence } from '../wording/modelFailures.ts'
 import { timeText } from '../wording/timeText.ts'
 import { QuestionPanel } from './QuestionPanel.tsx'
 
-// Clerk replaced by a stand-in that hands out a session token, so no test
-// reaches Clerk's servers.
 const clerk = vi.hoisted(() => ({
   getToken: vi.fn<() => Promise<string | null>>(),
 }))
@@ -72,7 +70,6 @@ function Held({ job, onEnded }: { job: Lead | null; onEnded: () => void }) {
   )
 }
 
-/** Puts the panel on the page, and waits for its first read to be answered. */
 async function mount(job: Lead | null = null) {
   const onEnded = vi.fn<() => void>()
   render(<Held job={job} onEnded={onEnded} />)
@@ -91,7 +88,6 @@ const lost = () => questionsAnswer(500, { detail: 'Internal Server Error' })
 const box = () => screen.getByLabelText('Your question')
 const button = (name: string) => screen.getByRole('button', { name })
 
-/** Writes a question and presses Ask, then waits for the reply. */
 async function ask(question: string) {
   fireEvent.change(box(), { target: { value: question } })
   button('Ask').focus()

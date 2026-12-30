@@ -7,8 +7,7 @@ import { PairsEditor } from './PairsEditor.tsx'
 
 type Office = { city: string; days_a_week: number }
 
-// The editor as the places part uses it, with a cap of two to keep the
-// fixture short.
+// The editor as the places part uses it, with a cap of two.
 function Offices({
   initial,
   held = false,
@@ -16,7 +15,7 @@ function Offices({
 }: {
   initial: Office[]
   held?: boolean
-  // Days typed as a number rather than chosen, to show a pair refused.
+  // Days typed as a number, to show a pair refused.
   typedDays?: boolean
 }) {
   const [offices, setOffices] = useState(initial)

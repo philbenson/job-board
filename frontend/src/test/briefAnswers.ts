@@ -4,7 +4,7 @@ import { type Others, type Stands, stubWritingRoutes } from './writingService.ts
 
 export { thrownAway } from './writingService.ts'
 
-/** No brief about the job yet, with any field replaced. One it is given is the last asked for. */
+/** No brief about the job yet. One it is given is the last asked for. */
 export function briefOfJobWith(fields: Stands<BriefOfJob> = {}): BriefOfJob {
   return {
     brief: null,
@@ -18,7 +18,6 @@ export function briefOfJobWith(fields: Stands<BriefOfJob> = {}): BriefOfJob {
   }
 }
 
-/** A brief with one line of each kind, with any field replaced. */
 export function writtenBriefWith(fields: Partial<WrittenBrief> = {}): WrittenBrief {
   return {
     id: 12,
@@ -50,7 +49,7 @@ export function briefAnswer(
 
 const BRIEF_ROUTE = /^\/api\/leads\/\d+\/brief(\?brief=\d+)?$/
 
-/** Stands in for the three routes of a brief, as stubWritingRoutes says. */
+/** Stands in for the three routes of a brief, as `stubWritingRoutes` says. */
 export function stubBriefService({
   read = [],
   write = [],

@@ -53,32 +53,27 @@ const PARTS: readonly { part: Part; label: string; counts: string }[] = [
 /** The weights as typed, which need not be numbers yet. */
 type Typed = Record<Part, string>
 
-// What the panel is waiting on; a retry is a read the person asked for.
 type Busy = 'loading' | 'retrying' | 'saving' | null
 
 /**
- * How much each part counts when the signed-in person's leads are put in
- * order: four weights, each with its share of their total, so they need not
- * add to 100.
+ * How much each part counts when the signed-in person's leads are put in order: a
+ * weight for each, with its share of their total, so they need not add to 100.
  *
- * The weights are read again each time the page comes back into view, as the
- * leads are, because another tab may have saved others. That happens quietly,
- * and never while a weight on the page is unsaved or a save is out: an edit or
- * a save abandons such a read, so no answer replaces an edit or undoes a save.
+ * The weights are read again each time the page comes back into view, because another
+ * tab may have saved others. That happens quietly, and never while a weight on the page
+ * is unsaved or a save is out: an edit or a save abandons such a read, so no answer
+ * replaces an edit or undoes a save.
  *
- * A failed or refused save keeps what was typed, and one that had no answer is
- * looked up before anything is said of it. "Use the defaults" only fills
- * the inputs in: the leads keep their order until Save. `onSaved` is called
- * after each save, and after one that may have been made or may still be, for the
- * page to have the leads read again.
+ * A failed or refused save keeps what was typed, and one that had no answer is looked
+ * up before anything is said of it. "Use the defaults" only fills the inputs in: the
+ * leads keep their order until Save. `onSaved` is called after each save, and after one
+ * that may have been made or may still be, for the page to have the leads read again.
  *
- * The status and alert lines stay on the page, and the controls are held with
- * aria-disabled and stay focused, as in the leads panel. Retry leaves the page
- * once the weights load, and focus goes to the heading.
+ * The status and alert lines stay on the page, and the controls are held and stay
+ * focused, as in the leads panel.
  */
 export function LeadWeightsPanel({ onSaved }: { onSaved?: () => void }) {
   const { getToken } = useAuth()
-  // Null until the weights have loaded.
   const [typed, setTyped] = useState<Typed | null>(null)
   // The weights as last read or saved, to tell an unsaved edit by.
   const [stored, setStored] = useState<Weights | null>(null)
@@ -89,11 +84,10 @@ export function LeadWeightsPanel({ onSaved }: { onSaved?: () => void }) {
   const [busy, setBusy] = useState<Busy>('loading')
   const [status, setStatus] = useState(LOADING)
   const [problem, setProblem] = useStatusLine()
-  // Bumped by Retry, to run the loading effect again.
   const [attempt, setAttempt] = useState(0)
   const heading = useRef<HTMLHeadingElement>(null)
   const retryButton = useRef<HTMLButtonElement>(null)
-  // Aborted when the panel goes, so a save's answer reaches nothing that has gone.
+  // Aborted when the panel goes, so no answer lands on a panel that has gone.
   const lifetime = useRef<AbortController | null>(null)
 
   const held = busy !== null
@@ -103,7 +97,7 @@ export function LeadWeightsPanel({ onSaved }: { onSaved?: () => void }) {
     PARTS.some(({ part }) => typed[part] !== String(stored[part]))
   useAskBeforeLeaving(unsaved)
 
-  // What the lines say is about the weights before these.
+  // The lines are cleared, since what they say is about the weights before these.
   const show = useCallback(({ weights, defaults }: LeadWeightsBody): void => {
     setTyped(typedFrom(weights))
     setStored(weights)
@@ -111,8 +105,7 @@ export function LeadWeightsPanel({ onSaved }: { onSaved?: () => void }) {
     setDefaults(defaults)
     setStatus('')
     setProblem('')
-    // Retry leaves the page with this answer. The heading stays, so it can
-    // take focus now, before Retry goes.
+    // The heading stays, so it can take focus now, before Retry goes.
     if (retryButton.current !== null && document.activeElement === retryButton.current) {
       heading.current?.focus()
     }
@@ -171,7 +164,7 @@ export function LeadWeightsPanel({ onSaved }: { onSaved?: () => void }) {
     setAttempt((count) => count + 1)
   }
 
-  // What the lines say is about the weights before this edit.
+  // The lines are cleared, since what they say is about the weights before this edit.
   function edit(next: Typed, words = ''): void {
     setTyped(next)
     setStatus(words)
@@ -284,7 +277,7 @@ function typedFrom({ fit, newness, pay, place }: Weights): Typed {
   return { fit: String(fit), newness: String(newness), pay: String(pay), place: String(place) }
 }
 
-/** The weights typed, or what the first that cannot be one must be. */
+/** The weights typed, or a sentence that says what the first wrong one must be. */
 function weightsFrom(typed: Typed): Weights | string {
   const weights: Weights = { fit: 0, newness: 0, pay: 0, place: 0 }
   for (const { part, label } of PARTS) {
@@ -297,7 +290,10 @@ function weightsFrom(typed: Typed): Weights | string {
   return weights
 }
 
-/** One part's share of the total, or nothing while the weights have none to share. */
+/**
+ * One part's share of the total, or nothing while the total is zero or a weight typed
+ * is not one.
+ */
 function shareWords(typed: Typed, part: Part): string {
   const weights = weightsFrom(typed)
   if (typeof weights === 'string') {

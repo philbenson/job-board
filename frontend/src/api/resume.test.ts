@@ -16,7 +16,6 @@ const HELD = {
   resume: { size_bytes: 2064, uploaded_at: UPLOADED_AT },
 } satisfies ResumeBody
 const NONE = { resume: null } satisfies ResumeBody
-// What an upload answers, typed by the upload's own answer.
 const RECORDED = {
   resume: { size_bytes: 2064, uploaded_at: UPLOADED_AT },
 } satisfies UploadedBody
@@ -30,12 +29,11 @@ const DATA_DELETED = {
 
 const A_PDF = new Blob(['%PDF-1.7\n%%EOF\n'], { type: 'application/pdf' })
 
-// A body the contract allows, typed so it changes when the backend's does.
 function answer(status: number, body: ResumeBody | UploadedBody | UploadRefusalBody): Response {
   return answerText(status, JSON.stringify(body))
 }
 
-// A body outside the contract, written out on purpose.
+// For a body outside the contract.
 function answerText(status: number, text: string): Response {
   return new Response(text, {
     status,
@@ -48,7 +46,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-// The answers that every function here reads alike, whichever route gave them.
+// The answers that every function here reads alike.
 const FAILURES = [
   ['a 503 saying something else', () => answerText(503, '{"detail": "down"}')],
   ['a 503 that does not parse', () => answerText(503, 'Service Unavailable')],

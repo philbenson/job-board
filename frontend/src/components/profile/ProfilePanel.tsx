@@ -26,23 +26,20 @@ const NOT_REFRESHED =
   'Could not load the interviewer’s latest saves. Reload the page to see them; that loses anything not yet saved on the page.'
 
 /**
- * The signed-in person's profile: loads it once on mount, then shows each
- * section as its own part, with its own editors and its own Save. Parts save
+ * The signed-in person's profile, each section a part with its own Save. Parts save
  * apart, so one part's save never holds or changes another.
  *
- * `saves` counts the interviewer's saves the page has heard of. Each new
- * count reads the profile again, and so does each return of the page into
- * view, a newer read aborting an older. A read hands every part its section
- * as now stored with the read's number, counted when it was sent, for the
- * part to take or, when it holds unsaved edits or the read was sent before its
- * last save answered, to leave. A part with a save out settles which once that
- * save has answered.
+ * `saves` counts the interviewer's saves the page has heard of. Each new count reads
+ * the profile again, and so does each return of the page into view, a newer read
+ * aborting an older. A read hands every part its section as now stored, with the read's
+ * number, counted when it was sent. The part takes the section, unless it holds unsaved
+ * edits or the read was sent before its last save answered. A part with a save out
+ * decides once that save has answered.
  *
- * A save replaces its whole section, so without the read on return a page
- * left open would save an old list over one saved elsewhere since. Two pages
- * in view at once, or a save pressed before this read has answered, can still
- * replace a newer list, since the service takes the last save without asking
- * what it replaces.
+ * A save replaces its whole section, so without the read on return a page left open
+ * would save an old list over one saved elsewhere since. Two pages in view at once, or
+ * a save pressed before this read has answered, can still replace a newer list, since
+ * the service takes the last save without asking what it replaces.
  */
 export function ProfilePanel({ saves = 0 }: { saves?: number }) {
   const { getToken } = useAuth()
@@ -56,7 +53,6 @@ export function ProfilePanel({ saves = 0 }: { saves?: number }) {
   const reads: ProfileReads = useMemo(() => ({ version, newestSent }), [version, newestSent])
   // Whether the newest read failed with a save of the interviewer's unshown.
   const [missed, setMissed] = useState(false)
-  // The read in flight, first or later; a newer one aborts it.
   const reading = useRef<AbortController | null>(null)
   const seenSaves = useRef(saves)
   // Whether the interviewer has saved since the last read that answered. A
@@ -67,8 +63,7 @@ export function ProfilePanel({ saves = 0 }: { saves?: number }) {
     const controller = new AbortController()
     reading.current = controller
     void fetchProfile(getToken, controller.signal).then((read) => {
-      // An aborted load belongs to an effect that has been cleaned up; see
-      // ServiceStatus for why its answer must not be shown.
+      // An aborted load is not shown, for the reason ServiceStatus gives.
       if (read === 'aborted') {
         return
       }
@@ -120,7 +115,7 @@ export function ProfilePanel({ saves = 0 }: { saves?: number }) {
   return (
     <section aria-labelledby={PAGE_PARTS.profile.id}>
       <PartHeading part={PAGE_PARTS.profile} />
-      {/* Stays on the page, changing its words, which a screen reader announces. */}
+      {/* Always on the page, for the reason `StatusLine` gives. */}
       <p role="status">
         {loading.kind === 'loading'
           ? 'Loading your profile…'

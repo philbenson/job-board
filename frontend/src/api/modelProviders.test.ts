@@ -77,6 +77,6 @@ it('finds a provider by its code, and knows the codes from anything else', () =>
   expect(providerOf(OFFERED, 'google')).toBe(GOOGLE)
 
   expect(['anthropic', 'openai', 'google'].every(isProviderCode)).toBe(true)
-  // `toString` is a name every object answers to.
+  // Every object has a `toString`.
   expect(['other', 'toString', '', null, 3].some(isProviderCode)).toBe(false)
 })

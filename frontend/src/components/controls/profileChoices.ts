@@ -8,12 +8,14 @@ import {
 /** A value a control sends, with the words it shows for it. */
 export type Choice<Value extends string> = readonly [Value, string]
 
-/** Every state the backend takes, by name, in the order of the names. */
 export const STATE_CHOICES: readonly Choice<StateCode>[] = (
   Object.entries(STATE_NAMES) as [StateCode, string][]
 ).toSorted(([, one], [, other]) => one.localeCompare(other, 'en'))
 
-/** Days a week in an office, from one to the backend's full week on site. */
+/**
+ * Days a week in an office, from one to the `DAYS_ON_SITE` of profileLimits.ts. No test
+ * holds this list to that limit.
+ */
 export const DAY_CHOICES: readonly Choice<string>[] = [
   ['1', '1'],
   ['2', '2'],
@@ -22,7 +24,7 @@ export const DAY_CHOICES: readonly Choice<string>[] = [
   ['5', '5 (on site)'],
 ]
 
-/** Every company size the backend takes, smallest first. */
+/** Smallest first. */
 export const SIZE_CHOICES: readonly Choice<CompanySize>[] = Object.entries(
   COMPANY_SIZE_NAMES,
 ) as [CompanySize, string][]

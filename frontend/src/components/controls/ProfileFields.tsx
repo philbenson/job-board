@@ -1,9 +1,9 @@
 import { useId } from 'react'
 import type { Choice } from './profileChoices.ts'
 
-// The single fields of a part. Each is held like the lists: aria-disabled
-// and a guarded handler, never disabled, which would drop keyboard focus. A
-// held box or list is drawn again from its value, unchanged.
+// Each field is held like the lists: aria-disabled and a guarded handler, never
+// disabled, which would drop keyboard focus. A held box or list is drawn again from its
+// value, unchanged.
 
 type FieldProps<Value> = {
   label: string
@@ -11,7 +11,6 @@ type FieldProps<Value> = {
   onChange: (next: Value) => void
 }
 
-/** A yes-or-no, as a check box. */
 export function YesNoField({
   label,
   checked,
@@ -36,9 +35,9 @@ export function YesNoField({
 }
 
 /**
- * A whole number, typed as text that may hold commas: a number input would
- * refuse the commas, and the page says itself what is not a whole number. A
- * note, when there is one, shows under the input and describes it.
+ * A whole number, typed as text that may hold commas: a number input would refuse them,
+ * and the page says itself what is not a whole number. The note shows under the input
+ * and describes it.
  */
 export function WholeNumberField({
   label,
@@ -76,7 +75,6 @@ export function WholeNumberField({
   )
 }
 
-/** One of a few choices, as a select. */
 export function ChoiceField({
   label,
   options,

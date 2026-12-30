@@ -32,9 +32,9 @@ import { DeleteMyDataPanel } from './DeleteMyDataPanel.tsx'
 import { BackToTop, PageLinks } from './PageLinks.tsx'
 
 /**
- * Clerk's sign-in button when signed out, and the signed-in page when signed
- * in. Until Clerk has loaded neither shows, so the area says it is loading, or
- * that Clerk could not load, rather than standing empty.
+ * Clerk's sign-in button, or the signed-in page. Until Clerk has loaded neither shows,
+ * so the area says that it is loading, or that it could not load, rather than standing
+ * empty.
  */
 export function Account() {
   return (
@@ -64,16 +64,15 @@ export function Account() {
 type Stage = 'here' | 'deleting' | 'deleted'
 
 /**
- * Clerk's user button, the panels, and last the one that deletes what they
- * show. The panels are on the page only while the data is there: the service
- * makes a person's row at the first request that names them, so one panel
- * reading itself again, on a timer or on coming back into view, would bring
- * back an empty row just after the deletion. They go when it is asked for, not
- * when it is done, since the answer comes after the row has gone. A person who
- * keeps their data after a failure, or starts again, gets them anew.
+ * Clerk's user button, the panels, and last the one that deletes what they show. The
+ * panels go when the deletion is asked for, not when it is answered, since the person's
+ * row has gone by then: the service makes that row at the first request that names
+ * them, so one panel reading itself again, on a timer or on coming back into view,
+ * would bring back an empty one. A person who keeps their data after a failure, or
+ * starts again, gets the panels anew.
  *
- * It holds whose key is saved, by the last the key's panel said of it, since the
- * words on a deletion name it after that panel has gone.
+ * It holds whose key is saved, by the last the key's panel said of it, since the words
+ * on a deletion name it after that panel has gone.
  */
 function SignedIn() {
   const [stage, setStage] = useState<Stage>('here')
@@ -116,30 +115,24 @@ function SignedIn() {
 }
 
 /**
- * What the backend made of the sign-in and a link to each part, then the parts:
- * the person's model key, what it was used for, their resume, the interview
- * beside their profile, the weights their leads are ranked by, the leads, the box
- * to ask about them, the jobs they applied to and passed on, the jobs they added
- * by link, and what their filters dropped. From the leads down each part can be
- * long, and ends with a link back to the first links.
+ * From the leads down each part can be long, and ends with a link back to the links at
+ * the start.
  *
  * A panel that changes what another shows reports it here. The page counts those
- * reports, and the other panel reads itself again for each new count, so what it
- * says stays current without a reload.
+ * reports, and the other panel reads itself again for each new count, so what it says
+ * stays current without a reload.
  *
- * Each panel is in a boundary of its own, so that a fault in one leaves the
- * others.
+ * Each panel is in a boundary of its own, so that a fault in one leaves the others.
  */
 function Panels({
   statusLine,
   provider,
   onProvider,
 }: {
-  /** Points at the line that says what the backend made of the sign-in. */
+  /** The line that says what the backend made of the sign-in. */
   statusLine: Ref<HTMLParagraphElement>
-  /** Whose key is saved, for each panel that says what is sent, or why a run failed, to name. */
+  /** Whose key is saved, for the panels that name it. */
   provider: ModelProvider | null
-  /** Hears whose key is saved, from the key's panel. */
   onProvider: (provider: ModelProvider | null) => void
 }) {
   // Changes to the key and the resume, for the interview to say what it still needs.
@@ -152,16 +145,17 @@ function Panels({
   const saved = useCallback(() => {
     setSaves((count) => count + 1)
   }, [])
-  // The interviewer's turns, the questions, the briefs and the tailored resumes
-  // that ended, for what they came to on the person's key to show.
+  // The runs of a model that this page saw end. Each new count has what they came to on
+  // the person's key read again.
   const [runs, setRuns] = useState(0)
   // Those that ended because of the key, or were refused before they began, for
   // the key's panel to say how the key stands.
   const [keyFailures, setKeyFailures] = useState(0)
   const runEnded = useCallback((failure: FailureCode | null) => {
     setRuns((count) => count + 1)
-    // `key-gone` never stands on a key: the one the run was started on was
-    // refused, replaced or removed meanwhile, so what is shown of it is old.
+    // `key-gone` says that the key the run began on was refused, replaced or removed
+    // meanwhile, so what is shown of the key is old. The service keeps that code on no
+    // key, so `isKeyFailure` does not find it.
     if (isKeyFailure(failure) || failure === 'key-gone') {
       setKeyFailures((count) => count + 1)
     }
@@ -179,8 +173,10 @@ function Panels({
   }, [])
 
   // Marks made among the leads are counted apart from those undone in the lists of
-  // marked jobs, so each has the other read again and not itself. Either has the
-  // jobs added by link say how they are marked.
+  // marked jobs, so each has the other read again and not itself. An undo that finds a
+  // newer mark of the other kind counts as a mark made, since the list of that kind has
+  // to be read again, and only that count does it. Either has the jobs added by link
+  // say how they are marked.
   const [marksMade, setMarksMade] = useState(0)
   const marked = useCallback(() => {
     setMarksMade((count) => count + 1)
@@ -191,10 +187,10 @@ function Panels({
   }, [])
 
   const questionBox = useRef<HTMLTextAreaElement>(null)
-  // The job to ask about, which a lead or a job applied to sets. It stays until the
-  // person takes it off or its question is answered.
+  // The job to ask about, which a lead or a job applied to sets, until the person takes
+  // it off or its question is answered.
   const [about, setAbout] = useState<Lead | null>(null)
-  // Its title where it was asked about, for the way back to that job.
+  // Its title where it was asked about, for the way back.
   const askedFrom = useRef<HTMLElement | null>(null)
   const askAbout = useCallback((lead: Lead) => {
     askedFrom.current = jobHeading(document.activeElement?.closest('li'))
@@ -232,7 +228,7 @@ function Panels({
       <PanelBoundary part={PAGE_PARTS.resume}>
         <ResumePanel onChange={changed} />
       </PanelBoundary>
-      {/* Side by side on a wide window, the conversation first; see index.css. */}
+      {/* Side by side on a wide window; see index.css. */}
       <div className="interview-area">
         <PanelBoundary part={PAGE_PARTS.interview}>
           <InterviewPanel

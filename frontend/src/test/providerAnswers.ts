@@ -2,10 +2,10 @@ import type { ModelProvider, ModelProvidersBody } from '../api/modelProviders.ts
 
 export const MODEL_PROVIDERS_URL = '/api/model-providers'
 
-// The addresses are the service's own, since what the page links to is tested.
-// The advice is not the service's own words, so that a test shows whose the page says.
-// The costs, in cents, are near the service's own and not held to them, and differ
-// from one provider to the next in every line.
+// The addresses are the service's own, since what the page links to is tested. The
+// advice is in other words than the service's, so that a test shows that the page takes
+// it from the answer. The costs, in cents, are near the service's own and not held to
+// them, and differ from one provider to the next in every line.
 export const ANTHROPIC: ModelProvider = {
   code: 'anthropic',
   name: 'Anthropic',
@@ -96,7 +96,6 @@ export const GOOGLE: ModelProvider = {
   },
 }
 
-/** The three providers a person can save a key of, as the service answers them. */
 export const OFFERED: ModelProvidersBody = {
   providers: [ANTHROPIC, OPENAI, GOOGLE],
   ratings_a_day: 100,
@@ -105,7 +104,6 @@ export const OFFERED: ModelProvidersBody = {
   tailored_resumes_a_day: 10,
 }
 
-/** The service's answer of what is offered, which a test of anything else leaves as it is. */
 export function providersAnswer(body: ModelProvidersBody = OFFERED): Promise<Response> {
   return Promise.resolve(
     new Response(JSON.stringify(body), {

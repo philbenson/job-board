@@ -14,10 +14,10 @@ import {
 
 type BriefRoute = paths['/leads/{posting_id}/brief']
 
-/** The person's brief about a job as it stands, and how many more they may ask for. */
+/** A brief as it stands, and how many more the person may ask for. */
 export type BriefOfJob = BriefRoute['get']['responses'][200]['content']['application/json']
 
-/** What a model wrote about a job, kept until the next about it is written or it is thrown away. */
+/** Kept until the next brief about the job is written, or this one is thrown away. */
 export type WrittenBrief = NonNullable<BriefOfJob['brief']>
 
 const FIT_FIELDS: Record<keyof WrittenBrief['fits'][number], Check> = {
@@ -51,7 +51,6 @@ const BRIEF_FIELDS: Record<keyof BriefOfJob, Check> = {
 
 const isBriefOfJob: Check = (body) => passes(body, BRIEF_FIELDS)
 
-/** Reads the signed-in person's brief about a job, as askHowItStands says. */
 export function fetchBrief(
   getToken: GetToken,
   postingId: number,
@@ -60,7 +59,6 @@ export function fetchBrief(
   return askHowItStands(getToken, { method: 'GET', path: `${postingId}/brief` }, isBriefOfJob, signal)
 }
 
-/** Has a brief about a job written. Resolves to it as being written, or as askHowItStands says. */
 export function writeBrief(
   getToken: GetToken,
   postingId: number,
@@ -69,7 +67,7 @@ export function writeBrief(
   return askHowItStands(getToken, { method: 'POST', path: `${postingId}/brief` }, isBriefOfJob, signal)
 }
 
-/** Throws away the brief about a job that `briefId` names, and none written since. */
+/** Throws away the brief that `briefId` names, and none written since. */
 export function throwBriefAway(
   getToken: GetToken,
   postingId: number,

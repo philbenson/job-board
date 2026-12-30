@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 
-// Which folder here may import which: the rule, and the reason for it, are under "Where a
-// component goes" in frontend/README.md. Tests may import anything.
+// Which folder here may import which. The rule, and the reason for it, are under "Where
+// a component goes" in frontend/README.md. Tests may import anything.
 
 type Files = Record<string, string>
 type Panels = Record<string, string[]>
@@ -13,22 +13,21 @@ const files: Files = import.meta.glob<string>(
 
 // The shared folders, in their order: each may import those before it.
 const SHARED = ['wording', 'controls', 'panel', 'job']
-// The panels' folders, each with those of other panels that it imports, and why. They
-// stand above it, so that no two can rest on each other.
+// The panels' folders, each with the folders of other panels that it imports, and why.
+// Those stand above it, so that no two can rest on each other.
 const PANELS: Panels = {
   writings: [],
   filters: [],
   interview: [],
-  leads: ['writings'], // a brief and a tailored resume open under each lead
+  leads: ['writings'], // what is written about a job opens under each lead
   links: [],
-  marks: ['writings'], // the same two open under each job applied to
+  marks: ['writings'], // what is written about a job opens under each job applied to
   modelKey: [],
   profile: [],
   questions: [],
   resume: [],
 }
 
-/** What a file of each listed folder, and `App.tsx`, may import. */
 const allowedBy = (panels: Panels): Record<string, string[] | undefined> => ({
   ...Object.fromEntries(SHARED.map((folder, place) => [folder, SHARED.slice(0, place)])),
   ...Object.fromEntries(
@@ -46,7 +45,7 @@ const A_PATH = /['"`](\.{1,2}\/[^'"`\n]+)['"`]/g
 // The part of a whole path that names a folder here, or `App.tsx`.
 const A_PLACE = /(?<=^\/src\/components\/)[^/]+|(?<=^\/src\/)App(?:\.tsx)?$/
 
-/** Each other folder that a file imports from, and `App.tsx`, by where its paths lead. */
+/** Each other folder, or `App.tsx`, that a file imports from, by where its paths lead. */
 function importedBy(path: string, source: string): string[] {
   return [...source.matchAll(A_PATH)]
     .map(([, to]) => A_PLACE.exec(new URL(to, new URL(path, HERE)).pathname)?.[0])
@@ -101,7 +100,7 @@ it('finds no import that the rule refuses, and nothing listed that has gone', ()
   expect(faultsOf(files, PANELS)).toEqual([])
 })
 
-// The cases have lists of their own, so that a tie added above changes none of them.
+// The cases have panels of their own, so that a tie added above changes none of them.
 const MADE_UP: Panels = { writings: [], leads: ['writings'], links: [] }
 const importing = (path: string) => `import { x } from '${path}'\n`
 const KEEPS_THE_RULE: Files = {

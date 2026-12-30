@@ -66,48 +66,44 @@ const MARKED_SENTENCES: Record<NonNullable<NonNullable<Link['posting']>['marked'
 }
 
 /**
- * The jobs the signed-in person added by address: a form to add one, and the
- * list, newest first, each with how it stands and a button to remove it.
- * Asks on mount, again each time the page comes back into view, after each
- * change, and each time `changes` does, as when a job is marked elsewhere on
- * the page, so what a daily reading found shows in a tab left open. Only
- * the newest answer is ever shown: a change gives up any read sent before it,
- * whose list may not hold it. A list already shown stays until a new one
- * replaces it. An add or a removal that had no answer may have been made, so
- * the panel reads the list before it says anything of either.
+ * The jobs the signed-in person added by address, newest first, each with how it
+ * stands, and a form to add one. The list is read on mount, again each time the page
+ * comes back into view, so that a tab left open shows what a daily reading found, after
+ * each change, and each time `changes` goes up, as when a job is marked elsewhere on
+ * the page. Only the newest answer is ever shown: a change gives up any read sent
+ * before it, whose list may not hold it. A list already shown stays until a new one
+ * replaces it. An add or a removal that had no answer may have been made, so the panel
+ * reads the list before it says anything of either.
  *
- * What was typed stays in the input until the job is added, and a refusal is
- * said beside it. Nothing of the pasted address is shown anywhere else: a job
- * links to the address its board gives, and one no board has given yet is
- * named by its source, board and number.
+ * What was typed stays in the input until the job is added. Nothing of the pasted
+ * address is shown anywhere else: a job links to the address its board gives, and one
+ * no board has given yet is named by its source, board and number.
  *
- * The status and alert lines stay on the page, empty when there is nothing to
- * say, so a screen reader hears each change of their words. A failed removal
- * and a failed read have a line each, since they often come together, and a
- * change to one must not hide or repeat the other. While a request runs the
- * buttons are held with aria-disabled rather than disabled, which would drop
- * keyboard focus to the page, and their handlers do nothing. When a button
- * that held focus leaves the page, focus goes to the heading. A refused add
- * puts focus back in the input, unless the person has left the form.
+ * The status and alert lines stay on the page, for the reason `StatusLine` gives. A
+ * failed removal and a failed read have a line each, since they often come together,
+ * and a change to one must not hide or repeat the other. While a request runs the
+ * buttons are held. A held control has `aria-disabled`, since `disabled` would drop
+ * keyboard focus. That stops no press, so its handler must do nothing too. When a
+ * button that held focus leaves the page, focus goes to the heading. A refused add puts
+ * focus back in the input, unless the person has left the form.
  */
 export function LinksPanel({ changes = 0 }: { changes?: number }) {
   const { getToken } = useAuth()
-  // The newest list the service gave, kept through any failure since.
+  // The newest list the service gave, with what was added and removed here since. It is
+  // kept through any failure.
   const [links, setLinks] = useState<Link[] | null>(null)
-  // Why the newest read failed, if it did.
   const [notRead, setNotRead] = useState<NoAnswer | null>(null)
   // The read the person is waiting on; a refresh keeps quiet.
   const [reading, setReading] = useState<'first' | 'retry' | null>('first')
   const [busy, setBusy] = useState<'adding' | 'removing' | null>(null)
   const [address, setAddress] = useState('')
   const [status, setStatus] = useState('')
-  // Why the job was not added, as far as is known. Only `unfit`, when the address
-  // is why, marks it as wrong: no answer, a sign-in that ended or a limit reached
-  // says nothing of it.
+  // Why the job was not added, as far as is known. The address is marked as wrong only
+  // when that is `unfit`, as `RefusedForm` says.
   const [addProblem, setAddProblem] = useState<{ says: string; unfit: boolean } | null>(null)
-  // The link the last removal failed for, and what to say of it while that job
-  // is listed: a removal that neither an answer nor a read told of may have
-  // been made, and a later list shows it.
+  // The link that the last removal failed for, and what to say of it. It is said only
+  // while that job is listed: the removal may have been made after all, and a later
+  // list then shows it.
   const [notRemoved, setNotRemoved] = useState<{ id: number; says: string } | null>(null)
   const problemId = useId()
   const heading = useRef<HTMLHeadingElement>(null)
@@ -152,7 +148,7 @@ export function LinksPanel({ changes = 0 }: { changes?: number }) {
     }
   }, [load])
 
-  // The read on mount is the effect above's.
+  // The effect above reads on mount, so this one waits until `changes` goes up.
   useEffect(() => {
     if (changes > 0) {
       load()
@@ -331,7 +327,6 @@ export function LinksPanel({ changes = 0 }: { changes?: number }) {
   )
 }
 
-/** What is wrong with an address before the service is asked, or null when nothing is. */
 function whyUnfit(address: string): string | null {
   if (address.trim() === '') {
     return NOTHING_PASTED
@@ -369,7 +364,6 @@ function isJobOf(address: string, { board, external_id }: Link): boolean {
   return parts.includes(board.toLowerCase()) && parts.includes(external_id.toLowerCase())
 }
 
-// What a removal that had no answer came to.
 async function removedAfterAll(
   getToken: GetToken,
   signal: AbortSignal,
@@ -438,7 +432,6 @@ function spokenName(link: Link): string {
   return link.posting === null ? numberedName(link) : spokenPosting(link.posting)
 }
 
-// What a job is called while no board has given its title.
 function numberedName(link: Link): string {
   return `Job ${link.external_id} on the ${SOURCE_NAMES[link.source]} board ${link.board}`
 }
@@ -465,7 +458,6 @@ function openSentence({ marked, scoring }: NonNullable<Link['posting']>): string
     : SCORING_SENTENCES[scoring]
 }
 
-// The list with `link` in it: in its place when it was there, or first.
 function withLink(shown: Link[], link: Link): Link[] {
   return shown.some(({ id }) => id === link.id)
     ? shown.map((other) => (other.id === link.id ? link : other))

@@ -13,9 +13,8 @@ export const WITHIN_CHOICES: readonly Choice<string>[] = [
 const EITHER = new Intl.ListFormat('en', { type: 'disjunction' })
 
 /**
- * What a query leaves leads out by, to say beside the leads it found: the boxes
- * may hold another search by then. Empty for one that shows every lead, in
- * whatever order.
+ * The conditions that the leads on show were found by, to say beside them: the boxes
+ * may hold another search by then. Empty when there are none, whatever the order.
  */
 export function searchedFor(query: LeadQuery): string {
   const asked: string[] = []
