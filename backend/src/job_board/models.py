@@ -807,7 +807,7 @@ class InterviewRow(Base):
 # The checkpoint saver's tables, as its own setup would leave them after its
 # migration 9: the same columns, keys and thread_id indexes, under the saver's
 # names. The migrations make them and the service never runs that setup;
-# tests/test_checkpoint_tables.py fails when a saver upgrade changes them.
+# tests/interview/test_checkpoint_tables.py fails when a saver upgrade changes them.
 # Each step belongs to an interview, and goes with it.
 
 

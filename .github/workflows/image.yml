@@ -6,7 +6,7 @@ on:
     paths:
       # What .dockerignore lets into the image, and the files that shape it. The
       # same list is in render.yaml, where it decides which commits are deployed,
-      # and backend/tests/test_what_is_deployed.py compares the three.
+      # and backend/tests/whole/test_what_is_deployed.py compares the three.
       - "Dockerfile"
       - ".dockerignore"
       - "backend/.python-version"
