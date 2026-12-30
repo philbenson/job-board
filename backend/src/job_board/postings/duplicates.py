@@ -110,6 +110,7 @@ from sqlalchemy import (
     select,
     tuple_,
 )
+from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import InstrumentedAttribute, aliased
 from sqlalchemy.sql.base import ReadOnlyColumnCollection
 
@@ -255,6 +256,12 @@ def rating_read(posting: type[Posting], person_id: int) -> ScalarSelect[int]:
         .correlate(posting)
         .scalar_subquery()
     )
+
+
+async def is_rated_for(session: AsyncSession, person_id: int, posting_id: int) -> bool:
+    """Whether this person has a rating of a posting, open or closed, or of a twin of it."""
+    rated = select(rating_read(Posting, person_id)).where(Posting.id == posting_id)
+    return await session.scalar(rated) is not None
 
 
 def marks_of_job(person_id: int, job_key: _Column[str]) -> Select[int]:

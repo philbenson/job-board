@@ -83,7 +83,6 @@ READERS: Readers = {
 # READERS gives the reason for it. When the list is empty it goes, with what reads it.
 STILL_TO_GO: Mapping[str, Collection[str]] = {
     "leads": ["ProfileRow"],
-    "model_runs.asking": ["Posting"],
     "questions.tools": ["Posting", "PostingForm"],
     "standing": ["Posting"],
     "stars": ["Posting"],

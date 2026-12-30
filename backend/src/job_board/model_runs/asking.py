@@ -22,9 +22,8 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from job_board.model_key.saved_key import SavedKey, working_key
 from job_board.model_runs.unfinished import AskedFor, run_has_died
-from job_board.models import Posting
 from job_board.person_row import take_turn
-from job_board.postings.duplicates import rating_read
+from job_board.postings.duplicates import is_rated_for
 
 A_DAY = timedelta(hours=24)
 
@@ -103,10 +102,8 @@ async def turn_to_ask(
     key = await working_key(session, person_id)
     if key is None:
         raise NoWorkingKey
-    if about is not None:
-        rated = select(rating_read(Posting, person_id)).where(Posting.id == about)
-        if await session.scalar(rated) is None:
-            raise NoSuchLead
+    if about is not None and not await is_rated_for(session, person_id, about):
+        raise NoSuchLead
 
     theirs = kind.of(person_id)
     await session.execute(

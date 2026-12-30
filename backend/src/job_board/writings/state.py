@@ -3,12 +3,10 @@
 from datetime import datetime
 
 from pydantic import BaseModel, Field
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.model_runs.asking import left_today
-from job_board.models import Posting
-from job_board.postings.duplicates import rating_read
+from job_board.postings.duplicates import is_rated_for
 from job_board.table_codes import RunFailure
 from job_board.writings.store import Document, Writing, progress_of
 
@@ -36,10 +34,8 @@ async def state_of_job(
 ) -> tuple[Document | None, WritingOfJob] | None:
     """The person's document about the posting's job and the rest, or None if it is no lead."""
     found = await progress_of(session, kind, person_id, posting_id)
-    if found.last_asked is None:
-        rated = select(rating_read(Posting, person_id)).where(Posting.id == posting_id)
-        if await session.scalar(rated) is None:
-            return None
+    if found.last_asked is None and not await is_rated_for(session, person_id, posting_id):
+        return None
     left = await left_today(session, kind, person_id)
     return found.document, WritingOfJob(
         running=found.running,
