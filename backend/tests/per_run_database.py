@@ -1,9 +1,9 @@
-"""A database created for one test run and dropped after it.
+"""A database created for one process of a test run, or for less, and dropped after it.
 
-Invariant: parallel test runs never share a database. Each run creates its own
-on the shared server and drops it at the end (see
-``job_board.evaluation.run_database``), so several checkouts can test against
-one PostgreSQL at once.
+Invariant: processes that run tests at once never share a database. Each creates its
+own on the shared server and drops it at the end (see
+``job_board.evaluation.run_database``), so a run can have several, and several
+checkouts can test against one PostgreSQL.
 """
 
 import os

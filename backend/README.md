@@ -135,16 +135,24 @@ uv run ruff format --check
 uv run mypy
 ```
 
-Each run of the tests creates a database of its own and drops it at the end, on the server `DATABASE_URL` names. They never read `.env`, so a database you named there is never touched.
+The tests run in up to three processes at once, and all of one file's tests run in the same one. For one file or one test, ask for one process, which starts sooner and shows what a test prints:
+
+```sh
+uv run pytest -n 0 -s tests/test_health.py
+```
+
+When memory is short, `uv run pytest -n 0` runs every test in one process, which takes nearly three times as long and half the memory. For more processes, raise the limit of three: `uv run pytest --maxprocesses 6`.
+
+Each process creates databases of its own and drops them at the end, on the server `DATABASE_URL` names. So two runs at once, from two copies of the repository, do not disturb each other. The tests never read `.env`, so a database you named there is never touched.
 
 The tests need no account and no key, and reach no company's servers:
 
 | In place of | The tests use |
 | --- | --- |
-| Clerk | session tokens signed with a key that each run generates |
+| Clerk | session tokens signed with a key that each process generates |
 | a model, for scoring, the interview and the rest | stand-in models with scripted answers |
 | a model provider's servers | a small server on this machine, or a fake transport, which each provider's real client asks |
-| AWS, for the scheduled functions | a local server, from the `moto` package, started once a run |
+| AWS, for the scheduled functions | a local server, from the `moto` package, started once in each process |
 | LangSmith | a local server, which the real client asks |
 
 A guard holds them to that. `tests/only_this_computer.py` refuses a connection to any other computer, except the server `DATABASE_URL` names, and fails the test that tried one, even a test that expected a failure. A new test that fails this way needs a stand-in from the table. The file's opening says what the guard does not see.

@@ -21,7 +21,8 @@ Database, from the repository root: `docker compose up -d --wait db` (PostgreSQL
 ### Backend, from `backend/`
 
 - `uv sync` installs; `uv sync --locked` is what the continuous integration runs
-- `uv run pytest` (needs the database; each run creates and drops its own)
+- `uv run pytest` (needs the database; up to three processes, and each creates and drops databases of its own)
+- `uv run pytest -n 0 <file or test>` runs in one process, which starts sooner; with no file named, that is the whole suite in half the memory
 - `uv run ruff check`, `uv run ruff format --check` and `uv run mypy`
 - `uv run alembic upgrade head`; `uv run alembic revision -m "<what changes>"` for a new migration
 - `uv run uvicorn job_board.app:create_app --factory --reload` serves on port 8000
@@ -66,7 +67,7 @@ The settings of each, and the ones refused, are in [Settings](backend/README.md#
 
 - Typed throughout: mypy runs in strict mode over the source and the tests.
 - Small modules, each with one job.
-- Tests at every layer, written first. Tests that need a database use the per-run database fixture, never a shared one.
+- Tests at every layer, written first. Tests that need a database use the per-run database fixture, never a shared one. Files are tested at the same time in several processes, so a test takes no fixed port, and no fixed name on the server or in the repository that another file's test could take too.
 - Test data uses `example.com` email addresses and `555-0100` to `555-0199` phone numbers.
 - Backend tests sign tokens with a key they generate, and ask fake models; the real clients are tested against a local server. The evaluation's tests use `tests/canned_langsmith.py`. Front end tests mock `@clerk/react` and `fetch`.
 - A change to a route rewrites `backend/openapi.json` and regenerates the front end's types in the same commit. Front end code and test fixtures use the generated types, never hand-written body shapes.
