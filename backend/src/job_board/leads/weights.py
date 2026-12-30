@@ -54,6 +54,5 @@ DEFAULT_WEIGHTS = LeadWeights(fit=35, newness=25, pay=15, place=15)
 
 
 async def weights_of(session: AsyncSession, person_id: int) -> LeadWeights:
-    """The person's own weights, or the defaults when they have saved none."""
     row = await session.scalar(select(LeadWeightsRow).where(LeadWeightsRow.person_id == person_id))
     return DEFAULT_WEIGHTS if row is None else LeadWeights.model_validate(row)

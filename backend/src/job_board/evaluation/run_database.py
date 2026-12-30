@@ -1,8 +1,7 @@
 """A database made for one run, and dropped after it.
 
 Invariant: runs never share a database, and a run reads no row it did not
-write. Each makes its own, uniquely named, on a shared server, and drops it at
-the end. A run killed before its end leaves its database behind, so each run
+write. A run killed before its end leaves its database behind, so each run
 first drops those of its own kind older than ``STALE_AFTER``, but none that
 anything is connected to. The tests make theirs here too, under another prefix.
 """
@@ -16,14 +15,14 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import URL, Connection, create_engine, text
 from sqlalchemy.exc import DBAPIError, OperationalError, ProgrammingError
 
-CONNECT_TIMEOUT_SECONDS = 5  # a server that is down should fail the run promptly, not hang it
+CONNECT_TIMEOUT_SECONDS = 5  # a server that is down should fail the run, not hang it
 TIMESTAMP_FORMAT = "%Y%m%d%H%M%S"  # UTC
 # Far longer than any run, so a live parallel run's database is never dropped.
 STALE_AFTER = timedelta(hours=24)
 
 
 class NoDatabase(Exception):
-    """No database could be made for the run. Its text never holds the server's URL."""
+    """Its text never holds the server's URL."""
 
 
 def created_at(name: str, prefix: str) -> datetime | None:
@@ -38,9 +37,7 @@ def created_at(name: str, prefix: str) -> datetime | None:
 
 
 def _drop_stale_databases(connection: Connection, prefix: str, now: datetime) -> None:
-    """Drop the databases left by runs that never finished, if nothing is connected to them.
-
-    Dropped without ``FORCE``, so a session that connects in between keeps its
+    """Dropped without ``FORCE``, so a session that connects in between keeps its
     database. One that PostgreSQL will not drop is left for a later run.
     """
     names = connection.execute(
@@ -67,9 +64,9 @@ def _drop_stale_databases(connection: Connection, prefix: str, now: datetime) ->
 def run_database(server: URL, prefix: str) -> Iterator[str]:
     """Make ``<prefix><UTC time>_<random hex>``, yield its URL, then drop it.
 
-    ``server`` names the database to connect to while making and dropping it,
-    where nothing else is read or written. ``prefix`` is lower-case letters
-    and underscores, and names this kind of run alone.
+    ``server`` names the database to connect to while making and dropping it, where nothing
+    else is read or written. ``prefix`` is lower-case letters and underscores, and names this
+    kind of run alone.
     """
     now = datetime.now(UTC)
     name = f"{prefix}{now:{TIMESTAMP_FORMAT}}_{secrets.token_hex(6)}"

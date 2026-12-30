@@ -5,25 +5,18 @@ the end. It reads no table of the database that URL names, so no real person's
 row can be read, marked or traced. That is what lets this command trace at all,
 where the web service and the scoring command refuse to start.
 
-A run kept in LangSmith needs LANGSMITH_API_KEY beside ANTHROPIC_API_KEY, read
-like DATABASE_URL from the environment or a .env file in the working
-directory; ``--without-langsmith`` needs no LangSmith key, sends LangSmith
-nothing and traces nothing. Tracing is turned on in code for the interviews
-alone, so the settings that trace a whole process are refused here too, and so
-are those that would send a trace elsewhere (``langsmith_client``).
-
-A person is interviewed at most once a run, however often the data set holds
-them, and an interview that breaks leaves the next person's to go on. Once the
-key itself fails, nobody else is interviewed. The marks got so far are printed
-whatever ends the run, Ctrl-C included.
+Tracing is turned on in code for the interviews alone, so the settings that trace a
+whole process are refused here too, and so are those that would send a trace elsewhere
+(``langsmith_client``). ``--without-langsmith`` needs no LangSmith key, sends LangSmith
+nothing and traces nothing.
 
 Exits 0 when every interview ended as an interview does, at the goodbye or at
 the limit, whatever its marks; 1 when one failed or LangSmith did not take every
 trace and mark; 2 when it refused to start.
 
-``python -m job_board.evaluation ratings`` is the other measure: how far the
-ratings agree with a person's own labels (``job_board.evaluation.ratings``). It
-takes ANTHROPIC_API_KEY alone, opens no database, and has no way to LangSmith.
+``python -m job_board.evaluation ratings`` is the other measure, of the ratings
+(``job_board.evaluation.ratings``). It takes ANTHROPIC_API_KEY alone, opens no
+database, and has no way to LangSmith.
 """
 
 import argparse
@@ -132,7 +125,7 @@ def _make_tables(database_url: str) -> None:
 
 @dataclass(frozen=True)
 class _Opening:
-    """A run's two models, each opened and closed in the event loop that asks it."""
+    """A run's two models, each to be opened and closed in the event loop that asks it."""
 
     interviewer: AbstractAsyncContextManager[BaseChatModel]
     chooser: AbstractAsyncContextManager[Chooser]
@@ -148,10 +141,9 @@ async def _interview_everyone(
     client: Client | None,
     cases: list[Case],
 ) -> bool:
-    """Interviews each person, adding their marks to ``cases``; True when an interview failed.
+    """Adds each person's marks to ``cases``; True when an interview failed.
 
-    One that breaks, for a reason no interview is meant to end for, adds none,
-    and neither does anybody left when the key itself fails.
+    One that breaks, for a reason no interview is meant to end for, adds none.
     """
     people = {person.slug: person for person in PEOPLE}
     failed = False
@@ -166,7 +158,8 @@ async def _interview_everyone(
 
         async def measure(slug: str) -> Measured:
             nonlocal failed, key_failed
-            # A data set can hold a person twice, but what a run may cost counts them once.
+            # Two first runs at the same time can leave the data set holding each person twice.
+            # A run pays for one interview of each.
             if slug in measured:
                 return measured[slug]
             if slug in begun:
@@ -229,8 +222,8 @@ def _run(
 ) -> int:
     cases: list[Case] = []
     failed = False
-    # Databases are made and dropped from the server's own. Where DATABASE_URL names
-    # that one too, it is connected to, but none of its tables is read.
+    # The run's database is made and dropped from the one named ``postgres``. Where DATABASE_URL
+    # names that one too, it is connected to, but none of its tables is read.
     server = make_url(settings.database_url.get_secret_value()).set(database="postgres")
     with run_database(server, DATABASE_PREFIX) as database_url:
         _make_tables(database_url)
@@ -269,10 +262,7 @@ def main(
     chooser_factory: Callable[[str], AbstractAsyncContextManager[Chooser]] | None = None,
     rating_model_factory: ModelFactory | None = None,
 ) -> int:
-    """Interview everyone once, or measure the ratings, and give the exit code.
-
-    The factories are for the tests; without one the real model is asked.
-    """
+    """The factories are for the tests; without one the real model is asked."""
     arguments = _arguments(argv)
     configure_logging()
     if refused_settings():
@@ -287,9 +277,7 @@ def main(
     if settings is None:
         return EXIT_REFUSED
     client = None
-    # What LangSmith did not take, by kind. The client sends traces, and marks when
-    # it can, from threads of its own, where a failure is never raised: it calls back
-    # from that thread instead, once it has given up, and before a flush returns.
+    # What LangSmith did not take, by kind.
     refusals: list[str] = []
     if isinstance(settings, LangSmithRunSettings):
         client = langsmith_client(settings, lambda error: refusals.append(_kind(error)))

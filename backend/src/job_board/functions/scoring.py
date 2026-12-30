@@ -4,20 +4,22 @@ A failed run leaves its message in the queue, whose own settings say when it is
 delivered again and after how many tries it is set aside, so a run fails only
 for what an operator must see. What the next dispatch will try again anyway
 ends well: above all a limit the person's key has just reached. A lost
-connection to the model's provider is both. Midway through a batch it is a
-passing fault and ends well; before the provider has answered about any posting
-it may be that no run can reach it, which nothing else would tell the operator,
-so it fails.
+connection to the model's provider ends well midway through a batch, where it is
+a passing fault. Before the provider has answered about any posting it fails the
+run: it may be that no run can reach the provider, which nothing else would tell
+the operator.
+
 A person whose data was deleted, before their message came or while it was
-worked on, ends the run well whatever else went wrong.
+worked on, ends the run well whatever else went wrong, unless the database will
+not say that they are gone.
 
 A person may have several messages at once, since dispatch does not know what is
 already queued. No posting is recorded twice for it: a message that finds the
 person's lock held ends well and rates nothing, and a later one rates only
-postings that still have no score, up to one batch of them. While a person's
-runs fail, though, each of their messages fails and is set aside on its own,
-and a run that fails after the model's reply, before the rating is recorded,
-has paid for that one posting, which a later run pays for again.
+postings that still have no score. While a person's runs fail, though, each of
+their messages fails and is set aside on its own, and a run that fails after the
+model's reply, before the rating is recorded, has paid for that one posting,
+which a later run pays for again.
 """
 
 import asyncio
@@ -38,16 +40,14 @@ from job_board.scoring.batch import NOT_SEALED_HERE, BatchResult, score_person
 from job_board.scoring.model import ModelFactory
 from job_board.scoring.people import eligible_people
 
-# The reasons a batch stops that are the person's own key's or that pass by
-# themselves. Any other, one added later included, fails the run, but for a lost
+# The reasons for stopping a batch that do not fail the run: a fault of the person's own key, or
+# one that passes by itself. Any other, one added later included, fails it, but for a lost
 # connection, which ``_fails_the_run`` judges by how far the batch had got.
 #
-# ``billing-or-country`` is left out on purpose. It may be the person's own
-# billing, or a country Google does not serve, which is judged by where this
-# function runs and is the operator's (``_BILLING_OR_COUNTRY`` in
-# providers/google.py). Google's message tells the second apart only while it is
-# worded as people have reported it, so this fails the run as ``country-refused``
-# does, and the operator hears of it.
+# ``billing-or-country`` is left out on purpose. It may be the person's own billing, or a
+# country Google does not serve, which is judged by where this function runs and is the
+# operator's. Google's message tells the second apart only while it is worded as people have
+# reported it (``_BILLING_OR_COUNTRY`` in providers/google.py).
 #
 # ``unreadable-reply`` is left out too. Each one may have been paid for, and a client
 # that cannot read its provider's replies would go on to the next posting at every dispatch.
@@ -68,8 +68,6 @@ log = logging.getLogger(__name__)
 
 
 class Context(Protocol):
-    """The part of Lambda's context object this function uses."""
-
     def get_remaining_time_in_millis(self) -> int: ...
 
 
@@ -90,7 +88,7 @@ class _Event(BaseModel):
 
 
 def _person(event: object) -> int:
-    """The person the event's one message names; anything else is refused unquoted."""
+    """What is refused is never quoted."""
     try:
         [record] = _Event.model_validate(event).Records
         return _Message.model_validate_json(record.body).person_id
@@ -106,7 +104,7 @@ def _fails_the_run(result: BatchResult) -> bool:
     return result.failed and result.reason not in LEFT_FOR_THE_NEXT_DISPATCH
 
 
-async def _any_key_is_sealed_here(session: AsyncSession, service_key: bytes) -> bool:
+async def _any_key_sealed_here(session: AsyncSession, service_key: bytes) -> bool:
     sealed_keys = await sealed_keys_of(session, await eligible_people(session))
     return any(sealed_with(sealed, service_key=service_key) for sealed in sealed_keys)
 
@@ -118,7 +116,9 @@ async def _score(
     model_factory: ModelFactory | None,
     context: Context,
 ) -> tuple[BatchResult, bool]:
-    """The batch's result, and whether its key is sealed under a service key nobody's is here."""
+    """The batch's result, and whether no key is sealed under this service key, theirs or
+    anybody's.
+    """
     async with one_runs_engine(address) as engine:
         sessionmaker = make_sessionmaker(engine)
         result = await score_person(
@@ -132,11 +132,11 @@ async def _score(
         if not result.sealed_elsewhere:
             return result, False
         async with sessionmaker() as session:
-            return result, not await _any_key_is_sealed_here(session, service_key)
+            return result, not await _any_key_sealed_here(session, service_key)
 
 
 def handler(event: object, context: Context, model_factory: ModelFactory | None = None) -> None:
-    """Score one person once. ``model_factory`` is for the tests; Lambda passes the other two."""
+    """``model_factory`` is for the tests; Lambda passes the other two."""
     with failing_by_kind():
         start()
         person = _person(event)

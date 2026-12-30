@@ -1,38 +1,24 @@
-"""The rank of a lead, out of 100, as one expression PostgreSQL works out.
+"""The rank of a lead, out of 100, worked out by PostgreSQL.
 
-Four parts each give a mark from 0 to 1, and the rank is their weighted sum
-over the sum of the person's weights, times 100. So full marks give 100
-whatever the weights add to. A part that cannot be known gets a fixed middle
-mark instead of dropping out, so a posting that says little stays comparable
-with one that says a lot. A job rated 1 comes last, unless the person
-starred it: its rank is 0, whatever its parts would give, because 1 is what a
-deal-breaker or an earlier application scores, and no pay or newness makes up
-for either.
+Each of four parts gives a mark from 0 to 1, weighed by the person's own weights
+(see ``weights.py``). A part that cannot be known gets a fixed middle mark instead of
+dropping out, so a posting that says little stays comparable with one that says a lot.
+A job rated 1 ranks 0, whatever its parts would give: 1 is what a deal-breaker or an
+earlier application scores, and no pay or newness makes up for either.
 
-- Fit: the rating's fit out of 100, or its 1 to 5 score where the rating has no fit.
-- Newness: halves every 14 days from the day the posting was first published.
-- Pay: the top of the posted range against the person's floor and ask.
-- Place: whether the work is remote, or else whether the office is in or around
-  a city the person named, less a little for each day a week in it.
-
-Whether an office is near, and whether its company is one the person would move
-for, are read by ``job_board.job_search.places``, the same code the search uses,
-and come in as the list of locations and the list of companies that are. A
-listed city stands for its whole metropolitan area, so a suburb on the list is
-marked as the city is. What that misses: a suburb or small town the list lacks
-is elsewhere, and so is a posting that names only a state or a country, or whose
-place is too long to read; and two listed cities of one name are both near unless
-the person typed the state.
+``job_board.job_search.places``, which the search uses too, judges whether an office is
+near and whether its company is one the person would move for. It judges by a list of
+cities, each standing for its whole metropolitan area. A suburb or small town the list
+lacks is elsewhere, and so is a posting that names only a state or a country, or whose
+place is too long to read. Two listed cities of one name are both near unless the person
+typed the state.
 
 A lead may show an open posting while its rating was read from another copy of
 the same job, closed or gone stale since (see ``job_board.postings.duplicates``). Then
-the newness, the location, the company and the workplace the job board gives
-come from the open posting shown, and the fit, the posted pay, the office days
-and the workplace used when the board gives none come from the rating, so from
-the copy it read.
+the newness, the location, the company and the workplace the job board gives are the
+open posting's, and what the model read is the copy's.
 
-Every amount comes from the person's own profile, and every location and company
-from their leads. All go in as bound values.
+Every amount, location and company goes into the statement as a bound value.
 """
 
 from collections.abc import Iterable
@@ -78,8 +64,8 @@ HYBRID_DAYS = 3  # when a hybrid posting does not say how many
 REMOTE = _mark("1")
 PLACE_UNKNOWN = _mark("0.5")
 
-# The job board's own word before what the model read in the description. The
-# rank and the page both use this, so a lead is ranked by the workplace it shows.
+# The job board's own word before what the model read in the description. The page shows this
+# too, so a lead is ranked by the workplace it shows.
 WORKPLACE: ColumnElement[str | None] = func.coalesce(Posting.workplace, Score.workplace)
 
 
@@ -95,9 +81,8 @@ def _fit() -> Mark:
 
 
 def _newness(now: datetime) -> Mark:
-    # In whole days, so a posting keeps its mark through a day and two of one
-    # day tie exactly. Numeric throughout: a double this small would be an
-    # error in PostgreSQL, not 0.
+    # In whole days, so a posting keeps its mark through a day and two of one day tie exactly.
+    # Numeric throughout: a double this small would be an error in PostgreSQL, not 0.
     seconds = func.extract("epoch", literal(now) - Posting.first_published_at)
     days = func.greatest(func.floor(seconds / 86_400), 0)
     return case(
@@ -121,9 +106,8 @@ def _pay(wanted: Pay | None) -> Mark:
 
 @dataclass(frozen=True)
 class PlacesRead:
-    """A person's answer about places, and what of their leads it reaches.
-
-    Printed, it shows none of them, so no log or error says where a person lives.
+    """A person's answer about places, and what of their leads it reaches, none of it in its
+    repr, so no log or error says where a person lives.
     """
 
     answer: Places = field(repr=False)
@@ -132,7 +116,6 @@ class PlacesRead:
 
 
 def places_read(answer: Places, locations: Iterable[str], companies: Iterable[str]) -> PlacesRead:
-    """The answer read against the locations and companies of the leads to be ranked."""
     return PlacesRead(
         answer,
         near=near_an_office(answer, locations),
@@ -177,7 +160,7 @@ def _place(places: PlacesRead | None) -> Mark:
 def lead_rank(
     weights: LeadWeights, *, pay: Pay | None, places: PlacesRead | None, now: datetime
 ) -> Mark:
-    """A lead's rank from 0 to 100, not rounded, over ``postings`` joined to ``scores``."""
+    """From 0 to 100, not rounded, over ``postings`` joined to ``scores``."""
     weighed = (
         weights.fit * _fit()
         + weights.newness * _newness(now)

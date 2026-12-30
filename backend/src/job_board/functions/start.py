@@ -22,10 +22,9 @@ class RunFailed(Exception):
 def start() -> None:
     """Set the log's levels, then refuse an environment that could carry a person's text out.
 
-    Lambda's own handler, on the root logger, writes the lines, so none is
-    added here: a second would write each line twice. Libraries stay at
-    warnings, since at debug the AWS library logs whole answers, the database's
-    address among them.
+    Lambda's own handler, on the root logger, writes the lines, so none is added here.
+    Libraries stay at warnings, since at debug the AWS library logs whole answers, the
+    database's address among them.
     """
     logging.getLogger().setLevel(logging.WARNING)
     logging.getLogger(LOGGER_NAME).setLevel(logging.INFO)

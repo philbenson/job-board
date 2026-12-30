@@ -1,18 +1,16 @@
 """The file of labeled postings: its shape, its faults, and where it may be kept.
 
 A posting holds what the postings table would, under the same names, whether the
-person pasted its link, and their label. The columns a source can leave empty
-and that say the most, the place and the description, must be there even when
-they are null, so a name mistyped is a fault and never a posting rated without
-its description.
+person pasted its link, and their label. The place and the description must be
+there even when they are null. Of the columns a source can leave empty these two say
+the most, so either name mistyped is a fault and never a posting rated without it.
 
 The whole file is checked before anything is sent, and its faults are named
-together, each with its posting's number, counted from 1. A rule over several
-names is checked once each of them is right.
+together. A rule over several names is checked once each of them is right.
 
 A real person's file holds their profile and what they think of real companies,
 and this repository is public, so a file inside a copy of the repository is
-refused unread. The one exception is the invented set the repository holds.
+refused unread, but for the invented set the repository holds.
 """
 
 from pathlib import Path
@@ -41,9 +39,11 @@ INVENTED = Path(__file__).with_name("invented.json")
 _PACKAGE = Path("backend/src/job_board")  # what a copy of the repository holds, wherever it is
 _RULE_PREFIX = "Value error, "  # what pydantic puts before a rule's own words
 
-# For a text that was read and does not say. A name left out only means that nobody noted it.
+# What ``stated_workplace`` or ``stated_pay`` holds when the posting was read and does not say.
+# Either name left out means only that nobody noted it.
 STATES_NONE: Final = "none"
-_A_RANGE = "a range"  # pydantic puts it in a fault's place, where no name of the file stands
+# pydantic puts this name among those that lead to a fault, and nothing in the file is called it.
+_A_RANGE = "a range"
 
 
 class CannotStart(Exception):
@@ -174,7 +174,7 @@ class LabeledSet(_Strict):
 
     @field_validator("profile")
     @classmethod
-    def _somebody_the_service_rates_for(cls, profile: Profile) -> Profile:
+    def _can_be_rated_for(cls, profile: Profile) -> Profile:
         if not profile.target_titles:
             raise ValueError("must have a target title: nobody is rated for without one")
         # A profile read back from the database is trusted to have passed the check
@@ -196,7 +196,7 @@ class LabeledSet(_Strict):
 
     @property
     def numbered(self) -> list[tuple[int, LabeledPosting]]:
-        """Each posting with its number, counted from 1, by which every line names it."""
+        """Counted from 1, by which every line names a posting."""
         return list(enumerate(self.postings, 1))
 
 
@@ -212,14 +212,14 @@ def _where(place: tuple[int | str, ...]) -> str:
     return posting + (f"{named}: " if named else "")
 
 
-def _in_a_copy_of_the_repository(path: Path) -> bool:
+def _in_repository_copy(path: Path) -> bool:
     return any((folder / _PACKAGE).is_dir() for folder in path.parents)
 
 
 def read_labeled_set(path: Path) -> LabeledSet:
-    """The file at ``path``, whole and checked, or UnusableFile naming the faults found."""
+    """The whole file checked, or UnusableFile naming the faults found."""
     real = path.resolve()  # a link inside the repository or out of it is judged by its target
-    if real != INVENTED.resolve() and _in_a_copy_of_the_repository(real):
+    if real != INVENTED.resolve() and _in_repository_copy(real):
         raise UnusableFile(
             [
                 "the file is inside a copy of this public repository:"

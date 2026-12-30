@@ -1,14 +1,11 @@
-"""The LangSmith client of one run: every trace goes whole to the address the settings name.
+"""The LangSmith client of one run: its traces go to the address the settings name, nowhere else.
 
 LangSmith's library reads variables of its own from the environment, which may be
-set for another project. Those it lets an argument overrule change nothing here;
-a run refuses to start under the others that would send a trace, or part of one,
-anywhere else. The workspace is refused though an argument overrules it, to tell
-whoever chose one that the run would not go there. The list was read from langsmith
-0.14.17. A proxy that the whole machine is given is still followed.
-
-The service has no such list: it refuses tracing itself, so it sends no trace for
-these to redirect.
+set for another project. An argument given here overrules some. A run refuses to start
+under the others that would send a trace, or part of one, anywhere else. The workspace
+is refused though an argument overrules it, to tell whoever chose one that the run
+would not go there. The list was read from langsmith 0.14.17. A proxy that the whole
+machine is given is still followed.
 """
 
 import logging
@@ -34,7 +31,7 @@ log = logging.getLogger(__name__)
 
 
 def refused_langsmith_settings(environment: Mapping[str, str] = os.environ) -> list[str]:
-    """Log each setting refused here, by name, and give their names; empty when none is."""
+    """Logs each setting refused here, by name, and gives their names."""
     refused = []
     for name, why in _SENT_ELSEWHERE.items():
         for variable in (prefix + name for prefix in _PREFIXES):
@@ -59,9 +56,11 @@ def _without_folders(part: dict[str, Any]) -> dict[str, Any]:
 def langsmith_client(
     settings: LangSmithRunSettings, refused: Callable[[Exception], None]
 ) -> Client:
-    """A client to close after the run; ``refused`` gets each error of a trace not taken.
+    """To be closed after the run.
 
-    It is called from the client's own threads, and before a flush returns.
+    The client sends traces, and marks when it can, from threads of its own, where a failure is
+    never raised. ``refused`` gets each error instead, from those threads, once the client has
+    given up and before a flush returns.
     """
     return Client(
         api_url=settings.langsmith_endpoint,

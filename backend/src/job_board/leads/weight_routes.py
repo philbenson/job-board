@@ -1,7 +1,4 @@
-"""``/lead-weights``: how much each part of a lead's rank counts for the signed-in person.
-
-Every save replaces all four weights.
-"""
+"""``/lead-weights``: how much each part of a lead's rank counts for the signed-in person."""
 
 from typing import Annotated
 

@@ -10,7 +10,7 @@ from job_board.tailoring import limits as tailoring
 from job_board.writings.listed import has_writing
 
 # How long one of each kind may be unfinished before the lists take it for stopped. The lists
-# ask about the kinds that stand here, and no other.
+# ask about these kinds alone.
 STALE_AFTER: dict[WritingKind, timedelta] = {
     "brief": briefs.STALE_AFTER,
     "resume": tailoring.STALE_AFTER,
@@ -18,9 +18,8 @@ STALE_AFTER: dict[WritingKind, timedelta] = {
 
 
 def has_each_writing(person_id: int) -> list[Label[bool]]:
-    """Whether the person has one of each kind about a posting's job, or is having one written.
-
-    Over ``postings``. Each is named as the answers name it: ``has_brief``.
+    """Whether the person has one of each kind about a posting's job, or is having one written,
+    each under its name in the answers: ``has_brief``.
     """
     return [
         has_writing(person_id, kind, stale_after).label(f"has_{kind}")

@@ -1,8 +1,7 @@
-"""A function's settings, checked as the commands check theirs.
+"""A function's settings.
 
-Each ``..._PARAMETER`` variable names an encrypted parameter; its value is held
-to the rules of the setting it stands for, and nothing is read from a ``.env``
-file.
+Each ``..._PARAMETER`` variable names an encrypted parameter, whose value is held to the
+rules of the setting it stands for. Nothing is read from a ``.env`` file.
 """
 
 from pydantic import ValidationError

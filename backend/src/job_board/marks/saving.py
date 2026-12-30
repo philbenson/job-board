@@ -2,8 +2,7 @@
 
 Invariant: a job gets one mark of a person's, however many requests arrive at
 once and whichever board's posting each names. Every change takes the person's
-own row first, so two of theirs run one after the other and the second finds
-what the first wrote; other people's never wait.
+own row first, so two of theirs run one after the other.
 
 Two marks can still come to cover one job, when an employer renames a posting
 after it was marked so that it reads like another marked one. Each is then
@@ -31,7 +30,7 @@ class MarkedOtherwise(Exception):
 
 
 class MarkedSince(Exception):
-    """The mark there is not the one the undo named, but one made since, so nothing was changed."""
+    """The mark there was made since the one the undo named, so nothing was changed."""
 
     def __init__(self, kind: MarkKind) -> None:
         super().__init__(kind)
@@ -43,11 +42,11 @@ class WouldLoseUpdates(Exception):
 
     def __init__(self, updates: int) -> None:
         super().__init__(updates)
-        self.updates = updates  # how many there are
+        self.updates = updates
 
 
 async def mark_on_job(session: AsyncSession, person_id: int, posting_id: int) -> LeadMark | None:
-    """The person's mark on this posting's job, whichever board's posting they made it on."""
+    """The person's mark, whichever board's posting they made it on."""
     found: LeadMark | None = await session.scalar(
         select(LeadMark)
         .join(Posting, Posting.id == posting_id)
@@ -65,8 +64,8 @@ async def mark_lead(
 
     None when they have no rating of the posting to mark. A closed one can be
     marked: it may have closed while they were applying. A pass asked for again
-    takes the reason given last, if one is given, and everything else of it
-    stays: undoing the pass is how a reason is taken away.
+    takes the new reason, if one is given, and everything else of it stays:
+    undoing the pass is how a reason is taken away.
     """
     await take_turn(session, person_id)
     there = await mark_on_job(session, person_id, posting_id)
@@ -104,14 +103,14 @@ async def take_back(
 ) -> bool:
     """Remove the person's mark on this posting; False when there is none. Commits.
 
-    ``marked_at`` is when the mark they were shown was made, and it stays when
-    it is another. No two on one posting are made at one moment: the first is
-    taken back before the second is made. Without it, whichever is there goes.
+    ``marked_at`` is when the mark they were shown was made, and a mark made at another
+    moment stays. No two on one posting are made at one moment: the first is taken back
+    before the second is made. Without it, whichever is there goes.
 
-    Its updates go with it, so it stays, and all of them, when there are more
-    than ``losing``, how many the person was told of. Only the number is
-    compared, not which ones they are: an update that another tab removed and
-    one it added in its place count as the same, and the new one goes unnoticed.
+    The mark's updates go with it, so it stays when it has more than ``losing``, how many
+    the person was told of. Only the number is compared: an update that another tab
+    removed and one it added in its place count as the same, and the new one goes
+    unnoticed.
     """
     await take_turn(session, person_id)
     mark = await session.scalar(
@@ -119,9 +118,9 @@ async def take_back(
     )
     if mark is None:
         return False
-    # The database answers in its session's zone, and in an hour that its clocks
-    # repeat, Python calls no time equal to one written another way. The page's
-    # has an offset and no such hour, and putting one of the year 1 in UTC can fail.
+    # In an hour that the clocks of its zone repeat, Python calls a time unequal to the same
+    # moment in any other zone. The database answers in its session's zone, so its time is put in
+    # UTC first. The page's has an offset and no such hour, and one of the year 1 can fail there.
     if marked_at is not None and mark.marked_at.astimezone(UTC) != marked_at:
         raise MarkedSince(_kind(mark))
     updates = await session.scalar(
