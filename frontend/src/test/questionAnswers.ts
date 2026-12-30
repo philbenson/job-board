@@ -2,12 +2,12 @@ import { vi } from 'vitest'
 import type { LastQuestion, NamedLead, QuestionsBody } from '../api/questions.ts'
 import { never, type Reply } from './requests.ts'
 
-/** Nothing asked yet, with any field replaced. */
+/** Nothing asked yet. */
 export function questionsWith(fields: Partial<QuestionsBody> = {}): QuestionsBody {
   return { last: null, left: 20, a_day: 20, next_at: null, ...fields }
 }
 
-/** A question answered in one sentence, with any field replaced. */
+/** A question answered in one sentence. */
 export function lastQuestionWith(fields: Partial<LastQuestion> = {}): LastQuestion {
   return {
     question: 'Which should I apply to first?',
@@ -20,12 +20,11 @@ export function lastQuestionWith(fields: Partial<LastQuestion> = {}): LastQuesti
   }
 }
 
-/** A question whose run goes on. */
 export function runningQuestion(fields: Partial<LastQuestion> = {}): LastQuestion {
   return lastQuestionWith({ running: true, answer: null, ...fields })
 }
 
-/** A lead as an answer names it, with any field replaced. */
+/** A lead as an answer names it. */
 export function namedLeadWith(fields: Partial<NamedLead> = {}): NamedLead {
   return {
     posting_id: 7,
@@ -75,7 +74,6 @@ export function stubQuestionService({ read = [], ask = [] }: { read?: Reply[]; a
   vi.stubGlobal('fetch', fetchMock)
   return {
     reads: () => fetchMock.mock.calls.filter(([, init]) => init?.method !== 'POST'),
-    /** What was asked, as the bodies sent. */
     asked: (): unknown[] =>
       fetchMock.mock.calls
         .filter(([, init]) => init?.method === 'POST')

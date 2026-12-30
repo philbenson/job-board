@@ -2,7 +2,6 @@ import { vi } from 'vitest'
 import type { WritingStanding } from '../api/writings.ts'
 import { never, type Reply } from './requests.ts'
 
-/** The answer to one that was thrown away. */
 export const thrownAway: Reply = () => Promise.resolve(new Response(null, { status: 204 }))
 
 /**

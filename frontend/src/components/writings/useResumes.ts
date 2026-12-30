@@ -24,7 +24,6 @@ export type Typed = {
   from: { id: number; edits: number; text: string }
 }
 
-/** Whether letting go of it would lose something they typed. */
 export function wouldBeLost({ text, from }: Typed): boolean {
   return text !== from.text
 }
@@ -102,11 +101,11 @@ export function useTyping(): Typing {
 }
 
 /**
- * The tailored resumes opened in one list of jobs, held as `useWritings` holds
- * anything written, and what the person types over them. That is kept apart from
- * the resumes, until it is let go: it may be an hour's work, and reading a resume
- * again must not lose it. Give `typing` where a job can go from one list to
- * another with what was typed for it, and `isRead`, whether the list is being read.
+ * The tailored resumes opened in one list of jobs, and what the person types over them.
+ * That is kept apart from the resumes, until it is let go: it may be an hour's work,
+ * and reading a resume again must not lose it. Give `typing` where a job can go from
+ * one list to another with what was typed for it, and `isRead`, whether the list is
+ * being read.
  */
 export function useResumes(
   listed: number[],

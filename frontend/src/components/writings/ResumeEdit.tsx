@@ -8,14 +8,13 @@ import { WritingBox } from '../controls/WritingBox.tsx'
 import { type Typed, wouldBeLost } from './useResumes.ts'
 
 /**
- * The box in which a person changes the whole text of a tailored resume.
- * `shown` is the one that stands, above it, which saving takes the place of: it
- * says so where that is not the one they began from, and that there is nowhere
- * to save to when none stands. Stopping asks first when it would lose what they
- * typed. `name` is what the resume is called, with its job.
+ * The box in which a person changes the whole text of a tailored resume. `shown` is the
+ * one that stands, above it, which saving takes the place of: it says so where that is
+ * not the one they began from, and that there is nowhere to save to when none stands.
+ * Stopping asks first when it would lose what they typed. `name` is what the resume is
+ * called, with its job.
  *
- * Its alert line is empty when there is nothing to say, so that a screen reader
- * hears each change of its words.
+ * Its alert line stays, so a screen reader hears each change of its words.
  */
 export function ResumeEdit({
   name,

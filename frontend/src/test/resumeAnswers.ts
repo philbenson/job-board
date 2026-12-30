@@ -2,7 +2,7 @@ import type { ResumeOfJob, WrittenResume } from '../api/tailoredResumes.ts'
 import type { Reply } from './requests.ts'
 import { type Others, type Stands, stubWritingRoutes } from './writingService.ts'
 
-/** No resume tailored for the job yet, with any field replaced. One it is given is the last asked for. */
+/** No resume tailored for the job yet. One it is given is the last asked for. */
 export function resumeOfJobWith(fields: Stands<ResumeOfJob> = {}): ResumeOfJob {
   return {
     resume: null,
@@ -16,10 +16,7 @@ export function resumeOfJobWith(fields: Stands<ResumeOfJob> = {}): ResumeOfJob {
   }
 }
 
-/**
- * A resume of two sections, the first with a line in the person's own words,
- * with any field replaced.
- */
+/** A resume of two sections, the first with a line in the person's own words. */
 export function writtenResumeWith(fields: Partial<WrittenResume> = {}): WrittenResume {
   return {
     id: 21,
@@ -69,7 +66,7 @@ export function resumeAnswer(status: number, body: ResumeOfJob | { detail: unkno
 
 const RESUME_ROUTE = /^\/api\/leads\/\d+\/resume(\?resume=\d+&edits=\d+|\/text)?$/
 
-/** Stands in for the four routes of a tailored resume, as stubWritingRoutes says. */
+/** As stubWritingRoutes says. */
 export function stubResumeService({
   read = [],
   write = [],

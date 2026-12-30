@@ -17,16 +17,14 @@ const SAID_IN: Record<WrittenBrief['fits'][number]['found_in'], string> = {
 }
 
 /**
- * What a brief was written from and when, and that the posting changed since if it
- * has. Whether the profile or the resume has is not known, so a brief speaks of
- * both in the past.
+ * That the posting changed since is said if it has. Whether the profile or the resume
+ * has is not known, so a brief speaks of both in the past.
  */
 export function writtenFrom({ posting_read_at, changed }: WrittenBrief): string {
   const from = `Written by a model from the posting, your profile and your resume as they read on ${dayOfMoment(posting_read_at)}. Nothing was looked up, and it may be wrong.`
   return changed ? `${from} The posting has changed since then.` : from
 }
 
-/** How many fits the service left out and why, or null for none. */
 export function droppedText(dropped: number): string | null {
   if (dropped === 0) {
     return null
@@ -64,7 +62,6 @@ export function briefParts(brief: WrittenBrief): BriefPart[] {
   ]
 }
 
-/** The whole brief about `job` as plain text, to be kept or read somewhere else. */
 export function briefAsText(job: string, brief: WrittenBrief): string {
   const parts = briefParts(brief).flatMap(({ heading, notes, lines }) => [
     heading,

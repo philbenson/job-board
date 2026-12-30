@@ -21,7 +21,6 @@ const BRIEF: Kind<BriefOfJob, WrittenBrief> = {
   without: (of) => ({ ...of, brief: null }),
 }
 
-/** The briefs opened in one list of jobs, held as `useWritings` holds anything written. */
 export function useBriefs(
   listed: number[],
   provider: ModelProvider | null,

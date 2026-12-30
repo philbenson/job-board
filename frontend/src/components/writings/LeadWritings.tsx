@@ -5,11 +5,10 @@ import type { Under } from './LeadWriting.tsx'
 import type { AllWritings } from './useLeadWritings.ts'
 
 /**
- * What a person can have written about a job, each kind behind a button of its
- * own. `listed` is the row of the list that says which of them there are. With
- * `onlyHeld` a kind shows only once it was opened here, as for a lead that was
- * just marked: one may be being written, and the list of jobs applied for offers
- * the rest.
+ * What a person can have written about a job, each kind behind a button of its own.
+ * `listed` is the row of the list that says which of them there are. With `onlyHeld` a
+ * kind shows only once it was opened here, as for a lead that was just marked: one may
+ * be being written, and the list of jobs applied for offers the rest.
  */
 export function LeadWritings({
   lead,

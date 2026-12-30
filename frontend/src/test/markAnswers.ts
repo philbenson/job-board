@@ -15,7 +15,7 @@ export const NEWER: Record<MarkKind, string> = {
 export const MAX_UPDATES = 50
 export const TOO_MANY = `This application has ${MAX_UPDATES} updates, the most it can hold. Remove one to add another.`
 
-/** A lead with every detail a rating can have, with any field replaced. */
+/** A lead with every detail a rating can have. */
 export function leadWith(fields: Partial<Lead> = {}): Lead {
   return {
     posting_id: 7,
@@ -40,7 +40,7 @@ export function leadWith(fields: Partial<Lead> = {}): Lead {
   }
 }
 
-/** A lead marked as applied for, with any field of the mark replaced. */
+/** A lead marked as applied for. */
 export function markWith(fields: Partial<Mark> = {}): Mark {
   const lead = fields.lead ?? leadWith({ posting_id: fields.posting_id ?? 7 })
   return {
@@ -57,7 +57,6 @@ export function markWith(fields: Partial<Mark> = {}): Mark {
   }
 }
 
-/** An update on an application, with any of its fields replaced. */
 export function updateWith(fields: Partial<Update> = {}): Update {
   return {
     id: 3,
@@ -69,7 +68,6 @@ export function updateWith(fields: Partial<Update> = {}): Update {
   }
 }
 
-/** A reply the contract allows, typed so it changes when the backend's does. */
 export function marksAnswer(
   status: number,
   body: MarksBody | Mark | Update | MarkRefusedBody | UndoRefusedBody | { detail: string },
@@ -98,7 +96,6 @@ export function newerMark(marked: MarkKind): Promise<Response> {
   return marksAnswer(409, { detail: NEWER[marked], marked })
 }
 
-/** The answer to a mark taken back. */
 export function undoneAnswer(): Promise<Response> {
   return Promise.resolve(new Response(null, { status: 204 }))
 }

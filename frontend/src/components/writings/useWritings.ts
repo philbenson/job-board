@@ -40,7 +40,6 @@ export type Kind<Of extends WritingStanding, Written extends { id: number }> = {
   without: (of: Of) => Of
 }
 
-/** What came of one last. */
 export type Said = 'written' | 'thrown-away' | 'saved' | 'put-back'
 
 /** How a list says what came of one that is out of sight, after the job's name. */
@@ -56,7 +55,7 @@ const saidElsewhere = (said: Said, noun: string): string =>
 export type Held<Of> = {
   job: string
   open: boolean
-  /** It as the service last gave it, or null until it has. */
+  /** As the service last gave it, or null until it has. */
   of: Of | null
   doing: 'reading' | 'asking' | 'saving' | 'throwing' | null
   /** What to say while the newest read of one being written has failed. */
@@ -93,7 +92,7 @@ export type Change<Of> = {
 export type Writings<Of extends WritingStanding, Written extends { id: number }> = {
   kind: Kind<Of, Written>
   held: ReadonlyMap<number, Held<Of>>
-  /** Whose key is saved, for each to name as the one it is asked of. */
+  /** Whose key is saved, or null where none is known. */
   provider: ModelProvider | null
   left: Left | null
   /** What to say of those out of sight, in the list's own two lines. */
@@ -118,7 +117,6 @@ export function isHeld(one: Held<WritingStanding> | undefined): boolean {
   return one?.of?.running === true || (doing !== null && doing !== 'reading')
 }
 
-/** Why the last one asked for was not written, or nothing when it was. */
 export function whyNotWritten(
   of: WritingStanding | null,
   noun: string,
@@ -130,23 +128,21 @@ export function whyNotWritten(
 }
 
 /**
- * Those of one kind opened in one list of jobs, by the posting shown; `listed`
- * holds those the list shows now, and `provider` is whose key is saved. Kept by
- * the list and not by the job on it, so that one stays as it was when the list
- * is read again, and one being written is followed to its end when its job leaves
- * the list or the person closes it. What came of such a one is said by the job's
- * name in `said` and `problem`, for the list to show in its own lines until
- * `forget`, or until it is opened.
+ * Those of one kind opened in one list of jobs, by the posting shown; `listed` holds
+ * those the list shows now. They are kept by the list and not by the job on it, so that
+ * one stays as it was when the list is read again, and one being written is followed to
+ * its end when its job leaves the list or the person closes it. What came of such a one
+ * is said by the job's name in `said` and `problem`, for the list to show in its own
+ * lines until `forget`, or until it is opened.
  *
- * Nothing is asked of a job until one is opened on it, and then once, and again
- * as `usePoll` does while it is being written. `onEnded` hears once of each that
- * ended while the list was on the page, however it ended, with why it was not
- * written, or null; `onRefused` of each asked for that the service would not
- * begin, whatever for.
+ * Nothing is asked of a job until one is opened on it, and then once, and again as
+ * `usePoll` does while it is being written. `onEnded` hears once of each that ended
+ * while the list was on the page, however it ended, with why it was not written, or
+ * null; `onRefused` of each asked for that the service would not begin, whatever for.
  *
- * An ask whose answer was lost is followed by a read before anything is said of
- * it: asked twice, it is paid for twice. So is one the service refused, since
- * what is shown may be behind what another tab did.
+ * An ask whose answer was lost is followed by a read before anything is said of it:
+ * asked twice, it is paid for twice. So is one the service refused, since what is shown
+ * may be behind what another tab did.
  */
 export function useWritings<Of extends WritingStanding, Written extends { id: number }>(
   kind: Kind<Of, Written>,
@@ -197,7 +193,7 @@ export function useWritings<Of extends WritingStanding, Written extends { id: nu
     setLeft(of)
   }
 
-  /** Says what came of a request about a job's one, which is over with that. */
+  /** Says what came of a request, which is over with that. */
   function tell(id: number, said: Said | null, problem: string): void {
     const inSight = newest.current.get(id)?.open === true && onList.current.includes(id)
     put(id, { said, problem, doing: null, unseen: !inSight })
@@ -309,7 +305,7 @@ export function useWritings<Of extends WritingStanding, Written extends { id: nu
     put(id, { said: null, problem: '' })
   }
 
-  /** Sends a change, and resolves to how things stand with it made, or to null once told why not. */
+  /** Resolves to how things stand with the change made, or to null once told why not. */
   async function sent(
     id: number,
     { doing, ask, wasMade, mayBeMadeBefore = false, notMade, notKnown }: Change<Of>,

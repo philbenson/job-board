@@ -7,8 +7,8 @@ import type {
 import { answerOnlyAbort, type Reply } from './requests.ts'
 
 /**
- * The profile the backend answers for someone who has saved these target
- * titles and no other section: every other section is null until saved.
+ * The profile of someone who has saved these target titles and no other section: every
+ * other section is null until saved.
  */
 export function profileWith(titles: string[]): ProfileBody {
   return {
@@ -24,7 +24,6 @@ export function profileWith(titles: string[]): ProfileBody {
   }
 }
 
-/** A profile whose every section has been saved, so none is null. */
 export type FullProfile = {
   [Key in keyof ProfileBody]: NonNullable<ProfileBody[Key]>
 }
@@ -57,7 +56,6 @@ export function fullProfile(): FullProfile {
   }
 }
 
-/** A body the contract allows, typed so it changes when the backend's does. */
 export function answer(
   status: number,
   body: ProfileBody | SaveRefusalBody,
@@ -109,7 +107,6 @@ export function stubProfileService(
   return fetchMock
 }
 
-/** The JSON bodies sent to one save route, in order. */
 export function sentTo(
   fetchMock: ReturnType<typeof stubProfileService>,
   route: SectionRoute,

@@ -2,7 +2,7 @@ import { vi } from 'vitest'
 import type { AnswerRefusalBody, ConflictBody, InterviewBody } from '../api/interview.ts'
 import { answerOnlyAbort } from './requests.ts'
 
-/** The interview as the backend reads it before any start, with these overrides. */
+/** The interview as the backend reads it before any start. */
 export function interviewWith(overrides: Partial<InterviewBody> = {}): InterviewBody {
   return {
     status: 'not-started',
@@ -20,10 +20,8 @@ export function interviewWith(overrides: Partial<InterviewBody> = {}): Interview
 /** An interview with a status that this page does not know. */
 export const NEWER_INTERVIEW = { ...interviewWith(), status: 'paused' } as unknown as InterviewBody
 
-/** How one interview route answers, given what was sent. */
 type InterviewReply = (init?: RequestInit) => Promise<Response>
 
-/** A body the contract allows, typed so it changes when the backend's does. */
 export function interviewAnswer(
   status: number,
   body?: InterviewBody | ConflictBody | AnswerRefusalBody,
@@ -58,7 +56,6 @@ export function heldInterviewReply() {
   }
 }
 
-/** The interview's routes, each standing for one method and path. */
 type InterviewRoutes = {
   read: InterviewReply
   start: InterviewReply
@@ -78,9 +75,8 @@ function routeOf(url: string, method: string | undefined): keyof InterviewRoutes
 }
 
 /**
- * Stands in for the service's interview routes, each answering as `routes`
- * says and never answering when it says nothing. `others` answers every
- * other request, refused by default.
+ * Each route answers as `routes` says and never answers when it says nothing. `others`
+ * answers every other request, refused by default.
  */
 export function stubInterviewService(
   routes: Partial<InterviewRoutes>,
@@ -98,7 +94,6 @@ export function stubInterviewService(
   return fetchMock
 }
 
-/** The requests made to one interview route, in order. */
 export function callsTo(
   fetchMock: ReturnType<typeof stubInterviewService>,
   route: keyof InterviewRoutes,

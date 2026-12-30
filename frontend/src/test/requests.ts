@@ -15,7 +15,6 @@ export function answerOnlyAbort(init?: RequestInit): Promise<Response> {
   })
 }
 
-/** Puts `answer` in the place of fetch, and gives what records each request. */
 export function stubFetch(answer: (url: string, init?: RequestInit) => Promise<Response>) {
   const fetchMock = vi.fn(answer)
   vi.stubGlobal('fetch', fetchMock)

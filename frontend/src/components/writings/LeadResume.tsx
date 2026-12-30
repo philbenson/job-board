@@ -22,13 +22,12 @@ const WORDS: Words = {
 }
 
 /**
- * The person's resume tailored for a job, which `LeadWriting` shows as it does
- * anything written about one, and which they can change.
+ * The person's resume tailored for a job, which they can change.
  *
- * Once they have, their own text stands and what was written is kept behind it,
- * to be opened or gone back to. Going back is asked about first, since their
- * text goes for good. While they change it, or are asked, no other button that
- * would change it is on the page.
+ * Once they have, their own text stands and what was written is kept behind it, to be
+ * opened or gone back to. Going back is asked about first, since their text goes for
+ * good. While they change it, or are asked, no other button that would change it is on
+ * the page.
  */
 export function LeadResume({
   lead,
@@ -83,8 +82,8 @@ export function LeadResume({
   }
 
   /**
-   * Puts focus where the box was opened from, now that it has gone, or on the
-   * heading when there is no resume left to change.
+   * Puts focus where the box was opened from, now that it has gone, or on the heading
+   * when there is no resume left to change.
    */
   function moveOn(change: () => void): void {
     flushSync(change)

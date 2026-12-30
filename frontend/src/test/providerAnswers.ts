@@ -96,7 +96,6 @@ export const GOOGLE: ModelProvider = {
   },
 }
 
-/** The three providers a person can save a key of, as the service answers them. */
 export const OFFERED: ModelProvidersBody = {
   providers: [ANTHROPIC, OPENAI, GOOGLE],
   ratings_a_day: 100,
@@ -105,7 +104,7 @@ export const OFFERED: ModelProvidersBody = {
   tailored_resumes_a_day: 10,
 }
 
-/** The service's answer of what is offered, which a test of anything else leaves as it is. */
+/** What is offered, which a test of anything else leaves as it is. */
 export function providersAnswer(body: ModelProvidersBody = OFFERED): Promise<Response> {
   return Promise.resolve(
     new Response(JSON.stringify(body), {
