@@ -4,8 +4,9 @@ import { dayOfMoment } from '../wording/dayText.ts'
 /** A part of a brief: what is said of it as a whole, then its lines. */
 export type BriefPart = { heading: string; notes: string[]; lines: string[] }
 
-// The service looks for the words, and cannot tell what they mean. Where it did
-// not find them it cannot say that they are not there, only that it did not.
+// The service looks for the words, and cannot tell what they mean. When it does not
+// find them, the page may say only that they were not found, and not that they are not
+// there.
 const WHAT_WAS_CHECKED =
   'Each line gives the words it rests on. That they were in your resume or among the skills in your profile was checked. That they mean what the line says was not.'
 
@@ -17,8 +18,8 @@ const SAID_IN: Record<WrittenBrief['fits'][number]['found_in'], string> = {
 }
 
 /**
- * That the posting changed since is said if it has. Whether the profile or the resume
- * has is not known, so a brief speaks of both in the past.
+ * Whether the profile or the resume has changed since is not known, so a brief speaks
+ * of both in the past.
  */
 export function writtenFrom({ posting_read_at, changed }: WrittenBrief): string {
   const from = `Written by a model from the posting, your profile and your resume as they read on ${dayOfMoment(posting_read_at)}. Nothing was looked up, and it may be wrong.`
@@ -72,7 +73,10 @@ export function briefAsText(job: string, brief: WrittenBrief): string {
   return [job, '', writtenFrom(brief), '', ...parts].join('\n')
 }
 
-/** What a posting asks for, to be read on from: a model may end it as a sentence. */
+/**
+ * What a posting asks for, without the mark a model may end it with, since the sentence
+ * goes on.
+ */
 function named(asked: string): string {
   return asked.replace(/[.:;]$/, '')
 }

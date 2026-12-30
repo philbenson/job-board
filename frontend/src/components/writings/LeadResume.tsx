@@ -54,14 +54,16 @@ export function LeadResume({
   const typed = resumes.typed.get(id)
   const isTheirs = written !== null && written.edited !== null
   if (asksToGoBack && (one?.open !== true || !isTheirs)) {
-    // Closed with the question open, which opening it again is no answer to, or
-    // their own text has gone, by the answer or meanwhile somewhere else.
+    // The question closes by itself in two cases. The person closed the resume, and
+    // opening it again must not ask. Or their own text has gone, because they went back
+    // to what was written, here or in another tab.
     setAsksToGoBack(false)
   }
   const asked = useRef(false)
   useEffect(() => {
-    // The button that had focus went with the question. Closing it, and Keep it,
-    // leave focus on a button that stays.
+    // The button that had focus has left the page with the question. Focus is not lost
+    // when the person closed the resume or pressed Keep it: it is then on a button that
+    // stays.
     if (asked.current && !asksToGoBack && focusHere(null)) {
       const next = changeButton.current ?? heading.current
       next?.focus()
@@ -125,6 +127,8 @@ export function LeadResume({
   }
 
   let change: ReactNode = null
+  // The box is also shown when the service refused to read the resume: what the person
+  // typed must stay in sight, for them to copy.
   if (one && (one.of !== null || one.refused) && typed !== undefined) {
     change = (
       <ResumeEdit

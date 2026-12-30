@@ -28,15 +28,15 @@ export function wouldBeLost({ text, from }: Typed): boolean {
   return text !== from.text
 }
 
-/** What they typed so, by the posting of its job. */
+/** What a person typed over their tailored resumes, by the posting of the job. */
 export type Typing = {
   typed: ReadonlyMap<number, Typed>
   type: (id: number, now: Typed) => void
   /** Forgets what they typed for a job, unless they have typed on since it was this. */
   letGo: (id: number, text: string) => void
   /**
-   * Hears which jobs a list shows, by the list's own name, as it shows others, and
-   * whether a read of the list is under way.
+   * Each list tells here, under a name of its own, which jobs it shows now and whether
+   * it is being read.
    */
   lists: (list: string, ids: number[], isRead: boolean) => void
   /** What they would lose of jobs that no list shows, so that no box holds it. */
@@ -120,7 +120,7 @@ export function useResumes(
   const typed = typing ?? own
   const { lists } = typed
   const list = useId()
-  // The numbers as one string, since the list of them is another on every draw.
+  // The numbers as one string, since the array is a new one on every render.
   const ids = listed.join()
   useEffect(() => {
     lists(list, ids === '' ? [] : ids.split(',').map(Number), isRead)

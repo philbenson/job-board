@@ -7,9 +7,10 @@ const READ_EACH_LINE =
 export const WHAT_WAS_CHECKED = `${READ_EACH_LINE} Each line the model wrote was checked for numbers, names and job titles that are not in the lines it came from, and for a “no” or a “helped” that it leaves out. The check compares words and not meanings, so a line can still say you have a degree you only began, claim more than you did, join two true things into a false one, or leave out something that matters.`
 
 /**
- * Whose text a tailored resume is comes before anything else that is said of it. What
- * to look for is said of their own text here, since the lines that say it of what was
- * written are closed then, and lines of the model's may stand in theirs.
+ * Whose text a tailored resume is comes before anything else that is said of it. The
+ * advice to read each line is repeated here for their own text: `LeadResume` then folds
+ * away the lines a model wrote, and WHAT_WAS_CHECKED with them, but the person may have
+ * kept some of those lines in theirs.
  */
 export function writtenFromResume({ resume_read_at, changed, edited }: WrittenResume): string {
   const from = `the text of your resume as it was on ${dayOfMoment(resume_read_at)}`
@@ -24,7 +25,10 @@ export function writtenFromResume({ resume_read_at, changed, edited }: WrittenRe
     : written
 }
 
-/** What the service did not keep as the model wrote it: each by what was done, and none left out. */
+/**
+ * One sentence for each thing the service did to what the model wrote, so that the
+ * person is told of all of them.
+ */
 export function notKept({ replaced, left_out, headings_replaced }: WrittenResume): string[] {
   const said: string[] = []
   if (replaced > 0) {

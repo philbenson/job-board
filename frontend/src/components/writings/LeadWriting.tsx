@@ -22,6 +22,7 @@ const LEVELS = {
   h4: { heading: 'h5', part: 'h6' },
 } as const
 
+/** The level of the heading of the job that something written is under. */
 export type Under = keyof typeof LEVELS
 
 export type PartLevel = (typeof LEVELS)[Under]['part']
@@ -62,21 +63,20 @@ const saidText = (said: Said, noun: string): string =>
  * A button that shows what is written about a job, below the lead or the application,
  * and closes it again, which keeps focus. The button says whether there is one, by the
  * one itself once it has been read and before then by `listed`, which is what the list
- * says of the job. `writings` are those of its kind in the list, and `body` shows what
- * one says; `asText` is what is copied.
+ * says of the job.
  *
  * Every word of it is shown as text: a model wrote it from a posting, which may have
  * told it to put an address there.
  *
- * The status and alert lines stay while it is open, so a screen reader hears each
- * change of their words. So does the button that has one written, held while one is.
- * When what was written is thrown away focus goes to the heading, and not to that
- * button: Enter pressed again would have another written, which is paid for.
+ * The status and alert lines stay while it is open, for the reason `StatusLine` gives.
+ * The button that asks for one to be written stays too, held while one is being
+ * written. When what was written is thrown away focus goes to the heading, and not to
+ * that button: Enter pressed again would have another written, which is paid for.
  *
  * Throwing away is asked about first. So is writing it again where `losesTheirs` says
  * the person changed it, in the place of that button, and both questions then say that
- * the changes go too. Each is of the one shown, so when a newer one stands by then it
- * closes.
+ * the changes go too. Each question is about the one shown. When a newer one stands by
+ * the time Yes is pressed, that one is kept and shown, and the question closes.
  *
  * What came of copying has lines of its own, by its button, since another may be on its
  * way: the first lines go on saying so.
@@ -109,7 +109,8 @@ export function LeadWriting<Of extends WritingStanding, Written extends { id: nu
   onward?: RefObject<HTMLHeadingElement | null>
 }) {
   const [asking, setAsking] = useState<Asking>(null)
-  // What came of copying one last, and which, as it read: nothing is said of another.
+  // What came of the last copy, with the number and the text of what was copied. Once
+  // the page shows another, or the text reads differently, nothing is said of it.
   const [copied, setCopied] = useState<{ id: number; text: string; done: boolean } | null>(null)
   const area = useRef<HTMLDivElement>(null)
   const ownHeading = useRef<HTMLHeadingElement>(null)
@@ -129,7 +130,8 @@ export function LeadWriting<Of extends WritingStanding, Written extends { id: nu
   const held = isHeld(one)
   const isOpen = one?.open === true
   if (change !== null && asking !== null) {
-    // The person went on to change it, so the question is not one they left open.
+    // The person began to change the text and left the question unanswered. It closes,
+    // or it would be back on the page once they stop.
     setAsking(null)
   }
 
@@ -346,7 +348,6 @@ function statusOf({ of, doing, lostTouch, said }: Held<WritingStanding>, noun: s
   return said === null ? '' : saidText(said, noun)
 }
 
-/** The heading names the list too. */
 export function WrittenPart({
   heading,
   level: Heading,

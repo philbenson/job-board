@@ -17,10 +17,8 @@ export type AllWritings = {
 
 /**
  * Everything written about the jobs of one list, each kind held apart, so that one of
- * each can be under way for the same job. `onEnded` is called after each, of any kind,
- * that is written or was not, with why it was not, or null, and `onRefused` after each
- * that the service would not begin. `isRead` is whether the list is being read, for
- * `typing` to know.
+ * each can be under way for the same job. `onEnded` and `onRefused` hear of every kind,
+ * as `useWritings` says, and `isRead` is as `useResumes` says.
  */
 export function useLeadWritings(
   listed: number[],

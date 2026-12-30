@@ -11,10 +11,9 @@ import { type Typed, wouldBeLost } from './useResumes.ts'
  * The box in which a person changes the whole text of a tailored resume. `shown` is the
  * one that stands, above it, which saving takes the place of: it says so where that is
  * not the one they began from, and that there is nowhere to save to when none stands.
- * Stopping asks first when it would lose what they typed. `name` is what the resume is
- * called, with its job.
+ * Stopping asks first when it would lose what they typed.
  *
- * Its alert line stays, so a screen reader hears each change of its words.
+ * Its alert line stays, for the reason `StatusLine` gives.
  */
 export function ResumeEdit({
   name,

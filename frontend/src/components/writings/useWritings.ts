@@ -62,14 +62,17 @@ export type Held<Of> = {
   lostTouch: string
   said: Said | null
   problem: string
-  /** Whether the last two were not in sight as they came. */
+  /** Whether `said` or `problem` was set while what it is about was out of sight. */
   unseen: boolean
   /**
    * Whether a change was sent and nothing has told since if it was made, so that
    * what stands may be another than `of`.
    */
   unsure: boolean
-  /** Whether the service refused to read it, so that opening it again shows none either. */
+  /**
+   * Whether the service refused to read it when it was opened. What the person typed
+   * over a resume is then shown all the same.
+   */
   refused: boolean
 }
 
@@ -111,7 +114,10 @@ export type Writings<Of extends WritingStanding, Written extends { id: number }>
   forget: () => void
 }
 
-/** Whether what is under way with one holds what would change it. A read of it does not. */
+/**
+ * Whether something under way with it could change it, and so holds its buttons. A read
+ * could not.
+ */
 export function isHeld(one: Held<WritingStanding> | undefined): boolean {
   const doing = one?.doing ?? null
   return one?.of?.running === true || (doing !== null && doing !== 'reading')
@@ -135,10 +141,12 @@ export function whyNotWritten(
  * is said by the job's name in `said` and `problem`, for the list to show in its own
  * lines until `forget`, or until it is opened.
  *
- * Nothing is asked of a job until one is opened on it, and then once, and again as
- * `usePoll` does while it is being written. `onEnded` hears once of each that ended
- * while the list was on the page, however it ended, with why it was not written, or
- * null; `onRefused` of each asked for that the service would not begin, whatever for.
+ * Nothing is asked about a job until one is opened on it. It is read at each opening,
+ * unless something is under way with it, and again as `usePoll` does while it is being
+ * written. `onEnded` hears of each that a poll, or the answer to asking for it, finds
+ * ended while the list is on the page, with why it was not written, or null, and not of
+ * one that any other read finds so; `onRefused` of each asked for that the service
+ * would not begin, whatever for.
  *
  * An ask whose answer was lost is followed by a read before anything is said of it:
  * asked twice, it is paid for twice. So is one the service refused, since what is shown
@@ -260,7 +268,10 @@ export function useWritings<Of extends WritingStanding, Written extends { id: nu
     return goOn.includes(true)
   })
 
-  /** Shows a job's one, which is read now unless something is under way with it. */
+  /**
+   * Shows what is written about a job, which is read now unless something is under way
+   * with it.
+   */
   async function open(lead: Lead): Promise<void> {
     const id = lead.posting_id
     const before = newest.current.get(id)
@@ -294,13 +305,13 @@ export function useWritings<Of extends WritingStanding, Written extends { id: nu
     }
   }
 
-  /** Puts a job's one out of sight. One being written goes on. */
+  /** Puts what is written about a job out of sight. One being written goes on. */
   function close(id: number): void {
     unsay(id)
     put(id, { open: false })
   }
 
-  /** Takes back what was last said of a job's one. What is under way with it goes on. */
+  /** Takes back what was last said about a job. What is under way with it goes on. */
   function unsay(id: number): void {
     put(id, { said: null, problem: '' })
   }
@@ -357,7 +368,7 @@ export function useWritings<Of extends WritingStanding, Written extends { id: nu
     if (now?.running === true) {
       show(id, now)
     } else if (now !== null) {
-      // Ended before its answer was given up on, so no poll watches it end.
+      // It had ended by the time the answer came, so no poll watches it end.
       ended(id, now)
     }
   }
@@ -372,9 +383,9 @@ export function useWritings<Of extends WritingStanding, Written extends { id: nu
   }
 
   /**
-   * Throws a job's one away for good, and never one written since, which is
-   * shown in its place. Resolves to whether that settled it: one that may still
-   * be there is worth asking for again.
+   * Throws a job's brief or resume away for good. One written since is never thrown
+   * away, and is shown in its place. Resolves to whether that settled it: when it did
+   * not, the thing may still be there, and the person can press again.
    */
   async function throwAway(id: number, shown: Written): Promise<boolean> {
     const signal = newRequest(id)
@@ -415,7 +426,8 @@ export function useWritings<Of extends WritingStanding, Written extends { id: nu
     left,
     provider,
     said: byName(({ said }) => (said === null ? '' : saidElsewhere(said, kind.noun))),
-    // Of what a change came to, that is all: why the last one was not written is older news.
+    // While there is something to say of a change, only that is said: why the last one
+    // was not written is older news.
     problem: byName(
       ({ of, said, problem }) =>
         problem || (said === null ? whyNotWritten(of, kind.noun, provider) : ''),
@@ -443,9 +455,10 @@ export function joined(...said: (string | false)[]): string {
 }
 
 /**
- * Whether one whose answer was lost was asked for all the same. Told by the last
- * asked for about this job, whatever became of it: how many are left changes with
- * another job's too, and as an old one comes back to the day.
+ * Whether one was asked for although the answer was lost. The number of the last one
+ * asked for about this job tells, whatever became of it. How many are left does not: it
+ * changes with requests for other jobs too, and grows again as old requests stop
+ * counting.
  */
 function wasAsked(now: WritingStanding, before: WritingStanding): boolean {
   return (now.last_asked ?? 0) > (before.last_asked ?? 0)
