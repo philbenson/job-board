@@ -1,5 +1,3 @@
-"""The person's profile as the model reads it: every saved section, in order."""
-
 from typing import Any
 
 import pytest
@@ -128,7 +126,7 @@ HEADINGS = {
 
 
 def test_the_text_and_these_tests_have_every_section_of_the_profile() -> None:
-    # A rating reads the text alone, so a section it leaves out is one nobody is rated by.
+    # A rating reads the text alone, so nobody is rated by a section it leaves out.
     assert set(HEADINGS) == set(FULL) == set(Profile.model_fields)
 
 

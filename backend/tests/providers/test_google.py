@@ -1,7 +1,4 @@
-"""What Google's API alone does, asked and answered through its real client.
-
-What every provider has to do the same is in ``test_every_provider.py``.
-"""
+"""What Google's API alone does, asked and answered through its real client."""
 
 import logging
 import os
@@ -49,8 +46,8 @@ NAMED = {
     "LANGSMITH_GATEWAY_API_KEY": "the operator's own",
     "LANGSMITH_API_KEY": "the operator's own",
 }
-# The first turns LangChain's package to Vertex AI unless it is told otherwise, and both
-# turn the client that it builds, whatever it is told.
+# The first turns LangChain's package to Vertex AI unless it is told otherwise. Both turn the client
+# that it builds, whatever it is told.
 TO_VERTEX_AI = ("GOOGLE_GENAI_USE_VERTEXAI", "GOOGLE_GENAI_USE_ENTERPRISE")
 REFUSED_LOCATION = "User location is not supported for the API use."
 NOT_A_KEY = error(400, "INVALID_ARGUMENT", "API_KEY_INVALID")
@@ -140,9 +137,8 @@ async def test_each_answer_to_a_check_has_its_outcome_and_the_key_is_in_no_log(
     assert len(answer.requests) == 1
     assert key not in caplog.text
     assert key[:20] not in caplog.text
-    # The line that says 404 is of a 404 alone.
     assert ("answered 404" in caplog.text) == (reply.status == 404)
-    # Every key is refused alike, and nobody but whoever runs the service can change that.
+    # Every key is refused alike, and only whoever runs the service can change that.
     alarms = [record for record in caplog.records if record.levelno == logging.ERROR]
     assert len(alarms) == (outcome == "country-refused")
 
@@ -208,7 +204,7 @@ ENDED = {
         ("SAFETY", "RECITATION", "BLOCKLIST", "PROHIBITED_CONTENT", "SPII"), "declined"
     ),
     "MAX_TOKENS": "cut-off",
-    # Of no refusal by the model, and of no whole reply either.
+    # Neither a refusal by the model nor a whole reply.
     **dict.fromkeys(
         (
             "MALFORMED_FUNCTION_CALL",
@@ -294,8 +290,7 @@ async def test_what_the_environment_names_changes_nothing_of_a_request(
     for name, value in NAMED.items():
         monkeypatch.setenv(name, value)
     named = await asked()
-    # GOOGLE_CLOUD_AGENT_ENGINE_ID, whatever it holds, adds one word to what the client
-    # says that it is.
+    # GOOGLE_CLOUD_AGENT_ENGINE_ID, whatever it holds, adds a word to the client's name.
     what_it_is = plain.headers.pop("user-agent")
     assert named.headers.pop("user-agent") == f"{what_it_is}+remote_reasoning_engine"
     assert named == plain

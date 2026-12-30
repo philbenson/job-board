@@ -31,8 +31,7 @@ from job_board.tailoring.prompt import INSTRUCTIONS as TAILORING_INSTRUCTIONS
 
 EACH_PROVIDER = pytest.mark.parametrize("provider", PROVIDERS.values(), ids=PROVIDERS)
 
-# What the page for getting a key is told of each use of it: what it mostly costs,
-# and the most it can where that differs.
+# By each use of a key: what it mostly costs, and the most it can where that differs.
 ESTIMATES_OF: dict[Purpose, set[str]] = {
     "scoring": {"hundred_ratings", "longest_day"},
     "interview": {"interview"},
@@ -135,7 +134,6 @@ def test_the_longest_profile_is_one_with_every_section_at_its_limits() -> None:
 @EACH_PROVIDER
 def test_a_hundred_ratings_keep_the_opening_through_each_run_of_25(provider: Provider) -> None:
     bill = Bill(provider)
-    # A rating is asked for with no tools, so nothing is added for them.
     opening = bill.tokens(RATING_INSTRUCTIONS, Rating.model_json_schema(), 1_600)
     for posting in range(100):
         bill.opening(opening, sent_before=posting % 25 != 0)
@@ -165,7 +163,7 @@ def test_a_question_sends_again_all_that_was_read_and_answered_before(provider: 
         opening = provider.tool_tokens + bill.tokens(QUESTION_INSTRUCTIONS, QUESTION_TOOLS)
         for before in range(requests):
             bill.opening(opening, sent_before=before > 0)
-            # All that is read is read after the first request.
+            # Nothing is read before the first request.
             bill.reads(before * reply_tokens + (bill.tokens(read_characters) if before else 0))
             bill.writes(reply_tokens)
         return bill.cents

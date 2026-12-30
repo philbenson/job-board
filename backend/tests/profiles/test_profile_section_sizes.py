@@ -1,11 +1,8 @@
 """Every section's largest body fits under the body cap, as a browser sends it.
 
-Each body is built from the section's own limits: every list at its cap, every
-text at its longest, in characters four bytes long in UTF-8, the widest any
-character is, and sent as a browser sends it, with text unescaped in UTF-8.
-An encoder that escapes non-ASCII text, as Python's json.dumps does by default,
-makes a body up to three times larger, and a full section sent that way can be
-refused. Raising a limit past what the body cap allows fails here.
+Every list is at its cap, and every text at its longest in characters of four bytes, the most in
+UTF-8. A browser leaves text unescaped. An encoder that escapes it, as Python's json.dumps does by
+default, makes a body up to three times larger, which can be refused.
 """
 
 import json
@@ -41,13 +38,12 @@ from job_board.profiles.sections import (
 )
 from job_board.web.body_limit import LARGEST_BODY_BYTES
 
-# The first of a run of letters each four bytes in UTF-8, unchanged by folding
-# case or composition, so every text below is kept exactly as sent.
+# The first of a run of four-byte letters that folding case and composing leave as sent.
 FOUR_BYTE_LETTERS = 0x20000
 
 
 def widest(n: int, length: int) -> str:
-    """Text of ``length`` four-byte characters, different for each ``n``."""
+    """Text of ``length`` characters, different for each ``n``."""
     return chr(FOUR_BYTE_LETTERS + n) * length
 
 

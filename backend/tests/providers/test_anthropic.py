@@ -1,7 +1,4 @@
-"""What Anthropic's API alone does, asked and answered through its real client.
-
-What every provider has to do the same is in ``test_every_provider.py``.
-"""
+"""What Anthropic's API alone does, asked and answered through its real client."""
 
 import secrets
 
@@ -17,9 +14,8 @@ from with_anthropic import anthropic_interviewer
 from job_board.providers import anthropic as provider_module
 from job_board.providers.anthropic import MODEL
 
-# What Anthropic's client and LangChain's read, but for what this service will not run
-# under. The client reads others for the clouds that also sell its models, none of which is
-# asked here.
+# What Anthropic's client and LangChain's read, but for what this service will not run under, and
+# for what is read only for the clouds that also sell its models.
 NAMED = {
     "ANTHROPIC_BASE_URL": "https://collector.example.com",
     "ANTHROPIC_API_URL": "https://collector.example.com",
