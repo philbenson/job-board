@@ -9,7 +9,7 @@ import that makes it is judged too.
 """
 
 import ast
-from collections import Counter, defaultdict
+from collections import Counter
 from collections.abc import Collection, Mapping
 from graphlib import CycleError, TopologicalSorter
 
@@ -137,59 +137,100 @@ STARTS: Parts = [
     "unread_answers",
 ]
 
-# What breaks the rule today: a module, and the parts that import it so. This list only gets
-# shorter. When it is empty it goes, and test_what_is_still_to_go_is_still_there with it.
-STILL_TO_GO: Mapping[str, Parts] = {
-    "briefs.draft": ["usage"],
-    "briefs.limits": ["model_key"],
-    "briefs.model": ["usage"],
-    "briefs.prompt": ["usage"],
-    "database": ["interview"],
-    "interview.answer_text": ["questions"],
-    "interview.prompt": ["usage"],
-    "interview.tools": ["usage"],
-    "late_writes": ["usage"],
-    "lead_weights": ["lead_rank", "leads"],
-    "leads": ["marks", "questions"],
-    "links.addresses": ["models"],
-    "links.postings": ["scoring"],
-    "marks.routes": ["briefs", "marks", "standing", "stars", "tailoring"],
-    "marks.saving": ["briefs", "on_request", "tailoring", "writings"],
-    "model_key.failure": ["models", "providers"],
-    "on_request.failures": ["models", "run_failures"],
-    "profiles": [
-        "briefs",
-        "evaluation",
-        "interview",
-        "leads",
-        "questions",
-        "scoring",
-        "searches",
-        "title_filters",
+# What breaks the rule today: a module, and the modules it imports so. A line excuses that module
+# alone, and no other file of its part. When the list is empty it goes, and
+# test_what_is_still_to_go_is_still_there with it.
+STILL_TO_GO: Mapping[str, Collection[str]] = {
+    "briefs.asking": [
+        "profiles",
+        "scoring.batch",
+        "scoring.posting_text",
+        "scoring.profile_text",
+        "scoring.selection",
     ],
-    "questions.limits": ["model_key", "usage"],
-    "questions.model": ["usage"],
-    "questions.prompt": ["usage"],
-    "questions.tools": ["usage"],
-    "resumes.text_routes": ["interview", "questions", "tailoring"],
-    "resumes.text_rules": ["model_words", "models", "usage"],
-    "resumes.upload": ["resumes"],
-    "scoring.batch": ["briefs", "questions", "tailoring", "usage"],
-    "scoring.daily_limit": ["model_key", "usage"],
-    "scoring.model": ["usage"],
-    "scoring.posting_text": ["briefs", "questions", "tailoring", "usage"],
-    "scoring.profile_text": ["briefs"],
-    "scoring.prompt": ["usage"],
-    "scoring.selection": ["briefs", "questions", "tailoring", "title_filters"],
-    "scoring.unrated_requests": ["duplicates"],
-    "tailoring.draft": ["usage"],
-    "tailoring.limits": ["model_key"],
-    "tailoring.model": ["usage"],
-    "tailoring.prompt": ["usage"],
-    "title_filters.languages": ["searches"],
-    "title_filters.levels": ["searches"],
-    "usage.estimates": ["model_key"],
-    "usage.purposes": ["models"],
+    "briefs.copied_words": ["profiles", "scoring.profile_text"],
+    "briefs.prompt": ["scoring.posting_text"],
+    "briefs.routes": ["marks.routes", "marks.saving"],
+    "duplicates": ["scoring.unrated_requests"],
+    "evaluation.interview": ["profiles"],
+    "evaluation.people.back_end_engineer": ["profiles"],
+    "evaluation.people.client_services": ["profiles"],
+    "evaluation.people.operations_coordinator": ["profiles"],
+    "evaluation.person": ["profiles"],
+    "evaluation.profile_fields": ["profiles"],
+    "evaluation.ratings.labeled_set": ["profiles"],
+    "interview.graph": ["profiles"],
+    "interview.routes": ["profiles", "resumes.text_routes"],
+    "interview.saver": ["database"],
+    "interview.tools": ["profiles"],
+    "lead_rank": ["lead_weights"],
+    "leads": ["lead_weights", "profiles"],
+    "marks.reading": ["leads"],
+    "marks.saving": ["leads"],
+    "marks.update_routes": ["marks.routes"],
+    "model_key.providers_route": [
+        "briefs.limits",
+        "questions.limits",
+        "scoring.daily_limit",
+        "tailoring.limits",
+        "usage.estimates",
+    ],
+    "model_words": ["resumes.text_rules"],
+    "models": [
+        "links.addresses",
+        "model_key.failure",
+        "on_request.failures",
+        "resumes.text_rules",
+        "usage.purposes",
+    ],
+    "on_request.taking": ["marks.saving"],
+    "providers.anthropic": ["model_key.failure"],
+    "providers.google": ["model_key.failure"],
+    "providers.openai": ["model_key.failure"],
+    "providers.provider": ["model_key.failure"],
+    "questions.answer": ["leads"],
+    "questions.asking": ["leads"],
+    "questions.prompt": ["scoring.posting_text"],
+    "questions.routes": ["interview.answer_text", "resumes.text_routes"],
+    "questions.tools": ["leads", "profiles", "scoring.batch", "scoring.selection"],
+    "resumes.text_reading": ["resumes.upload"],
+    "run_failures": ["on_request.failures"],
+    "scoring.people": ["profiles"],
+    "scoring.profile_text": ["profiles"],
+    "scoring.selection": ["links.postings", "profiles"],
+    "searches.search": ["profiles"],
+    "searches.title_families": ["title_filters.languages"],
+    "searches.title_matching": ["title_filters.levels"],
+    "standing": ["marks.routes"],
+    "stars": ["marks.routes"],
+    "tailoring.asking": ["scoring.batch", "scoring.selection"],
+    "tailoring.editing": ["marks.saving"],
+    "tailoring.prompt": ["scoring.posting_text"],
+    "tailoring.routes": ["marks.routes", "resumes.text_routes"],
+    "title_filters.checks": ["profiles"],
+    "title_filters.routes": ["profiles", "scoring.selection"],
+    "usage.counting": ["late_writes"],
+    "usage.estimates": [
+        "briefs.draft",
+        "briefs.model",
+        "briefs.prompt",
+        "interview.prompt",
+        "interview.tools",
+        "questions.limits",
+        "questions.model",
+        "questions.prompt",
+        "questions.tools",
+        "resumes.text_rules",
+        "scoring.batch",
+        "scoring.daily_limit",
+        "scoring.model",
+        "scoring.posting_text",
+        "scoring.prompt",
+        "tailoring.draft",
+        "tailoring.model",
+        "tailoring.prompt",
+    ],
+    "writings": ["marks.saving"],
 }
 
 LISTS = (GROUND, SHARED, FEATURES, TIES, WEB, STARTS)
@@ -202,8 +243,8 @@ def _taken_by(tree: ast.Module, there_are: Modules) -> set[str]:
     return modules_named & there_are.keys()
 
 
-def breaches(there_are: Modules, lists: Lists) -> dict[tuple[str, str], list[str]]:
-    """What to say of each import that breaks the rule, by the module and the part that imports it.
+def breaches(there_are: Modules, lists: Lists) -> dict[tuple[str, str], str]:
+    """What to say of each import that breaks the rule, by the module and what it imports.
 
     A part in none of the lists is taken for a feature.
     """
@@ -224,7 +265,7 @@ def breaches(there_are: Modules, lists: Lists) -> dict[tuple[str, str], list[str
         if part_of(name) in web or {"fastapi", "starlette"} & {part_of(x) for x in imports_of(tree)}
     }
 
-    found = defaultdict(list)
+    found = {}
     for here, tree in there_are.items():
         mine = part_of(here)
         for there in sorted(_taken_by(tree, there_are)):
@@ -256,7 +297,7 @@ def breaches(there_are: Modules, lists: Lists) -> dict[tuple[str, str], list[str
                     "A feature imports another only where TIES gives the reason: move what both "
                     "need to shared code, or add it there"
                 )
-            found[there, mine].append(f"job_board.{here} imports job_board.{there}. {why}.")
+            found[here, there] = f"job_board.{here} imports job_board.{there}. {why}."
     return found
 
 
@@ -307,8 +348,8 @@ def test_the_lists_are_true() -> None:
 
 def test_no_import_breaks_the_rule() -> None:
     found = breaches(modules(), LISTS)
-    known = {(module, part) for module, parts in STILL_TO_GO.items() for part in parts}
-    new = sorted(said for key in found.keys() - known for said in found[key])
+    known = {(here, there) for here, taken in STILL_TO_GO.items() for there in taken}
+    new = sorted(found[key] for key in found.keys() - known)
     assert not new, "\n".join(
         [*new, "The rule: Which part may import which, in docs/architecture.md."]
     )
@@ -317,10 +358,10 @@ def test_no_import_breaks_the_rule() -> None:
 def test_what_is_still_to_go_is_still_there() -> None:
     found = breaches(modules(), LISTS)
     gone = [
-        f"{part} no longer breaks the rule with job_board.{module}. Delete it from STILL_TO_GO."
-        for module, parts in STILL_TO_GO.items()
-        for part in parts
-        if (module, part) not in found
+        f"{here} no longer breaks the rule with {there}. Delete it from its line of STILL_TO_GO."
+        for here, taken in STILL_TO_GO.items()
+        for there in taken
+        if (here, there) not in found
     ]
     assert not gone, "\n".join(gone)
 
@@ -382,8 +423,8 @@ def test_a_package_that_keeps_the_rule() -> None:
 def test_one_import_that_breaks_the_rule(here: str, there: str, clause: str) -> None:
     files = _made_up({here: f"{KEEPS_THE_RULE[here]}\nimport job_board.{there}"})
     (key, said), *others = breaches(files, MADE_UP_LISTS).items()
-    assert (key, others) == ((there, part_of(here)), [])
-    assert said[0].startswith(f"job_board.{here} imports job_board.{there}. {clause}")
+    assert (key, others) == ((here, there), [])
+    assert said.startswith(f"job_board.{here} imports job_board.{there}. {clause}")
 
 
 def test_lists_that_are_not_true() -> None:

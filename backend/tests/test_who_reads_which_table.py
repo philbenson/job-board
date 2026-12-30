@@ -10,7 +10,6 @@ statements are in Go, and nothing here sees them.
 """
 
 import ast
-from collections import defaultdict
 from collections.abc import Collection, Mapping
 
 import pytest
@@ -70,27 +69,31 @@ READERS: Readers = {
     "title_filters": (["Posting"], "the dropped postings are shown, and counted, as they stand"),
 }
 
-# What breaks the rule today: a table, and the parts that use it and are not in READERS for it.
-# This list only gets shorter: an owner answers in the part's place, or the part goes to READERS
-# with its reason. When it is empty it goes, with what reads it.
+# What breaks the rule today: a module, and the tables it uses so. A line excuses that module alone,
+# and no other file of its part. A use leaves the list when the owner is asked instead, or when
+# READERS gives the reason for it. When the list is empty it goes, with what reads it.
 STILL_TO_GO: Mapping[str, Collection[str]] = {
-    "DroppedPosting": ["scoring"],
-    "LeadWriting": ["briefs", "listed_writings", "tailoring"],
-    "ModelKey": ["functions", "model_errors", "on_request"],
-    "Person": ["deletion", "late_writes", "links", "marks", "scoring"],
-    "Posting": [
-        "listed_writings",
-        "on_request",
-        "questions",
-        "scoring",
-        "standing",
-        "stars",
-        "writing_state",
-        "writings",
-    ],
-    "PostingForm": ["questions"],
-    "ProfileRow": ["leads"],
-    "ResumeRow": ["on_request"],
+    "briefs.asking": ["LeadWriting"],
+    "deletion.command": ["Person"],
+    "deletion.removal": ["Person"],
+    "functions.scoring": ["ModelKey"],
+    "late_writes": ["Person"],
+    "leads": ["ProfileRow"],
+    "links.saving": ["Person"],
+    "listed_writings": ["LeadWriting", "Posting"],
+    "marks.saving": ["Person"],
+    "model_errors": ["ModelKey"],
+    "on_request.readiness": ["ModelKey", "ResumeRow"],
+    "on_request.taking": ["Posting"],
+    "questions.tools": ["Posting", "PostingForm"],
+    "scoring.batch": ["Person"],
+    "scoring.people": ["Person", "Posting"],
+    "scoring.selection": ["DroppedPosting", "Posting"],
+    "standing": ["Posting"],
+    "stars": ["Posting"],
+    "tailoring.asking": ["LeadWriting"],
+    "writing_state": ["Posting"],
+    "writings": ["Posting"],
 }
 
 
@@ -126,18 +129,16 @@ def _used_by(tree: ast.Module) -> set[str]:
     return used
 
 
-def breaches(
-    there_are: Modules, owners: Owners, readers: Readers
-) -> dict[tuple[str, str], list[str]]:
-    """What to say of each use that breaks the rule, by the table and the part that uses it."""
-    found = defaultdict(list)
-    for name, tree in there_are.items():
-        part = part_of(name)
+def breaches(there_are: Modules, owners: Owners, readers: Readers) -> dict[tuple[str, str], str]:
+    """What to say of each use that breaks the rule, by the module and the table it uses."""
+    found = {}
+    for here, tree in there_are.items():
+        part = part_of(here)
         reads, _ = readers.get(part, ([], ""))
         for table in sorted(_used_by(tree) & owners.keys() - {*reads}):
             if (owner := owners[table]) != part:
-                found[table, part].append(
-                    f"job_board.{name} uses {table}, which {owner} owns. Ask {owner}, by a "
+                found[here, table] = (
+                    f"job_board.{here} uses {table}, which {owner} owns. Ask {owner}, by a "
                     "function or a condition to join on, or give the reason in READERS."
                 )
     return found
@@ -175,8 +176,8 @@ def test_the_lists_are_true() -> None:
 
 def test_no_use_breaks_the_rule() -> None:
     found = breaches(modules(), OWNERS, READERS)
-    known = {(table, part) for table, parts in STILL_TO_GO.items() for part in parts}
-    new = sorted(said for key in found.keys() - known for said in found[key])
+    known = {(here, table) for here, tables in STILL_TO_GO.items() for table in tables}
+    new = sorted(found[key] for key in found.keys() - known)
     page = "The rule: Which part may use which table, in docs/architecture.md."
     assert not new, "\n".join([*new, page])
 
@@ -184,10 +185,10 @@ def test_no_use_breaks_the_rule() -> None:
 def test_what_is_still_to_go_is_still_there() -> None:
     found = breaches(modules(), OWNERS, READERS)
     gone = [
-        f"{part} no longer breaks the rule with {table}. Delete it from STILL_TO_GO."
-        for table, parts in STILL_TO_GO.items()
-        for part in parts
-        if (table, part) not in found
+        f"{here} no longer breaks the rule with {table}. Delete it from its line of STILL_TO_GO."
+        for here, tables in STILL_TO_GO.items()
+        for table in tables
+        if (here, table) not in found
     ]
     assert not gone, "\n".join(gone)
 
@@ -214,9 +215,10 @@ def test_a_package_that_keeps_the_rule() -> None:
 
 
 @pytest.mark.parametrize(
-    ("part", "text", "table"),
+    ("here", "text", "table"),
     [
         ("marks", "from job_board.models import Job", "Job"),
+        ("marks.late", "from job_board.models import Job", "Job"),
         ("marks", "def late():\n    from job_board.models import Job", "Job"),
         ("marks", "from job_board import models\nselect(models.Job)", "Job"),
         ("listing", "from job_board.models import Person\nselect(Person)", "Person"),
@@ -224,11 +226,11 @@ def test_a_package_that_keeps_the_rule() -> None:
         ("web", "import job_board.models\nselect(job_board.models.Person)", "Person"),
     ],
 )
-def test_one_use_that_breaks_the_rule(part: str, text: str, table: str) -> None:
-    found = breaches(_made_up({part: text}), MADE_UP_OWNERS, MADE_UP_READERS)
+def test_one_use_that_breaks_the_rule(here: str, text: str, table: str) -> None:
+    found = breaches(_made_up({here: text}), MADE_UP_OWNERS, MADE_UP_READERS)
     ((key, said),) = found.items()
-    assert key == (table, part)
-    assert said[0].startswith(f"job_board.{part} uses {table}, which ")
+    assert key == (here, table)
+    assert said.startswith(f"job_board.{here} uses {table}, which ")
 
 
 def test_lists_that_are_not_true() -> None:
