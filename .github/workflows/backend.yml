@@ -12,6 +12,8 @@ on:
       - "render.yaml"
       # Another reads how many hours this page says the daily limit counts over.
       - "frontend/src/components/modelKey/ModelKeyPanel.tsx"
+      # Another reads how long this sentence says that rating waits after a change.
+      - "frontend/src/components/wording/ratingStarts.ts"
       # Another reads how long the page waits for the answer about one lead.
       - "frontend/src/api/request.ts"
       - "frontend/src/api/standing.ts"
