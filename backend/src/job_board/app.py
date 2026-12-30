@@ -6,7 +6,6 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from job_board import standing
 from job_board.briefs import routes as brief_routes
 from job_board.database import make_engine, make_sessionmaker
 from job_board.deletion import routes as deletion_routes
@@ -20,6 +19,7 @@ from job_board.leads.search_turns import SearchTurns
 from job_board.links import routes as links_routes
 from job_board.logging_setup import configure_logging
 from job_board.marks import routes as marks_routes
+from job_board.marks import standing
 from job_board.marks import update_routes as mark_update_routes
 from job_board.model_key import providers_route as model_providers_route
 from job_board.model_key import routes as model_key_routes

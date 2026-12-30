@@ -60,7 +60,8 @@ READERS: Readers = {
     "links": (["LeadMark", "Posting", "Score"], "a pasted link is shown with what became of it"),
     "marks": (
         ["Posting"],
-        "a marked job is shown as it stands today, and a mark is found by its posting's job",
+        "a marked job is shown as it stands today, and a mark or a star is found by its "
+        "posting's job",
     ),
     "model_runs": (["LeadQuestion", "LeadWriting"], "whether a run is over is told of both alike"),
     "postings": (
@@ -83,7 +84,6 @@ READERS: Readers = {
 STILL_TO_GO: Mapping[str, Collection[str]] = {
     "leads.listing": ["ProfileRow"],
     "questions.tools": ["PostingForm"],
-    "standing": ["Posting"],
 }
 
 

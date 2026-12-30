@@ -75,7 +75,6 @@ FEATURES: Parts = [
     "marks",
     "questions",
     "scoring",
-    "standing",
     "tailoring",
     "title_filters",
 ]
@@ -90,7 +89,6 @@ TIES: Ties = {
     ("questions", "leads"): "a question is about the person's leads, found as the page finds them",
     ("questions", "marks"): "a question may be about what the person did with a lead",
     ("scoring", "title_filters"): "a batch leaves out what the person's filters drop",
-    ("standing", "marks"): "how a lead stands is told by its mark",
 }
 # The web files that routes of several features share.
 WEB: Parts = ["web"]
