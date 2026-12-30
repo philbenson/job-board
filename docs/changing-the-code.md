@@ -96,19 +96,24 @@ These rules hold for every provider:
 
 A brief is one kind, a tailored resume the other.
 
-1. **Its name** in `WritingKind` in `table_codes.py`. The table's check is made from it, so it needs a migration, and the test that compares the tables with the migrations fails until there is one.
-2. **Its package**, with a `Writing` that holds its limits, as `briefs/asking.py` does, its run, and its routes, included in `app.py`.
-3. **Whether a job has one**, which the lists of the leads and of the marked jobs say: its line in `STALE_AFTER` in `leads/listed_writings.py`, and its field in `ListedLead` and in `Mark`. A test asks for each.
-4. **[Its purpose of usage](#adding-a-purpose-of-usage)**, with what it is likely to cost.
-5. **Its lines in the test of [who imports whom](#where-a-new-module-goes)**: the package in `FEATURES`, and in `TIES` that `leads` and `provider_choice` import it.
-6. **The web app**: its requests in `frontend/src/api/`, and its panel in `frontend/src/components/writings/`, where `LeadWritings.tsx` and `useLeadWritings.ts` name each kind.
-7. **What an obeyed posting could do to it**, a row in [that table](design-choices.md#what-an-obeyed-posting-can-do).
-8. **The sentences that name each kind**, in these places:
-   - in `frontend/src/components/`: `WhatALimitStops` in `modelKey/KeyStepParts.tsx`, `dailyLimit` in `modelKey/modelKeyWords.ts`, and what `account/DeleteMyDataPanel.tsx` and `resume/ResumePanel.tsx` say is kept;
-   - [personal data](personal-data.md): what is kept, the copies of the resume, and what is sent to a model;
-   - [what the job board does](what-it-does.md), [how the parts fit together](architecture.md), the table of packages in [the backend's page](../backend/README.md#the-packages), [the web app's page](../frontend/README.md), [the glossary](glossary.md) and the [front page](../README.md).
+Write the new kind's name first, run the backend's tests, and keep what they print. For each file that names the other kinds, `tests/test_pages_name_each_kind.py` gives the lines to read. One mention is enough for that test, so once a file has the new kind anywhere, it says no more about the file's other sentences.
 
-Nothing notices when step 6, 7 or 8 is missing.
+1. **Its name** in `WritingKind` in `table_codes.py`, with a migration, since the table's check is made from it. If the pages use the name for something else too, as they do "resume", give it another word to be looked for by, in `WORDS` in that test.
+2. **Its package**, with a `Writing` that holds its limits, as `briefs/asking.py` does, its run, and its routes, included in `app.py`.
+3. **Whether a job has one**, which the lists of the leads and of the marked jobs say: its line in `STALE_AFTER` in `leads/listed_writings.py`, and its field in `ListedLead` and in `Mark`.
+4. **[Its purpose of usage](#adding-a-purpose-of-usage)**, with what it is likely to cost and how many a day may have.
+5. **Its lines in the test of [who imports whom](#where-a-new-module-goes)**: the package in `FEATURES`, and in `TIES` that `leads` and `provider_choice` import it.
+6. **The web app**, once the types are written again: its requests in `frontend/src/api/`, and its panel in `frontend/src/components/writings/`, where `LeadWritings.tsx` and `useLeadWritings.ts` name each kind.
+7. **The sentences that name each kind**, at the lines that the first run gave, and a row for its package in [the backend's page](../backend/README.md#the-packages).
+
+A test or the type check fails while any of those is missing. Nothing notices these:
+
+| Where | What |
+| --- | --- |
+| a file that names the kinds in several sentences | every sentence but one. In `frontend/src/components/modelKey/KeyStepParts.tsx`, the costs in `KeyCosts` hide the sentence in `WhatALimitStops` |
+| [what an obeyed posting can do](design-choices.md#what-an-obeyed-posting-can-do) | how many requests the sentence under the table counts, once the new one has its row |
+| `tests/test_late_writes.py` and `tests/test_google.py` | its request, in `FOUND_GONE` of the first and among the models that the second asks |
+| the tests of the package and of the panel | the new kind's own cases |
 
 What was written is kept, and read back with today's model of it. So a new field takes a default, or a migration writes it into every one kept.
 
@@ -213,9 +218,9 @@ The search and [the title filters](what-it-does.md#title-filters) both read `tit
 1. **Its name** in `Purpose` in `table_codes.py`, with a migration, since the table's check is made from it.
 2. **The request** goes inside `counted(...)`, before anything reads its reply.
 3. **The module that asks**, in `COUNTED_BY` in `tests/test_usage_counting.py`, with the one that counts it. The test fails until it is there, but it looks at whole files. A second, uncounted request in a module already named passes it.
-4. **What it is likely to cost**, in `Estimates` in `provider_choice/cost_estimates.py`: most often, and at the longest. The same names go in `LikelyCosts` in `provider_choice/routes.py`. A test asks for both. A daily limit goes beside them in `ProvidersToChoose`, which nothing asks for. When `provider_choice` imports a feature for the first time, the two go in [`TIES`](#where-a-new-module-goes).
-5. **What is written from it again**: the [API description](../backend/README.md#the-api-description), which a test compares with the app, and the types made from it.
-6. **The web app**: its words in `frontend/src/api/usage.ts` and `frontend/src/components/modelKey/UsagePanel.tsx`, which the type check asks for once the types are new. `KeyCosts` in `frontend/src/components/modelKey/KeyStepParts.tsx` shows what it is likely to cost, which a test asks for. A daily limit goes in the same line of the page, which nothing asks for.
+4. **What it is likely to cost**, in `Estimates` in `provider_choice/cost_estimates.py`: most often, and at the longest. The same names go in `LikelyCosts` in `provider_choice/routes.py`, and how many a day may have in `ProvidersToChoose` beside it. A test asks for each. When `provider_choice` imports a feature for the first time, the two go in [`TIES`](#where-a-new-module-goes).
+5. **What is written from it again**: the [API description](../backend/README.md#the-api-description), which a test compares with the app, with the types made from it, and [what each provider is sent](#adding-a-model-provider) (step 5 there), where a test asks for a request of each purpose.
+6. **The web app**: its words in `frontend/src/api/usage.ts` and `frontend/src/components/modelKey/UsagePanel.tsx`, which the type check asks for once the types are new. `KeyCosts` in `frontend/src/components/modelKey/KeyStepParts.tsx` shows what it is likely to cost, which a test asks for. How many a day may have goes in the same line of the page, which nothing asks for.
 
 An estimate comes from the service's own limits and texts, and replies of an assumed length. A model is priced once, in its provider's module, and the pages hold no price.
 

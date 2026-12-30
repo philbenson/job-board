@@ -2,7 +2,7 @@
 
 A kind is looked for as a word in a whole file. So a file that names it once passes, however many
 of its other sentences leave it out. *Adding a kind of writing about a job*, in
-``docs/changing-the-code.md``, says which sentences to read.
+``docs/changing-the-code.md``, says how to find those.
 """
 
 import re
