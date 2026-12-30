@@ -215,7 +215,7 @@ Measure a change to a check, to a list of words or to how a title is read, which
 
 1. **The check**, a function in `title_filters/checks.py` that takes a `Seeker` and returns a `Check`, and its place in `CHECKS` in `title_filters/search_and_checks.py`. The checks are asked in that order, and the first to drop a posting gives the reason that the person reads.
 2. **Its name** in `DropKind` in `table_codes.py`, with a migration, since the table's check is made from it. `tests/test_schema_catalog.py` fails until there is one.
-3. **The two sentences in the code that list the kinds**: the comment above `DropKind`, and the description of `kind` in `title_filters/routes.py`. Nothing notices when they are out of date.
+3. **The two sentences in the code that list the kinds**: the comment above `DropKind`, and the description of `kind` in `title_filters/preview.py`. Nothing notices when they are out of date.
 4. **What is written from it again**: the [API description](../backend/README.md#the-api-description), which a test compares with the app, and the types made from it.
 5. **The web app**: `frontend/src/api/filters.ts`, and the sentences of two files in `frontend/src/components/filters/`: `FilteredList.tsx`, which says why, and `DroppedPostings.tsx`, which says what lets it back. With the new types, the type check asks for all three.
 6. **What a person can read of it** under [Title filters](what-it-does.md#title-filters): a row of the table, and a line in the list of what lets a posting back. Nothing notices when either is missing.
