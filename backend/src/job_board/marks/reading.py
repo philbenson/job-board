@@ -52,11 +52,11 @@ def _answer(mark: LeadMark, updates: list[Update], today: RowMapping) -> Mark:
     """
     return Mark.model_validate(
         {
+            **today,
             "posting_id": mark.posting_id,
             "kind": mark.kind,
             "reason": mark.reason,
             "marked_at": mark.marked_at,
-            **today,
             "lead": mark.lead,
             "updates": updates,
         }
@@ -90,8 +90,8 @@ async def marks_of(
         .offset(offset)
         .limit(limit)
     )
-    rows = [(today[LeadMark], today) for today in found.mappings()]
-    updates = await updates_on(session, [mark for mark, _ in rows])
-    marks = [_answer(mark, updates[mark.id], today) for mark, today in rows]
+    rows = found.mappings().all()
+    updates = await updates_on(session, [row[LeadMark] for row in rows])
+    marks = [_answer(row[LeadMark], updates[row[LeadMark].id], row) for row in rows]
     # Two statements, so a mark made between them could leave the count behind.
     return Marks(marks=marks, total=max(total or 0, offset + len(marks) if marks else 0))

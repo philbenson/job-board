@@ -88,7 +88,8 @@ def test_there_is_a_daily_limit_for_each_use_of_a_key_but_the_interview() -> Non
         f"ProvidersToChoose in provider_choice/routes.py has {', '.join(limits)}. It needs one for "
         f"each of {', '.join(PURPOSES)}, but for the interview, which has a limit of its own and "
         "none a day. Give the new one there and in the answer of read_model_providers, and say it "
-        "in KeyCosts, in frontend/src/components/modelKey/KeyStepParts.tsx"
+        "in KeyCosts, in frontend/src/components/modelKey/KeyStepParts.tsx. If the new use has "
+        "none a day either, leave it out here, as the interview is"
     )
 
 

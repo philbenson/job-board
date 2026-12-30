@@ -254,7 +254,8 @@ def test_every_model_that_reads_a_posting_is_told_what_the_mark_stands_for(packa
     instructions = import_module(f"job_board.{package}.prompt").INSTRUCTIONS
     assert instructions.count(f'"{LEFT_OUT}"') == 1, (
         f"INSTRUCTIONS in {package}/prompt.py should have UNREAD_PART of postings/posting_text.py "
-        "in it, once. Without it the model takes what was cut from a long posting for not said"
+        "in it, once. Without it the model takes what was cut from a long posting for not said. A "
+        "prompt that reads no posting is left out above, as the interviewer's is"
     )
 
 

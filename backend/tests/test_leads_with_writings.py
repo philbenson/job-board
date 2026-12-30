@@ -36,7 +36,8 @@ def test_the_lists_say_of_each_kind_whether_a_job_has_one(
     assert said == set(WRITING_KINDS), (
         f"{answer.__name__} in {file} needs a field has_<kind> for each of WRITING_KINDS, and no "
         "other: write it by the ones there are, with its description, and make the API's "
-        "description and the web app's types again"
+        "description and the web app's types again. A field that says something else of a job "
+        "takes a name that does not begin with has_"
     )
 
 

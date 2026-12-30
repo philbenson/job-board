@@ -53,7 +53,7 @@ describe('API clients', () => {
 
     expect(
       Object.keys(description.paths).filter((route) => !sources.includes(`'${route}'`)),
-      'no module of src/api/ takes its types from these routes, so the web app asks them nothing: write their requests, as briefs.ts does',
+      'no module of src/api/ takes its types from these routes, so the web app asks them nothing: write their requests, as briefs.ts does. One that the web app has no use for is left out here by its name',
     ).toEqual([])
   })
 })
