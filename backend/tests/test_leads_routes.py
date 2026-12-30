@@ -425,7 +425,7 @@ async def test_answers_the_best_100_and_counts_every_lead(planted: Planted) -> N
 
 
 @pytest.mark.parametrize("search", [{}, {"company": "Example Co"}])
-async def test_a_search_sends_no_more_statements_for_a_hundred_leads_than_for_ten(
+async def test_a_search_sends_as_many_statements_for_a_hundred_leads_as_for_ten(
     planted: Planted, search: dict[str, str]
 ) -> None:
     sent = {}

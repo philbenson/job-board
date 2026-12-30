@@ -367,6 +367,8 @@ async def test_asking_what_a_person_has_left_reads_far_fewer_pages_than_there_ar
             ),
             {"stored": stored, "person": person},
         )
+        # Without it the case of 1,000 passes however the question is asked:
+        # PostgreSQL plans for tables it has not counted.
         await connection.execute(text("ANALYZE postings, scores, settings_boards"))
     with statements_sent(holding="scores") as statements:
         await run()
