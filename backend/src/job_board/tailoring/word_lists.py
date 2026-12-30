@@ -66,6 +66,9 @@ MS_BUT_NO_DEGREE = (
     r"|\bMS(?=[ -](?i:access|azure|excel|office|outlook|powerpoint|sharepoint|sql|teams|visio"
     r"|windows|word)\b)"
 )
+# "Masters in History" and "Masters, Harbour State College" say a master's degree. "Two scrum
+# masters" are people.
+A_DEGREE_LIKE_A_PLURAL = r"(?:^|\b(?=\w+ (?:in|of|degree)\b))(master|bachelor)s\b"
 
 # Words that lower the title beside them, so that a line which leaves one out raises the person:
 # "assistant manager", "assistant to the president", "engineer intern", "PhD candidate".

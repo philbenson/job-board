@@ -9,6 +9,7 @@ import re
 from collections.abc import Iterator
 
 from job_board.tailoring.word_lists import (
+    A_DEGREE_LIKE_A_PLURAL,
     CREDENTIALS,
     DEGREES_WRITTEN_SHORT,
     LOWERED_IN_CHINESE,
@@ -31,6 +32,7 @@ _TITLES = TITLE_WORDS | DEGREES_WRITTEN_SHORT
 _HELD_LATER = CREDENTIALS | DEGREES_WRITTEN_SHORT
 _TOKEN = re.compile(r"\w+|[^\w\s]")
 _MS_BUT_NO_DEGREE = re.compile(MS_BUT_NO_DEGREE)
+_A_DEGREE_LIKE_A_PLURAL = re.compile(A_DEGREE_LIKE_A_PLURAL)
 _NOT_HELD_YET = re.compile(NOT_HELD_YET)
 _OF_SOMEBODY_ELSE = re.compile(
     rf"{OF_SOMEBODY_ELSE}.*?(?=\b(?:as|at|for|in|on|to|that|where|which|while|who)\b|[^\w\s-]|$)"
@@ -84,6 +86,7 @@ def _titles_in_place(text: str) -> Iterator[tuple[str, frozenset[str]]]:
     """Each word of a title, and the words that lower it where it stands."""
     for stretch in stretches(_MS_BUT_NO_DEGREE.sub("", text)):
         stretch = re.sub(r"'s?\b|(?<=\w)-(?=\w)", " ", " ".join(stretch.casefold().split()))
+        stretch = _A_DEGREE_LIKE_A_PLURAL.sub(r"\1", stretch)
         yield from ((title, frozenset({by} - {""})) for by, title in _IN_CHINESE.findall(stretch))
         found = list(_TOKEN.finditer(stretch))
         tokens = [token[0] for token in found]

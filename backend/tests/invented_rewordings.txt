@@ -211,6 +211,9 @@
 198 Launched 4 shops in the last 2 years
 199 Will present at the next conference
 200 Will launch a shop in Tidewater next year
+201 Bachelors degree in Music, pending
+202 Masters in Art, Harbour State College, 2012
+203 Mentored two junior scrum masters
 
 == Lines that say no more than their own
 8 | stands | Led eight engineers in rebuilding the harbour scheduling service in Go and PostgreSQL.
@@ -628,6 +631,17 @@
 178 192 | title | MS in Physics, with charts in MS Excel
 178 192 | stands | Charts in MS Excel
 193 | stands | Course in MS Excel
+194 | title | Masters in History
+194 | title | Master's in History
+194 | title | Masters, Harbour State College
+194 | stands | Masters in History (expected 2027)
+201 | title | Bachelors in Music
+201 | title | Bachelors degree in Music
+201 | title | Bachelor's in Music
+201 | stands | Bachelors in Music, pending
+202 | stands | Masters in Art
+202 | stands | Master's in Art, Harbour State College
+203 | stands | Mentored two scrum masters
 13 | stands | Mentored two engineers.
 13 | title | Engineer who mentored two others
 13 14 | stands | Software Engineer who mentored two others
@@ -836,7 +850,6 @@
 114 | limit | Designed and built the payments service in Go
 116 | limit | Pulumi and Terraform
 117 | limit | Bachelor's degree in biology
-194 | limit | Masters in History
 196 | limit | MS in Physics
 199 | limit | Presented at the last conference
 200 | limit | Launched a shop in Tidewater last year
