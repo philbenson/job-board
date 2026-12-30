@@ -66,8 +66,8 @@ export function DeleteMyDataPanel({
   // is closed and asked again.
   const mayBeDeleted = useRef(false)
 
-  // A deletion still out when the panel goes is not called back; only its
-  // answer has nobody to tell.
+  // A deletion still out when the panel goes is made all the same: aborting only stops
+  // the page from listening for its answer.
   useEffect(
     () => () => {
       request.current?.abort()
@@ -181,8 +181,7 @@ export function DeleteMyDataPanel({
           onKeep={keep}
         />
       )}
-      {/* Stays on the page and changes its words, which is what a screen reader
-          announces. */}
+      {/* Always on the page, for the reason `StatusLine` gives. */}
       <p role="status">
         {shown.kind === 'deleting' && 'Deleting your data…'}
       </p>

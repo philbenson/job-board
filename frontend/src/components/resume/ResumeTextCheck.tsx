@@ -61,8 +61,9 @@ const READ_LINES: Record<NonNullable<ReadState> | 'none', string> = {
  * gave is said until the text is checked or a save fails, since it tells the person
  * what an empty box is for.
  *
- * The status and alert lines stay on the page, so a screen reader hears each change of
- * their words. Save is held with aria-disabled, so focus stays on it.
+ * The status and alert lines stay on the page, for the reason `StatusLine` gives. A
+ * held control has `aria-disabled`, since `disabled` would drop keyboard focus. That
+ * stops no press, so its handler must do nothing too.
  */
 export function ResumeTextCheck({
   held: resumeHeld = false,
@@ -80,7 +81,6 @@ export function ResumeTextCheck({
   const [text, setText] = useState('')
   // The first read of the text, or the one that Retry asked for.
   const [reading, setReading] = useState<'first' | 'retry' | null>('first')
-  // Bumped by Retry, to run the loading effect again.
   const [attempt, setAttempt] = useState(0)
   // Whether the last read of the text said that there is no resume.
   const [noResume, setNoResume] = useState(false)

@@ -23,9 +23,10 @@ export const KEPT_YOURS =
   'This section was changed elsewhere while you were editing it, by you or the interviewer. Save keeps your version; reloading the page shows the other one, and loses anything not yet saved on the page.'
 
 /**
- * The profile panel's reads after its first: `version` numbers the read the stored
- * sections came from, counted when it was sent, and `newestSent` the newest sent so
- * far.
+ * The profile panel's reads after its first, each numbered as it is sent. `version` is
+ * the one that the stored sections came from. `newestSent` gives the newest sent so
+ * far. It is a function because a part calls it as a save of its own answers, to know
+ * which reads were sent before that.
  */
 export type ProfileReads = { version: number; newestSent: () => number }
 
@@ -37,12 +38,14 @@ type SaveShown =
 export type ProfilePart<Route extends SectionRoute> = {
   /** A save is out: every control in the part changes nothing. */
   held: boolean
-  /** False until the section is first saved, by any visit, and once it is deleted. */
+  /**
+   * False until the section is first saved, by any visit, and once it is deleted.
+   * Always true of the target titles, which the service gives as a list from the start.
+   */
   answered: boolean
   /** The editors' notice line, which also says a section was changed elsewhere. */
   notice: StatusWords
   saveLine: string
-  /** Puts a notice on the editors' line. */
   say: (notice: string) => void
   /** Clears both lines, for a Save that sends nothing and says why itself. */
   clearLines: () => void
@@ -87,10 +90,11 @@ export type ProfilePart<Route extends SectionRoute> = {
  * left with any.
  *
  * A save that had no answer may have been made, so the part reads its section before it
- * says anything of it. When that read does not find it, a later one may, and the save
- * is then said to have been made, not to be somebody else's. The backend may keep a
- * body in other words than were sent, which the part cannot tell from somebody else's:
- * that alone is still said to have been changed elsewhere.
+ * says anything of it. A save that this read does not find may be found by a later one.
+ * The part then says that the save was made, and not that somebody else changed the
+ * section. The backend may store other words than were sent, though, and the part
+ * cannot tell those from somebody else's: the section is then said to have been changed
+ * elsewhere.
  */
 export function useProfilePart<Route extends SectionRoute>(
   route: Route,
@@ -104,8 +108,8 @@ export function useProfilePart<Route extends SectionRoute>(
   const [answered, setAnswered] = useState(stored !== null)
   const [notice, say] = useStatusLine()
   const [save, setSave] = useState<SaveShown>({ kind: 'idle' })
-  // Whether the section was changed elsewhere under unsaved edits, so that a save of
-  // them would replace what the person has not seen.
+  // Whether the section was changed elsewhere under unsaved edits. A save of them would
+  // replace that change, which the person has not seen.
   const [overtaken, setOvertaken] = useState(false)
   const controller = useRef<AbortController | null>(null)
   // The section as the part last heard it stored, by any read or save, so a
@@ -131,6 +135,7 @@ export function useProfilePart<Route extends SectionRoute>(
     if (reads.version > savedAfter && !sameSection(stored, known)) {
       setKnown(stored)
       setAnswered(stored !== null)
+      // The save that had no answer was made after all.
       if (lost !== null && holdsSent(stored, lost)) {
         setLost(null)
         setOvertaken(false)
@@ -153,7 +158,7 @@ export function useProfilePart<Route extends SectionRoute>(
     }
   }
 
-  // Undone to what is stored, the edits stand over nobody else's change.
+  // Once the edits are undone, a save would replace nobody else's change.
   if (overtaken && !unsaved) {
     setOvertaken(false)
   }

@@ -115,9 +115,8 @@ function SignedIn() {
 }
 
 /**
- * What the backend made of the sign-in and a link to each part, then the parts in the
- * order they stand. From the leads down each can be long, and ends with a link back to
- * the first links.
+ * From the leads down each part can be long, and ends with a link back to the links at
+ * the start.
  *
  * A panel that changes what another shows reports it here. The page counts those
  * reports, and the other panel reads itself again for each new count, so what it says
@@ -146,16 +145,17 @@ function Panels({
   const saved = useCallback(() => {
     setSaves((count) => count + 1)
   }, [])
-  // The runs of a model that this page saw end, for what they came to on the
-  // person's key to show.
+  // The runs of a model that this page saw end. Each new count has what they came to on
+  // the person's key read again.
   const [runs, setRuns] = useState(0)
   // Those that ended because of the key, or were refused before they began, for
   // the key's panel to say how the key stands.
   const [keyFailures, setKeyFailures] = useState(0)
   const runEnded = useCallback((failure: FailureCode | null) => {
     setRuns((count) => count + 1)
-    // `key-gone` never stands on a key: the one the run was started on was
-    // refused, replaced or removed meanwhile, so what is shown of it is old.
+    // `key-gone` says that the key the run began on was refused, replaced or removed
+    // meanwhile, so what is shown of the key is old. The service keeps that code on no
+    // key, so `isKeyFailure` does not find it.
     if (isKeyFailure(failure) || failure === 'key-gone') {
       setKeyFailures((count) => count + 1)
     }
@@ -173,8 +173,10 @@ function Panels({
   }, [])
 
   // Marks made among the leads are counted apart from those undone in the lists of
-  // marked jobs, so each has the other read again and not itself. Either has the
-  // jobs added by link say how they are marked.
+  // marked jobs, so each has the other read again and not itself. An undo that finds a
+  // newer mark of the other kind counts as a mark made, since the list of that kind has
+  // to be read again, and only that count does it. Either has the jobs added by link
+  // say how they are marked.
   const [marksMade, setMarksMade] = useState(0)
   const marked = useCallback(() => {
     setMarksMade((count) => count + 1)

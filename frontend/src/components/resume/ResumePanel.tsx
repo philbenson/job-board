@@ -69,8 +69,8 @@ type Shown =
  * At most one of the panel's own requests is out at a time, and what is shown after one
  * answers is what the backend recorded. A change that had no answer may have been made,
  * so the resume is read before anything is said of it. While a request is out the
- * buttons are held with aria-disabled, since disabled would drop keyboard focus to the
- * page.
+ * buttons are held. A held control has `aria-disabled`, since `disabled` would drop
+ * keyboard focus. That stops no press, so its handler must do nothing too.
  */
 export function ResumePanel({ onChange }: { onChange?: () => void }) {
   const { getToken } = useAuth()
@@ -82,8 +82,8 @@ export function ResumePanel({ onChange }: { onChange?: () => void }) {
   const [chosen, setChosen] = useState<File | null>(null)
   const [shown, setShown] = useState<Shown>({ kind: 'idle' })
   const requestController = useRef<AbortController | null>(null)
-  // The read of the resume, which a change to it gives up as it is sent, and not
-  // before: it would show the resume as it was, and a change not sent alters nothing.
+  // The read of the resume. A change to the resume gives it up as the change is sent,
+  // since it would show the resume as it was. A change that is not sent leaves it be.
   const readController = useRef<AbortController | null>(null)
   // Whether the text may hold the person's own words, as its check tells, and the
   // change that waits for them to say so.
@@ -160,7 +160,6 @@ export function ResumePanel({ onChange }: { onChange?: () => void }) {
       say('Choose a PDF first')
       return
     }
-    // Read from the file itself, not its name or the type the browser guessed.
     if (chosen.size > MAX_RESUME_BYTES) {
       // Said at once, before the file goes up a slow line for nothing.
       say(`A resume can be at most ${MAX_RESUME_BYTES / MEGABYTE} MB`)
@@ -168,6 +167,7 @@ export function ResumePanel({ onChange }: { onChange?: () => void }) {
     }
     const file = chosen
     const signal = begin('checking')
+    // Asked of the file itself, not of its name or the type the browser guessed.
     let startsRight: boolean
     try {
       startsRight = await startsAsAPdf(file)
@@ -348,8 +348,7 @@ export function ResumePanel({ onChange }: { onChange?: () => void }) {
               resumes until you delete those, and what your profile took from it.
             </p>
           )}
-          {/* Stays on the page while the panel shows, so a screen reader hears its
-              words change. */}
+          {/* Always on the page, for the reason `StatusLine` gives. */}
           <p role="status">{statusLine(shown)}</p>
           {/* Keyed on the upload, so a new file is read and checked afresh. */}
           {loading.resume !== null && (

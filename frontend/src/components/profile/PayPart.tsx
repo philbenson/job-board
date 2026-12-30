@@ -24,7 +24,6 @@ function isAmount(typed: string, amount: number | undefined): boolean {
     : wholeNumberFrom(typed, 0, MAX_PAY_USD) === amount
 }
 
-/** The lowest annual base pay the person would take, and what they ask. */
 export function PayPart({ stored, reads }: { stored: Pay | null; reads: ProfileReads }) {
   const [floor, setFloor] = useState(shownPay(stored?.floor_usd))
   const [ask, setAsk] = useState(shownPay(stored?.ask_usd))

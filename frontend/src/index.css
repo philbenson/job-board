@@ -17,7 +17,6 @@ main {
   overflow-wrap: anywhere;
 }
 
-/* Read by a screen reader and kept off the screen. */
 .visually-hidden {
   position: absolute;
   width: 1px;
@@ -30,8 +29,8 @@ main {
   white-space: nowrap;
 }
 
-/* A word or two about a job, tinted with the text's own color so that it shows in
-   light and in dark. */
+/* A word or two about a job, tinted with the text's own color so that it shows in light
+   and in dark. It has round ends and no outline, unlike the buttons under it. */
 .tag {
   padding: 0.15rem 0.6rem;
   border-radius: 1rem;
@@ -85,7 +84,6 @@ textarea,
   font: inherit;
 }
 
-/* Never wider than the page, however large the text. */
 input,
 select {
   box-sizing: border-box;
