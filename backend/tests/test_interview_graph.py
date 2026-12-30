@@ -77,7 +77,7 @@ from job_board.marks.passes import PassedOn
 from job_board.model_key.saved_key import SavedKey
 from job_board.model_runs.run_errors import EmptyReply, LostClaim, ModelDeclined, ReplyCutOff
 from job_board.model_runs.tool_calls import NO_SUCH_TOOL
-from job_board.profiles import Profile, save_section
+from job_board.profiles.profile import Profile, save_section
 from job_board.providers.anthropic import ANTHROPIC
 from job_board.providers.anthropic import MODEL as INTERVIEW_MODEL
 from job_board.providers.history import written_by

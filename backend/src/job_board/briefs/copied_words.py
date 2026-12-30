@@ -16,8 +16,8 @@ difference (see ``job_board.text.plain_words``).
 
 from typing import Literal
 
-from job_board.profiles import Profile
-from job_board.scoring.profile_text import profile_text
+from job_board.profiles.profile import Profile
+from job_board.profiles.profile_text import profile_text
 from job_board.text.plain_words import (
     holds,
     holds_over_breaks,

@@ -16,7 +16,7 @@ from collections.abc import Mapping
 
 from pydantic import BaseModel
 
-from job_board.leads import Lead
+from job_board.leads.listing import Lead
 from job_board.text.written_by_models import keepable
 
 _ID = r"[0-9]+"

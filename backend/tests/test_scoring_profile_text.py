@@ -4,8 +4,8 @@ from typing import Any
 
 import pytest
 
-from job_board.profiles import Profile, stored_profile
-from job_board.scoring.profile_text import profile_text
+from job_board.profiles.profile import Profile, stored_profile
+from job_board.profiles.profile_text import profile_text
 
 TITLES = ["Staff Engineer", "Platform Lead"]
 FULL: dict[str, Any] = {

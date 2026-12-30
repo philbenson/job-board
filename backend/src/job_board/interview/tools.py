@@ -20,7 +20,8 @@ from pydantic import BaseModel, ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from job_board.model_runs.tool_calls import NO_SUCH_TOOL, call_id, input_schema, problems, refused
-from job_board.profile_sections import (
+from job_board.profiles.profile import save_section
+from job_board.profiles.sections import (
     Companies,
     DealBreakers,
     Gaps,
@@ -31,7 +32,6 @@ from job_board.profile_sections import (
     TargetTitles,
     TitleRange,
 )
-from job_board.profiles import save_section
 
 FINISH = "finish_interview"
 

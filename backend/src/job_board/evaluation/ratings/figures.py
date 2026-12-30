@@ -37,7 +37,7 @@ class Compared:
 
         A rating of MIN_SCORE stands below every other, whatever its fit. The
         leads list keeps both rules, but for a job the person starred, in the
-        SQL of ``job_board.lead_rank``, which shares that number with this copy
+        SQL of ``job_board.leads.rank``, which shares that number with this copy
         and nothing else; its order also counts newness, pay and place, which
         are not here.
         """

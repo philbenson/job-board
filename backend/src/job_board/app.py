@@ -6,7 +6,6 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from job_board import lead_weights, leads, profiles, standing, stars
 from job_board.briefs import routes as brief_routes
 from job_board.database import make_engine, make_sessionmaker
 from job_board.deletion import routes as deletion_routes
@@ -14,20 +13,24 @@ from job_board.environment_refusal import RefusedEnvironment, refused_settings
 from job_board.interview import routes as interview_routes
 from job_board.interview.graph import build_interview_graph
 from job_board.interview.saver import interview_saver, saver_pool
+from job_board.leads import routes as lead_routes
+from job_board.leads import stars, weight_routes
+from job_board.leads.search_turns import SearchTurns
 from job_board.links import routes as links_routes
 from job_board.logging_setup import configure_logging
 from job_board.marks import routes as marks_routes
+from job_board.marks import standing
 from job_board.marks import update_routes as mark_update_routes
 from job_board.model_key import providers_route as model_providers_route
 from job_board.model_key import routes as model_key_routes
 from job_board.model_key.check_limits import CheckLimits
 from job_board.model_runs.tasks import ModelRuns
 from job_board.process_memory import close_own_memory
+from job_board.profiles import routes as profile_routes
 from job_board.questions import routes as question_routes
 from job_board.resumes import routes as resume_routes
 from job_board.resumes import text_routes as resume_text_routes
 from job_board.resumes.text_reading import ResumeTextReader
-from job_board.search_turns import SearchTurns
 from job_board.settings import Settings
 from job_board.tailoring import routes as tailoring_routes
 from job_board.title_filters import routes as filter_routes
@@ -108,15 +111,15 @@ def create_app(settings: Settings | None = None, *, routes_page: bool = True) ->
     app.include_router(filter_routes.router)
     app.include_router(health.router)
     app.include_router(interview_routes.router)
-    app.include_router(lead_weights.router)
-    app.include_router(leads.router)
+    app.include_router(weight_routes.router)
+    app.include_router(lead_routes.router)
     app.include_router(links_routes.router)
     app.include_router(marks_routes.router)
     app.include_router(mark_update_routes.router)
     app.include_router(me.router)
     app.include_router(model_key_routes.router)
     app.include_router(model_providers_route.router)
-    app.include_router(profiles.router)
+    app.include_router(profile_routes.router)
     app.include_router(question_routes.router)
     app.include_router(resume_routes.router)
     app.include_router(resume_text_routes.router)

@@ -81,7 +81,7 @@ Run by hand, `python -m job_board.scoring` goes through everyone with postings l
 
 In this section a part is a package, or a module on its own, directly under `backend/src/job_board/`. `scoring` is one, though it also runs by itself. Two rules say how these parts may use each other, so that you can read one knowing only the few that it rests on.
 
-Not all of the code keeps them yet. A test holds each rule, and lists under `STILL_TO_GO` the files that break it today. Anything new that breaks it fails the test, and so does a line of the list that is no longer true. An import that you find in the code may be on that list, so it is no proof that a new one like it is allowed.
+A test holds each rule, and anything new that breaks one fails its test. Not all of the code keeps the rule on imports yet: that test lists under `STILL_TO_GO` the files that break it today, and fails when a line of the list is no longer true. An import that you find in the code may be on that list, so it is no proof that a new one like it is allowed.
 
 ### Which part may import which
 
@@ -99,7 +99,7 @@ The code is of four kinds:
   - Only a web file or a start imports a web file, and only `app.py` imports one that makes a router.
 - **Starts** are run by themselves: `app.py`, the commands, the scheduled functions, the evaluation and a few modules. Routers aside, they may import anything, and only a start imports one.
 
-One part of the shared code, `profiles`, is a web file itself today, with routes of its own. So only `app.py` may import it.
+`profiles` is shared code, so any feature may import it, though not its routes. `leads` is a feature that two others build on: `marks` shows a marked job as a lead is shown, and `questions` finds leads as the page does. So `leads` can import neither of them. How one lead stands needs its mark, so `marks` answers that, though the address begins with `/leads/`.
 
 `backend/tests/test_who_imports_whom.py` holds this rule. Its lists name every part and, for each shared one, the parts it imports, so that a new import between two of them is added there on purpose.
 

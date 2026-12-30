@@ -5,7 +5,7 @@ written before a section existed still reads. Reading ignores keys it does not
 know, inside a section as at the top, so a section or a field that only newer
 code has, or one since taken out, does not stop it. A value is not ignored: one
 choice that this code does not know, or one text or list over its limits, and
-the whole document is refused, so ``profile_sections.py`` says how to ship a
+the whole document is refused, so ``sections.py`` says how to ship a
 new choice or a higher limit. Requests are strict instead: a body with a key
 it does not name is refused.
 
@@ -13,22 +13,21 @@ Invariant: a section nobody has saved reads as unanswered, null, never as an
 empty answer; a saved section is an answer even when its lists are empty. The
 target titles are the exception: they read as an empty list until saved.
 
-Invariant: a write changes only its own section, and only in the signed-in
-person's row. It sets that one key inside the stored document in the database,
+Invariant: a write changes only its own section, and only in the row of the
+person it is given. It sets that one key inside the stored document in the database,
 in the same statement that adds the row when there is none, so a section
 written by another route, or by newer code, survives it untouched.
 """
 
-from typing import Annotated, Any
+from typing import Any
 
-from fastapi import APIRouter, Depends
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import Text, func, literal, select
 from sqlalchemy.dialects.postgresql import ARRAY, insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from job_board.models import Person, ProfileRow
-from job_board.profile_sections import (
+from job_board.models import ProfileRow
+from job_board.profiles.sections import (
     STORED,
     TARGET_TITLES,
     Companies,
@@ -38,18 +37,8 @@ from job_board.profile_sections import (
     Pay,
     Places,
     Skills,
-    TargetTitles,
     TitleRange,
 )
-from job_board.web.request_state import get_session
-from job_board.web.signed_in_person import SIGN_IN_REQUIRED, current_person
-
-__all__ = [
-    "Profile",
-    "router",
-    "save_section",
-    "stored_profile",
-]
 
 UNANSWERED = "Null until the person saves this section."
 
@@ -91,24 +80,6 @@ async def profile_of(session: AsyncSession, person_id: int) -> Profile:
     return Profile() if document is None else stored_profile(document)
 
 
-SignedIn = Annotated[Person, Depends(current_person)]
-Database = Annotated[AsyncSession, Depends(get_session)]
-
-router = APIRouter()
-
-# Without a valid sign-in, a request whose body is well-formed JSON, of any
-# shape, gets the one 401, before its body is checked against the model. A
-# body that is not JSON at all is refused first, with the app's 422, because
-# FastAPI decodes the body before any dependency runs; that answer names the
-# decoding error and where it is, and says nothing of the person or the token.
-
-
-@router.get("/profile", responses=SIGN_IN_REQUIRED)
-async def read_profile(person: SignedIn, session: Database) -> Profile:
-    """The signed-in person's profile; an empty one, written nowhere, before their first save."""
-    return await profile_of(session, person.id)
-
-
 async def save_section(
     session: AsyncSession, person_id: int, section: str, value: object
 ) -> Profile:
@@ -140,57 +111,3 @@ async def save_section(
     profile = stored_profile(document)
     await session.commit()
     return profile
-
-
-@router.put("/profile/target-titles", responses=SIGN_IN_REQUIRED)
-async def save_target_titles(body: TargetTitles, person: SignedIn, session: Database) -> Profile:
-    """Replaces the signed-in person's target titles and answers the profile as stored."""
-    return await save_section(session, person.id, "target_titles", body.titles)
-
-
-@router.put("/profile/title-range", responses=SIGN_IN_REQUIRED)
-async def save_title_range(body: TitleRange, person: SignedIn, session: Database) -> Profile:
-    """Replaces the signed-in person's title range and answers the profile as stored."""
-    return await save_section(session, person.id, "title_range", body.model_dump(mode="json"))
-
-
-@router.put("/profile/places", responses=SIGN_IN_REQUIRED)
-async def save_places(body: Places, person: SignedIn, session: Database) -> Profile:
-    """Replaces where the signed-in person will work and answers the profile as stored."""
-    return await save_section(session, person.id, "places", body.model_dump(mode="json"))
-
-
-@router.put("/profile/pay", responses=SIGN_IN_REQUIRED)
-async def save_pay(body: Pay, person: SignedIn, session: Database) -> Profile:
-    """Replaces the signed-in person's pay and answers the profile as stored."""
-    return await save_section(session, person.id, "pay", body.model_dump(mode="json"))
-
-
-@router.put("/profile/skills", responses=SIGN_IN_REQUIRED)
-async def save_skills(body: Skills, person: SignedIn, session: Database) -> Profile:
-    """Replaces the signed-in person's skills and answers the profile as stored."""
-    return await save_section(session, person.id, "skills", body.model_dump(mode="json"))
-
-
-@router.put("/profile/gaps", responses=SIGN_IN_REQUIRED)
-async def save_gaps(body: Gaps, person: SignedIn, session: Database) -> Profile:
-    """Replaces the signed-in person's gaps and trade-offs and answers the profile as stored."""
-    return await save_section(session, person.id, "gaps", body.model_dump(mode="json"))
-
-
-@router.put("/profile/deal-breakers", responses=SIGN_IN_REQUIRED)
-async def save_deal_breakers(body: DealBreakers, person: SignedIn, session: Database) -> Profile:
-    """Replaces the signed-in person's deal-breakers and answers the profile as stored."""
-    return await save_section(session, person.id, "deal_breakers", body.model_dump(mode="json"))
-
-
-@router.put("/profile/companies", responses=SIGN_IN_REQUIRED)
-async def save_companies(body: Companies, person: SignedIn, session: Database) -> Profile:
-    """Replaces the companies the signed-in person watches and answers the profile as stored."""
-    return await save_section(session, person.id, "companies", body.model_dump(mode="json"))
-
-
-@router.put("/profile/own-rules", responses=SIGN_IN_REQUIRED)
-async def save_own_rules(body: OwnRules, person: SignedIn, session: Database) -> Profile:
-    """Replaces the signed-in person's own rules and answers the profile as stored."""
-    return await save_section(session, person.id, "own_rules", body.model_dump(mode="json"))

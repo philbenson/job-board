@@ -14,7 +14,7 @@ from job_board.job_search.places import (
     offers,
     wanted_places,
 )
-from job_board.profile_sections import Places
+from job_board.profiles.sections import Places
 
 
 def answer(

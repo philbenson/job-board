@@ -22,7 +22,7 @@ This page is for a reader who meets a common word here that seems to mean someth
 | --- | --- |
 | Reach | a board's jobs reach a person if the fetcher's settings name the board, or if one of the person's own links does. The code says that its postings count for them. A search reaches a posting whose title and place it accepts |
 | Left to rate | what an open posting is for a person when its board reaches them, the job has neither a rating nor a mark of theirs, no reply about the posting was unreadable, and it is not waiting a day after a request that failed. Their search and title filters judge it only afterwards, so many postings that are left are never rated |
-| Search | the titles and places in a person's profile, which a posting must match to be rated, unless they pasted its link. The code has it in `job_search/`. What a person asks of the list of leads is a search too, in `lead_search.py`, and changes no rating |
+| Search | the titles and places in a person's profile, which a posting must match to be rated, unless they pasted its link. The code has it in `job_search/`. What a person asks of the list of leads is a search too, in `leads/search_request.py`, and changes no rating |
 | Family | titles that employers use for one kind of work, such as those of software engineering. Looking for one finds the others |
 | Role | the part of a title that names the work, as "Senior Recruiter" does in "Senior Recruiter, Security". What stands beside it is a team, a subject or a place. In `infra/`, it is AWS's word for the permissions that a program takes on |
 | Level | how senior a title says the job is, with training, such as an internship, the lowest. Looking for a title finds it at the other levels too, but a title that names an internship finds only internships. The title filters may then drop a training or a junior title |
@@ -44,6 +44,7 @@ This page is for a reader who meets a common word here that seems to mean someth
 | Rank | the number out of 100 that the leads are put in order by, unless the person asks for another order. It is made of fit, newness, pay and place, each counting as much as the person's weights say. The web app shows it as "Overall", and *What the job board does* calls it the total |
 | Mark | a person's word that they applied to a job, or passed on it. The job then leaves their leads. In the rank, a mark is what each part gives, from 0 to 1, such as the middle mark of a part that the posting does not state |
 | Star | what a person puts on a lead to keep it above the others. It leaves the score as it was |
+| Standing, of a lead | the person's mark and star on its job, as they are now. The web app asks for it when a mark, an undo or a star got no answer, to learn whether it was made, and when another mark had a mark or an undo refused. A pasted link has a standing too, such as open or closed, which `links/standing.py` works out |
 | Update | a stage that an application reached, such as an interview, with its day and a note if the person wrote one |
 
 ## What a model does when a person asks

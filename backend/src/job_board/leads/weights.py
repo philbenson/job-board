@@ -1,8 +1,7 @@
-"""``/lead-weights``: how much each part of a lead's rank counts for the signed-in person.
+"""How much each part of a lead's rank counts for a person.
 
 Invariant: a person who has saved no weights has the defaults, and nothing is
-written for them, so a change to the defaults reaches them. Every save
-replaces all four.
+written for them, so a change to the defaults reaches them.
 
 Invariant: the weights change only the order of the person's own leads. No
 saved rating changes, and nothing is asked of a model.
@@ -10,16 +9,12 @@ saved rating changes, and nothing is asked of a model.
 
 from typing import Annotated, Self
 
-from fastapi import APIRouter, Depends
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from pydantic_core import PydanticCustomError
-from sqlalchemy import func, select
-from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from job_board.models import LeadWeightsRow, Person
-from job_board.web.request_state import get_session
-from job_board.web.signed_in_person import SIGN_IN_REQUIRED, current_person
+from job_board.models import LeadWeightsRow
 
 MAX_WEIGHT = 100
 Weight = Annotated[int, Field(ge=0, le=MAX_WEIGHT)]
@@ -58,44 +53,7 @@ class LeadWeights(BaseModel):
 DEFAULT_WEIGHTS = LeadWeights(fit=35, newness=25, pay=15, place=15)
 
 
-class LeadWeightsAnswer(BaseModel):
-    """The weights the person's leads are ranked by, and the defaults to go back to."""
-
-    weights: LeadWeights
-    defaults: LeadWeights
-
-
-SignedIn = Annotated[Person, Depends(current_person)]
-Database = Annotated[AsyncSession, Depends(get_session)]
-
-router = APIRouter()
-
-
 async def weights_of(session: AsyncSession, person_id: int) -> LeadWeights:
     """The person's own weights, or the defaults when they have saved none."""
     row = await session.scalar(select(LeadWeightsRow).where(LeadWeightsRow.person_id == person_id))
     return DEFAULT_WEIGHTS if row is None else LeadWeights.model_validate(row)
-
-
-@router.get("/lead-weights", responses=SIGN_IN_REQUIRED)
-async def read_lead_weights(person: SignedIn, session: Database) -> LeadWeightsAnswer:
-    """The signed-in person's weights, the defaults before their first save."""
-    return LeadWeightsAnswer(weights=await weights_of(session, person.id), defaults=DEFAULT_WEIGHTS)
-
-
-@router.put("/lead-weights", responses=SIGN_IN_REQUIRED)
-async def save_lead_weights(
-    body: LeadWeights, person: SignedIn, session: Database
-) -> LeadWeightsAnswer:
-    """Replaces the signed-in person's four weights and answers them as stored."""
-    weights = body.model_dump()
-    await session.execute(
-        insert(LeadWeightsRow)
-        .values(person_id=person.id, **weights)
-        .on_conflict_do_update(
-            index_elements=[LeadWeightsRow.person_id],
-            set_={**weights, "updated_at": func.now()},
-        )
-    )
-    await session.commit()
-    return LeadWeightsAnswer(weights=body, defaults=DEFAULT_WEIGHTS)

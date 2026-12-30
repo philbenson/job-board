@@ -1,19 +1,16 @@
-"""``POST /leads/search``: the open postings scored for the signed-in person, a page at a time.
-
-Asked by ``POST`` because what is looked for goes in the body: ``lead_search``
-says why, and what can be asked for.
+"""A person's leads: the open postings scored for them, a page at a time.
 
 Invariant: a person sees only leads scored for them. Every row comes through
-a score whose ``person_id`` is the signed-in person's.
+a score whose ``person_id`` is theirs.
 
 Invariant: a job listed on several boards is one lead, and the total counts it
 once. ``job_board.postings.duplicates`` says which of its postings is shown.
 
 Invariant: the order is total, and the same for every row at one moment. The
-leads the person starred come first in every order (``job_board.stars``), and
-the order goes on among them as among the rest.
+leads the person starred come first in every order (see ``stars.py``), and the
+order goes on among them as among the rest.
 Unless another is asked for, highest rank first, by the person's own weights
-(see ``lead_rank``), then the best score, then the order scoring itself uses for
+(see ``rank.py``), then the best score, then the order scoring itself uses for
 the newest postings: newest published, undated ones after every dated one, then
 newest first seen, then the highest id. One clock is read per request, so every
 lead is as old as that moment makes it. The next page is read at a later moment,
@@ -25,11 +22,10 @@ is cut last.
 Which offices are near, and which companies the person would move for, are
 worked out first, from the places and companies of their leads, and handed to
 the one statement that ranks them. A posting whose place changes between the
-two reads is ranked as elsewhere that once. ``lead_rank`` says what judging by
+two reads is ranked as elsewhere that once. ``rank.py`` says what judging by
 a list of cities misses. What a place or a company looked for names is worked
 out the same way. Reading them is plain code over every lead of theirs, so it
-runs in a thread, and the service answers others meanwhile. A person's searches
-wait for each other, by ``search_turns``.
+runs in a thread, and the service answers others meanwhile.
 """
 
 import asyncio
@@ -37,27 +33,23 @@ import logging
 from collections.abc import Sequence
 from datetime import UTC, datetime
 from decimal import Decimal
-from typing import Annotated, Any
+from typing import Any
 
-from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy import ColumnElement, Integer, Select, and_, cast, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.briefs.listed import has_brief
 from job_board.job_search.places import FoundPlaces, found_for
-from job_board.lead_rank import WORKPLACE, PlacesRead, lead_rank, places_read
-from job_board.lead_search import LeadSearch, companies_named, conditions, order
-from job_board.lead_weights import weights_of
-from job_board.models import Person, Posting, PostingForm, ProfileRow, Score
+from job_board.leads.rank import WORKPLACE, PlacesRead, lead_rank, places_read
+from job_board.leads.search_request import LeadSearch, companies_named, conditions, order
+from job_board.leads.weights import weights_of
+from job_board.models import Posting, PostingForm, Score
 from job_board.postings.duplicates import leads_of, rating_read, stars_of_job
-from job_board.profile_sections import Places
-from job_board.profiles import Profile, stored_profile
-from job_board.search_turns import SearchTurns
+from job_board.profiles.profile import Profile, profile_of
+from job_board.profiles.sections import Places
 from job_board.table_codes import Workplace
 from job_board.tailoring.listed import has_resume
-from job_board.web.request_state import get_session
-from job_board.web.signed_in_person import SIGN_IN_REQUIRED, current_person
 
 log = logging.getLogger(__name__)
 
@@ -145,9 +137,6 @@ class Leads(BaseModel):
     total: int
 
 
-router = APIRouter()
-
-
 def _described(rank: ColumnElement[Decimal]) -> Select[*tuple[Any, ...]]:
     """What a ``Lead`` is read from, of postings yet to be joined to their scores."""
     return select(
@@ -170,6 +159,11 @@ def _described(rank: ColumnElement[Decimal]) -> Select[*tuple[Any, ...]]:
         WORKPLACE.label("workplace"),
         cast(func.round(rank), Integer).label("rank"),
     )
+
+
+# Whether a posting is quick to apply to, over ``postings`` joined to the forms
+# read for them. Null when the form is unknown.
+QUICK_APPLY = PostingForm.quick_apply
 
 
 def is_starred(person_id: int) -> ColumnElement[bool]:
@@ -220,7 +214,7 @@ def leads_statement(
         _described(rank)
         .add_columns(
             starred.label("starred"),
-            PostingForm.quick_apply.label("quick_apply"),
+            QUICK_APPLY.label("quick_apply"),
             has_brief(person_id).label("has_brief"),
             has_resume(person_id).label("has_resume"),
             _changed_since_rated().label("changed_since_rated"),
@@ -240,15 +234,10 @@ def leads_statement(
     return select(found).order_by(*together, standing).offset(search.offset).limit(limit)
 
 
-async def _profile_of(session: AsyncSession, person_id: int) -> Profile:
+async def _readable_profile(session: AsyncSession, person_id: int) -> Profile:
     """The person's profile, or an empty one when there is none or it cannot be read."""
-    document = await session.scalar(
-        select(ProfileRow.document).where(ProfileRow.person_id == person_id)
-    )
-    if document is None:
-        return Profile()
     try:
-        return stored_profile(document)
+        return await profile_of(session, person_id)
     except ValidationError:
         # The leads are still theirs to read. The error would quote the
         # document, so this names the person alone.
@@ -278,7 +267,7 @@ async def _rank_for(
     session: AsyncSession, person_id: int, named: Select[str | None, str], now: datetime
 ) -> ColumnElement[Decimal]:
     """The rank, by the person's weights and profile now, of the postings ``named`` is read from."""
-    profile = await _profile_of(session, person_id)
+    profile = await _readable_profile(session, person_id)
     weights = await weights_of(session, person_id)
     places = await _places_of(session, profile.places, named)
     return lead_rank(weights, pay=profile.pay, places=places, now=now)
@@ -367,19 +356,3 @@ async def leads_found(
     return Leads(
         leads=[ListedLead.model_validate(row, from_attributes=True) for row in found], total=total
     )
-
-
-@router.post("/leads/search", responses=SIGN_IN_REQUIRED)
-async def search_leads(
-    search: LeadSearch,
-    request: Request,
-    person: Annotated[Person, Depends(current_person)],
-    session: Annotated[AsyncSession, Depends(get_session)],
-) -> Leads:
-    """The signed-in person's leads that the search asks for: open postings rated for them."""
-    # Gives back the connection that signing in used, so that a search waiting for
-    # its turn keeps none.
-    await session.commit()
-    turns: SearchTurns = request.app.state.search_turns
-    async with turns.of(person.id):
-        return await leads_found(session, person.id, search)

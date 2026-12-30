@@ -15,9 +15,9 @@ from langchain_core.runnables import RunnableLambda
 from langgraph.graph import StateGraph
 from with_anthropic import anthropic_model, prompt_messages, rate
 
-from job_board.profiles import stored_profile
+from job_board.profiles.profile import stored_profile
+from job_board.profiles.profile_text import profile_text
 from job_board.scoring.model import Rating, RatingCutOff, RatingModel
-from job_board.scoring.profile_text import profile_text
 from job_board.scoring.prompt import INSTRUCTIONS
 
 TITLES = ["Staff Engineer", "Platform Lead"]
