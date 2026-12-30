@@ -12,8 +12,7 @@ import httpx
 import pytest
 from planted_briefs import asked_for, lead
 from planted_leads import Planted, Reader, client_for
-from sqlalchemy import event
-from sqlalchemy.engine import Engine
+from statements_sent import statements_sent
 
 from job_board.briefs.limits import STALE_AFTER as BRIEF_STALE_AFTER
 from job_board.table_codes import WritingKind
@@ -103,21 +102,13 @@ async def test_a_page_asks_what_is_written_once_and_not_once_a_job(
     reader = planted.person()
     jobs = [lead(planted, reader, title=f"Engineer {number}") for number in range(4)]
     asked_for(planted, reader, jobs[0], seconds_ago=60, kind=listed.kind)
-    statements: list[str] = []
-
-    def keep(_connection: object, _cursor: object, statement: str, *_rest: object) -> None:
-        if "lead_writings" in statement:
-            statements.append(statement)
 
     async with client_for(planted.database_url) as client:
         for job in jobs[:2]:
             await client.put(f"/marks/{job}", json={"kind": "applied"}, headers=reader.headers)
-        event.listen(Engine, "before_cursor_execute", keep)
-        try:
+        with statements_sent(holding="lead_writings") as statements:
             assert await listed.leads(client, reader) == dict.fromkeys(jobs[2:], False)
             marked = await listed.marks(client, reader, "applied")
-        finally:
-            event.remove(Engine, "before_cursor_execute", keep)
 
     assert marked == {jobs[0]: True, jobs[1]: False}
     assert len(statements) == 2

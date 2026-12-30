@@ -9,8 +9,8 @@ from typing import Any
 import httpx
 import pytest
 from planted_leads import Planted, Reader, client_for
-from sqlalchemy import event, text
-from sqlalchemy.engine import Engine
+from sqlalchemy import text
+from statements_sent import statements_sent
 
 from job_board.marks.updates import MAX_UPDATES, today_somewhere
 
@@ -258,23 +258,15 @@ async def test_the_updates_of_a_page_of_applications_are_read_in_one_statement(
     planted: Planted,
 ) -> None:
     reader = planted.person()
-    statements: list[str] = []
-
-    def keep(_connection: object, _cursor: object, statement: str, *_rest: object) -> None:
-        if "FROM application_updates" in statement:
-            statements.append(statement)
 
     async with client_for(planted.database_url) as client:
         for _ in range(3):
             posting = await applied(client, planted, reader)
             await add(client, reader, posting, HEARD_BACK)
-        event.listen(Engine, "before_cursor_execute", keep)
-        try:
+        with statements_sent(holding="FROM application_updates") as statements:
             found = await listed(client, reader)
             assert len(statements) == 1
             await listed(client, reader, "passed")
-        finally:
-            event.remove(Engine, "before_cursor_execute", keep)
 
     assert [len(updates) for updates in found.values()] == [1, 1, 1]
     assert len(statements) == 1
