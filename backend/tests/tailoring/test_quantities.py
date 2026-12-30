@@ -8,19 +8,20 @@ import pytest
 from job_board.tailoring import quantities as reads
 from job_board.tailoring.quantities import changes_by_or_to, quantities
 
+# The tables are read under their private names, since a copy here would miss a new word.
 WORDS = sorted(
     {
-        *reads._ONES,  # noqa: SLF001 (a copy would miss a new word)
-        *reads._TENS,  # noqa: SLF001 (a copy would miss a new word)
-        *reads._ORDINALS,  # noqa: SLF001 (a copy would miss a new word)
-        *reads._TIMES,  # noqa: SLF001 (a copy would miss a new word)
-        *reads._MAGNITUDES,  # noqa: SLF001 (a copy would miss a new word)
-        *reads._MONTHS,  # noqa: SLF001 (a copy would miss a new word)
-        *reads._UNITS,  # noqa: SLF001 (a copy would miss a new word)
-        *reads._SAID_WITHOUT_A_NUMBER,  # noqa: SLF001 (a copy would miss a new word)
+        *reads._ONES,  # noqa: SLF001
+        *reads._TENS,  # noqa: SLF001
+        *reads._ORDINALS,  # noqa: SLF001
+        *reads._TIMES,  # noqa: SLF001
+        *reads._MAGNITUDES,  # noqa: SLF001
+        *reads._MONTHS,  # noqa: SLF001
+        *reads._UNITS,  # noqa: SLF001
+        *reads._SAID_WITHOUT_A_NUMBER,  # noqa: SLF001
         *(
             word
-            for words in reads._BOUNDS.values()  # noqa: SLF001 (a copy would miss a new word)
+            for words in reads._BOUNDS.values()  # noqa: SLF001
             for word in re.findall("[a-z]+", words)
         ),
         "hundred",
