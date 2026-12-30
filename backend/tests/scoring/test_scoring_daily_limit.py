@@ -25,8 +25,8 @@ from scripted_ratings import (
     Fake,
     blocked_error,
     connection_error,
+    rating_error,
     run,
-    status_error,
 )
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
@@ -71,8 +71,8 @@ async def test_the_last_batch_before_the_daily_limit_rates_only_what_is_left(
     [
         connection_error(anthropic.APITimeoutError),
         connection_error(anthropic.APIConnectionError),
-        status_error(500),
-        status_error(400),
+        rating_error(500),
+        rating_error(400),
         UnreadableReply("TypeError"),
         RuntimeError("no such thing"),
     ],
@@ -97,9 +97,9 @@ async def test_a_request_that_brought_no_rating_counts_toward_the_daily_limit(
 @pytest.mark.parametrize(
     ("refusal", "reason"),
     [
-        (status_error(429), "rate-limited"),
-        (status_error(404), "model-not-found"),
-        (status_error(409), "refused-409"),
+        (rating_error(429), "rate-limited"),
+        (rating_error(404), "model-not-found"),
+        (rating_error(409), "refused-409"),
         (blocked_error(403), "blocked-403"),
     ],
     ids=["rate-limited", "model-not-found", "409", "blocked"],

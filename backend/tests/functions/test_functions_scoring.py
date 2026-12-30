@@ -36,7 +36,7 @@ from planted_batches import (
     scores_of,
 )
 from planted_batches import engine as engine
-from scripted_ratings import GOOD, UNREADABLE, Fake, connection_error, status_error
+from scripted_ratings import GOOD, UNREADABLE, Fake, connection_error, rating_error
 from settings_for_tests import MODEL_KEY_ENCRYPTION_KEY
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
@@ -182,13 +182,13 @@ async def test_stops_between_ratings_on_lambdas_own_clock_and_the_next_message_g
 @pytest.mark.parametrize(
     "refusal",
     [
-        status_error(401),
-        status_error(402),
-        status_error(403),
-        status_error(408),
-        status_error(429),
-        status_error(500),
-        status_error(529),
+        rating_error(401),
+        rating_error(402),
+        rating_error(403),
+        rating_error(408),
+        rating_error(429),
+        rating_error(500),
+        rating_error(529),
         connection_error(anthropic.APITimeoutError),
     ],
     ids=lambda error: f"{type(error).__name__}-{getattr(error, 'status_code', 'none')}",
@@ -268,7 +268,7 @@ async def test_one_posting_passed_over_ends_the_run_well(
 ) -> None:
     person = await add_person(engine)
     await add_posting(engine)
-    await run(person, Fake(status_error(400)))
+    await run(person, Fake(rating_error(400)))
     assert caplog.messages[-1] == f"person {person}: 0 rated, 0 unreadable, 1 refused, finished"
 
 
@@ -279,7 +279,7 @@ async def test_a_connection_lost_after_a_refusal_ends_the_run_well(
     person = await add_person(engine)
     for _ in range(2):
         await add_posting(engine)
-    await run(person, Fake(status_error(400), connection_error(anthropic.APIConnectionError)))
+    await run(person, Fake(rating_error(400), connection_error(anthropic.APIConnectionError)))
     assert caplog.messages[-1].endswith("stopped: connection-error")
 
 
@@ -345,10 +345,10 @@ async def test_an_empty_balance_and_a_spending_limit_end_the_run_well(
 @pytest.mark.parametrize(
     ("refusal", "reason"),
     [
-        (status_error(404), "model-not-found"),
+        (rating_error(404), "model-not-found"),
         # Before anything was rated, so most likely nobody's run can reach Anthropic.
         (connection_error(anthropic.APIConnectionError), "connection-error"),
-        (status_error(400), "refused-400"),
+        (rating_error(400), "refused-400"),
         (RuntimeError("sk-ant-api03-quoted"), "unexpected: RuntimeError"),
     ],
 )

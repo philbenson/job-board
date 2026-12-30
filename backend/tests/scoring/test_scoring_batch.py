@@ -34,9 +34,9 @@ from scripted_ratings import (
     ByCompany,
     Fake,
     connection_error,
+    rating_error,
     real,
     run,
-    status_error,
 )
 from sqlalchemy import create_engine, text
 from sqlalchemy.ext.asyncio import AsyncEngine
@@ -333,7 +333,7 @@ async def test_marks_the_key_and_stops_when_anthropic_refuses_it(
 ) -> None:
     person = await add_person(engine)
     postings = [await add_posting(engine, seen=START - timedelta(n)) for n in range(4)]
-    fake = Fake(GOOD, UNREADABLE, status_error(status), GOOD)
+    fake = Fake(GOOD, UNREADABLE, rating_error(status), GOOD)
     result = await run(engine, person, fake)
 
     assert result == BatchResult(person, rated=1, unreadable=1, end="stopped", reason=failure)
@@ -351,13 +351,13 @@ async def test_marks_the_key_and_stops_when_anthropic_refuses_it(
 @pytest.mark.parametrize(
     ("error_of", "reason"),
     [
-        (lambda: status_error(429), "rate-limited"),
-        (lambda: status_error(500), "server-error"),
-        (lambda: status_error(529), "server-error"),
-        (lambda: status_error(408), "timed-out"),
+        (lambda: rating_error(429), "rate-limited"),
+        (lambda: rating_error(500), "server-error"),
+        (lambda: rating_error(529), "server-error"),
+        (lambda: rating_error(408), "timed-out"),
         (lambda: connection_error(anthropic.APIConnectionError), "connection-error"),
         (lambda: connection_error(anthropic.APITimeoutError), "timed-out"),
-        (lambda: status_error(404), "model-not-found"),
+        (lambda: rating_error(404), "model-not-found"),
     ],
     ids=["429", "500", "529", "408", "connection", "timeout", "404"],
 )
@@ -391,7 +391,7 @@ async def test_passes_over_one_posting_the_service_refuses_and_rates_the_rest(
     caplog.set_level(logging.INFO)
     person = await add_person(engine)
     postings = [await add_posting(engine, seen=START - timedelta(n)) for n in range(3)]
-    fake = Fake(status_error(status), GOOD)
+    fake = Fake(rating_error(status), GOOD)
     result = await run(engine, person, fake)
 
     assert result == BatchResult(person, rated=2, unreadable=0, end="finished", refused=1)
@@ -419,7 +419,7 @@ async def test_stops_at_a_second_refusal_in_a_row_and_not_at_one_after_an_answer
 ) -> None:
     person = await add_person(engine)
     postings = [await add_posting(engine, seen=START - timedelta(n)) for n in range(6)]
-    fake = Fake(status_error(400), GOOD, status_error(413), status_error(400), GOOD)
+    fake = Fake(rating_error(400), GOOD, rating_error(413), rating_error(400), GOOD)
     result = await run(engine, person, fake)
 
     assert result == BatchResult(
@@ -440,7 +440,7 @@ async def test_stops_at_a_second_refusal_in_a_row_and_not_at_one_after_an_answer
 @pytest.mark.parametrize(
     ("always", "stopped"),
     [
-        (status_error(400), "refused-400"),
+        (rating_error(400), "refused-400"),
         (connection_error(anthropic.APITimeoutError), "timed-out"),
     ],
     ids=["refused", "never answered"],
@@ -501,7 +501,7 @@ async def test_a_posting_at_which_the_client_fails_in_an_unforeseen_way_keeps_no
     person = await add_person(engine)
     bad = await add_posting(engine, company="First Bad")
     await add_posting(engine, company="Sound", seen=START - timedelta(1))
-    answer = httpx2.Response(200, request=status_error(500).request)
+    answer = httpx2.Response(200, request=rating_error(500).request)
     fake = ByCompany(**{"First Bad": anthropic.APIResponseValidationError(answer, body=None)})
 
     first = await run(engine, person, fake)
@@ -517,7 +517,7 @@ async def test_a_posting_at_which_the_client_fails_in_an_unforeseen_way_keeps_no
     ("error_of", "reason"),
     [
         (lambda: connection_error(anthropic.APITimeoutError), "timed-out"),
-        (lambda: status_error(500), "server-error"),
+        (lambda: rating_error(500), "server-error"),
         (lambda: UnreadableReply("TypeError"), "unreadable-reply"),
     ],
     ids=["timeout", "500", "unreadable"],
@@ -552,13 +552,13 @@ async def test_a_refusal_is_an_answer_and_is_passed_over_beside_one_with_no_answ
     person = await add_person(engine)
     postings = [await add_posting(engine, seen=START - timedelta(n)) for n in range(3)]
     late = connection_error(anthropic.APITimeoutError)
-    assert (await run(engine, person, Fake(late, status_error(400), GOOD))) == BatchResult(
+    assert (await run(engine, person, Fake(late, rating_error(400), GOOD))) == BatchResult(
         person, rated=1, unreadable=0, end="finished", refused=1
     )
     assert await scores_of(engine, person) == [(postings[2], "scored", 4)]
     # The refusal alone shows that the provider was there.
     await a_day_later(engine)
-    assert (await run(engine, person, Fake(late, status_error(400)))).end == "finished"
+    assert (await run(engine, person, Fake(late, rating_error(400)))).end == "finished"
 
 
 async def test_stops_at_a_lost_connection_which_would_meet_every_posting(
@@ -577,9 +577,9 @@ async def test_stops_at_a_lost_connection_which_would_meet_every_posting(
     ("then", "reason"),
     [
         (lambda: connection_error(anthropic.APITimeoutError), "timed-out"),
-        (lambda: status_error(529), "server-error"),
+        (lambda: rating_error(529), "server-error"),
         (lambda: connection_error(anthropic.APIConnectionError), "connection-error"),
-        (lambda: status_error(429), "rate-limited"),
+        (lambda: rating_error(429), "rate-limited"),
     ],
     ids=["timeout", "529", "connection", "429"],
 )
@@ -608,7 +608,7 @@ async def test_stops_at_a_second_posting_with_no_answer_in_one_batch(engine: Asy
 
 @pytest.mark.parametrize(
     "then",
-    [status_error(500), connection_error(anthropic.APITimeoutError)],
+    [rating_error(500), connection_error(anthropic.APITimeoutError)],
     ids=["500", "timeout"],
 )
 async def test_an_unreadable_reply_is_the_reason_of_the_stop_it_leads_to(
@@ -639,7 +639,7 @@ async def test_does_not_mark_a_key_saved_again_while_the_batch_ran(engine: Async
                         "sealed": seal(new_key(), person, "anthropic", service_key=SERVICE_KEY),
                     },
                 )
-            raise status_error(401)
+            raise rating_error(401)
 
         return nullcontext(RunnableLambda(answer))
 
@@ -695,7 +695,7 @@ async def test_writes_down_each_answer_before_it_asks_for_the_next(engine: Async
     refused, rated, unreadable, unanswered, _ = [
         await add_posting(engine, seen=START - timedelta(n)) for n in range(5)
     ]
-    replies = iter([status_error(400), GOOD, UNREADABLE, status_error(500), GOOD])
+    replies = iter([rating_error(400), GOOD, UNREADABLE, rating_error(500), GOOD])
     written: list[object] = []
 
     def factory(key: str) -> nullcontext[RatingModel]:

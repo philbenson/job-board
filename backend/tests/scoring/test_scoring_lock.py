@@ -15,7 +15,7 @@ from planted_batches import (
     unrated_of,
 )
 from planted_batches import engine as engine
-from scripted_ratings import GOOD, Fake, run, status_error
+from scripted_ratings import GOOD, Fake, rating_error, run
 from sqlalchemy import create_engine, text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
@@ -52,7 +52,7 @@ async def test_lets_go_of_the_lock_when_the_batch_ends(
 ) -> None:
     person = await add_person(engine)
     await add_posting(engine)
-    await run(engine, person, Fake(status_error(500)))
+    await run(engine, person, Fake(rating_error(500)))
     other = create_engine(module_database_url)
     with other.connect() as connection:
         taken = connection.execute(TRY_LOCK, {"lock_class": LOCK_CLASS, "id": person})
@@ -180,7 +180,7 @@ async def test_a_batch_whose_lock_was_lost_at_a_posting_passed_over_asks_for_no_
         async def answer(messages: LanguageModelInput) -> Rating:
             asked.append(len(asked))
             end_the_locks_session(module_database_url, person)
-            raise status_error(400)
+            raise rating_error(400)
 
         return nullcontext(RunnableLambda(answer))
 

@@ -8,7 +8,7 @@ import pytest
 from canned_anthropic import canned_anthropic, error, message, rating
 from planted_batches import SERVICE_KEY, add_person, add_posting, new_key
 from planted_batches import engine as engine
-from scripted_ratings import GOOD, UNREADABLE, Fake, real, run, status_error
+from scripted_ratings import GOOD, UNREADABLE, Fake, rating_error, real, run
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from job_board.database import make_sessionmaker
@@ -30,7 +30,7 @@ async def test_writes_one_line_per_person_naming_the_end(
     person = await add_person(engine)
     for _ in range(3):
         await add_posting(engine)
-    await run(engine, person, Fake(GOOD, UNREADABLE, status_error(429)))
+    await run(engine, person, Fake(GOOD, UNREADABLE, rating_error(429)))
     ours = [
         record.getMessage()
         for record in every_logger_at_debug.records

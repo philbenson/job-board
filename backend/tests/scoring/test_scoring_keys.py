@@ -23,7 +23,7 @@ from planted_batches import (
     scores_of,
 )
 from planted_batches import engine as engine
-from scripted_ratings import GOOD, UNREADABLE, Fake, connection_error, run, status_error
+from scripted_ratings import GOOD, UNREADABLE, Fake, connection_error, rating_error, run
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 from table_rows import run as sql
@@ -225,8 +225,8 @@ async def test_a_key_that_changed_hides_no_request_that_got_no_answer(engine: As
     [
         GOOD,
         UNREADABLE,
-        status_error(400),
-        status_error(401),
+        rating_error(400),
+        rating_error(401),
         connection_error(anthropic.APITimeoutError),
         connection_error(anthropic.APIConnectionError),
     ],

@@ -66,7 +66,7 @@ class ByCompany(Fake):
         return self.openings.of(RunnableLambda(answer))
 
 
-def status_error(status: int) -> anthropic.APIStatusError:
+def rating_error(status: int) -> anthropic.APIStatusError:
     request = httpx2.Request("POST", "https://api.anthropic.com/v1/messages")
     response = httpx2.Response(status, request=request)
     kinds: dict[int, type[anthropic.APIStatusError]] = {
@@ -88,7 +88,7 @@ def status_error(status: int) -> anthropic.APIStatusError:
 
 def blocked_error(status: int) -> anthropic.APIStatusError:
     """A refusal that is not in Anthropic's own words, as of whatever stands before its API."""
-    refusal = status_error(status)
+    refusal = rating_error(status)
     return type(refusal)("refused", response=refusal.response, body="<p>Blocked</p>")
 
 

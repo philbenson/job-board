@@ -38,7 +38,7 @@ from planted_batches import (
     unrated_of,
 )
 from planted_batches import engine as engine
-from scripted_ratings import GOOD, Fake, real, run, status_error
+from scripted_ratings import GOOD, Fake, rating_error, real, run
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 from table_rows import run as sql
@@ -319,7 +319,7 @@ async def test_keeps_why_scoring_stopped_until_a_batch_has_a_reply(engine: Async
     assert await stop_of(engine, person) == ("spend-limit", True)
 
     # None of these had a reply, so none of them shows that the limit has lifted.
-    await run(engine, person, Fake(status_error(500)))
+    await run(engine, person, Fake(rating_error(500)))
     assert await stop_of(engine, person) == ("spend-limit", True)
 
     await add_posting(engine)
@@ -330,7 +330,7 @@ async def test_keeps_why_scoring_stopped_until_a_batch_has_a_reply(engine: Async
 async def test_a_limit_reached_after_a_reply_is_kept(engine: AsyncEngine) -> None:
     person = await add_person(engine)
     await add_postings(engine, 3)
-    result = await run(engine, person, Fake(GOOD, status_error(429)))
+    result = await run(engine, person, Fake(GOOD, rating_error(429)))
     assert (result.rated, result.reason) == (1, "rate-limited")
     assert await stop_of(engine, person) == ("rate-limited", True)
 
@@ -341,7 +341,7 @@ async def test_keeps_no_stop_that_passes_or_that_the_key_or_the_operator_answers
 ) -> None:
     person = await add_person(engine)
     await add_posting(engine)
-    assert (await run(engine, person, Fake(status_error(status)))).failed
+    assert (await run(engine, person, Fake(rating_error(status)))).failed
     assert await stop_of(engine, person) == (None, False)
 
 
@@ -356,7 +356,7 @@ async def test_a_stop_is_not_kept_beside_a_key_saved_since(
         change = "UPDATE model_keys SET sealed_key = :other WHERE person_id = :person"
         sql(module_database_url, change, other=other, person=person)
 
-    result = await run(engine, person, Fake(status_error(429), meanwhile=save_another))
+    result = await run(engine, person, Fake(rating_error(429), meanwhile=save_another))
     assert result.reason == "rate-limited"
     assert await stop_of(engine, person) == (None, False)
 
