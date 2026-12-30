@@ -18,8 +18,7 @@ from job_board.model_runs.asking import turn_to_ask
 from job_board.model_runs.checked_resume import checked_resume
 from job_board.model_runs.one_run import Taken
 from job_board.model_runs.readiness import readiness
-from job_board.scoring.batch import read_apart, text_to_write_from
-from job_board.scoring.selection import whole_postings
+from job_board.postings.reading import read_apart, text_to_write_from, whole_postings
 from job_board.tailoring.limits import RESUMES_A_DAY, STALE_AFTER
 from job_board.tailoring.listed import RESUME
 from job_board.tailoring.own_lines import own_lines

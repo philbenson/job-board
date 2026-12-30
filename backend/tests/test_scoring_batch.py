@@ -48,6 +48,8 @@ from with_anthropic import anthropic_model
 from job_board.database import make_sessionmaker
 from job_board.logging_setup import LOGGER_NAME
 from job_board.model_key.sealing import seal
+from job_board.postings import reading
+from job_board.postings.reading import ChosenPosting
 from job_board.postings.unrated_requests import WINDOW
 from job_board.providers.anthropic import ANTHROPIC
 from job_board.providers.anthropic import MODEL as CHECK_MODEL
@@ -66,7 +68,6 @@ from job_board.scoring.batch import (
 from job_board.scoring.daily_limit import DAILY_LIMIT
 from job_board.scoring.model import ModelFactory, Rating, RatingModel
 from job_board.scoring.people import candidate, eligible_people
-from job_board.scoring.selection import ChosenPosting
 
 REPOSITORY = Path(__file__).resolve().parents[2]
 SERVICE_KEY = base64.urlsafe_b64decode(MODEL_KEY_ENCRYPTION_KEY)
@@ -1282,7 +1283,7 @@ async def test_a_posting_that_fails_in_an_unforeseen_way_keeps_no_other_waiting(
     bad = await add_posting(engine, company="First Bad")
     await add_postings(engine, 3)
     fake = ByCompany() if fails == "its text" else ByCompany(**{"First Bad": RuntimeError("no")})
-    text_of = batch.text_to_rate
+    text_of = reading.text_to_rate
 
     def text_to_rate(posting: ChosenPosting) -> str:
         if posting.id == bad:

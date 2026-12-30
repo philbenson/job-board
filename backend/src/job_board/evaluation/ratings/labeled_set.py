@@ -29,10 +29,10 @@ from pydantic import (
     model_validator,
 )
 
+from job_board.postings.reading import ChosenPosting
 from job_board.profile_sections import MAX_PAY_USD, TargetTitles
 from job_board.profiles import Profile
 from job_board.scoring.model import MAX_SCORE, MIN_SCORE
-from job_board.scoring.selection import ChosenPosting
 from job_board.table_codes import Workplace
 from job_board.title_filters.checks import PostingHead
 from job_board.title_filters.own_words import FilterWords

@@ -40,16 +40,17 @@ are read for the postings chosen alone.
 
 from collections import Counter
 from collections.abc import Callable, Iterable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 from sqlalchemy import BigInteger, any_, delete, literal, select
 from sqlalchemy.dialects.postgresql import ARRAY, insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.job_search.search import Outside, search_for
-from job_board.models import DroppedPosting, Posting
+from job_board.models import DroppedPosting
 from job_board.postings.duplicates import asked_for_first, one_board_each
 from job_board.postings.pasted import pasted_postings
+from job_board.postings.reading import ChosenPosting, whole_postings
 from job_board.profiles import Profile
 from job_board.scoring.people import unscored_postings
 from job_board.title_filters.checks import (
@@ -65,21 +66,6 @@ from job_board.title_filters.own_words import stored_words
 
 # Every check, in the order they are asked; the first to drop a posting names why.
 CHECKS: tuple[Callable[[Seeker], Check], ...] = (by_own_words, by_level, by_language)
-
-
-@dataclass(frozen=True)
-class ChosenPosting:
-    """One posting to rate, with what the model is sent of it."""
-
-    id: int
-    title: str
-    company: str
-    company_is_the_board: bool  # the source named none, so the board's name stands in
-    location: str | None
-    workplace: str | None
-    pay_summary: str | None
-    source_level: str | None
-    content_html: str | None = field(repr=False)
 
 
 @dataclass(frozen=True)
@@ -198,24 +184,6 @@ async def _record(session: AsyncSession, person_id: int, drops: dict[int, Drop])
         )
         # Given as a list of rows, so no statement passes PostgreSQL's limit on parameters.
         await session.execute(save, changed)
-
-
-async def whole_postings(session: AsyncSession, ids: Sequence[int]) -> dict[int, ChosenPosting]:
-    """These postings, by id, with everything a model is told of one."""
-    rows = await session.execute(
-        select(
-            Posting.id,
-            Posting.title,
-            Posting.company,
-            Posting.company_name.is_(None),
-            Posting.location,
-            Posting.workplace,
-            Posting.pay_summary,
-            Posting.source_level,
-            Posting.content_html,
-        ).where(Posting.id.in_(ids))
-    )
-    return {row[0]: ChosenPosting(*row) for row in rows}
 
 
 async def select_batch(

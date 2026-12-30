@@ -86,7 +86,7 @@ STILL_TO_GO: Mapping[str, Collection[str]] = {
     "model_runs.asking": ["Posting"],
     "questions.tools": ["Posting", "PostingForm"],
     "scoring.people": ["Posting"],
-    "scoring.selection": ["DroppedPosting", "Posting"],
+    "scoring.selection": ["DroppedPosting"],
     "standing": ["Posting"],
     "stars": ["Posting"],
 }

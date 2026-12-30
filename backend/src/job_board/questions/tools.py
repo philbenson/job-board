@@ -36,12 +36,11 @@ from job_board.leads import Lead, ListedLead, is_starred, lead_now, leads_found
 from job_board.marks.reading import Mark, marks_of
 from job_board.model_runs.tool_calls import NO_SUCH_TOOL, call_id, input_schema, problems, refused
 from job_board.models import LARGEST_BIGINT, Posting, PostingForm
+from job_board.postings.reading import read_apart, text_to_rate, whole_postings
 from job_board.profiles import profile_of
 from job_board.questions.answer import NamedLead, named_lead
 from job_board.questions.limits import MAX_TEXT_READ
 from job_board.questions.prompt import as_data, found_block, job_block
-from job_board.scoring.batch import read_apart, text_to_rate
-from job_board.scoring.selection import whole_postings
 from job_board.table_codes import MarkKind
 from job_board.text.unseen_characters import as_seen
 

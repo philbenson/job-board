@@ -29,8 +29,7 @@ from job_board.database import make_engine, make_sessionmaker
 from job_board.model_key.sealing import open_sealed
 from job_board.model_runs.asking import NoneLeft, NoSuchLead, NoWorkingKey, StillRunning, end
 from job_board.model_runs.checked_resume import NoCheckedResume
-from job_board.scoring.batch import text_to_rate
-from job_board.scoring.selection import whole_postings
+from job_board.postings.reading import text_to_rate, whole_postings
 from job_board.writings.store import throw_away
 
 type Sessions = async_sessionmaker[AsyncSession]

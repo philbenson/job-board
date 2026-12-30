@@ -124,12 +124,7 @@ STARTS: Parts = [
 # alone, and no other file of its part. When the list is empty it goes, and
 # test_what_is_still_to_go_is_still_there with it.
 STILL_TO_GO: Mapping[str, Collection[str]] = {
-    "briefs.asking": [
-        "profiles",
-        "scoring.batch",
-        "scoring.profile_text",
-        "scoring.selection",
-    ],
+    "briefs.asking": ["profiles", "scoring.profile_text"],
     "briefs.copied_words": ["profiles", "scoring.profile_text"],
     "evaluation.interview": ["profiles"],
     "evaluation.people.back_end_engineer": ["profiles"],
@@ -155,11 +150,10 @@ STILL_TO_GO: Mapping[str, Collection[str]] = {
     ],
     "questions.answer": ["leads"],
     "questions.asking": ["leads"],
-    "questions.tools": ["leads", "profiles", "scoring.batch", "scoring.selection"],
+    "questions.tools": ["leads", "profiles"],
     "scoring.people": ["profiles"],
     "scoring.profile_text": ["profiles"],
     "scoring.selection": ["profiles"],
-    "tailoring.asking": ["scoring.batch", "scoring.selection"],
     "title_filters.checks": ["profiles"],
     "title_filters.routes": ["profiles", "scoring.selection"],
     "usage.estimates": [
