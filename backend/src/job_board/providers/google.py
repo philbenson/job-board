@@ -135,7 +135,7 @@ _KEY_OR_BILLING = (
 
 
 def _load_client() -> None:
-    """Both, though a check needs Google's alone: LangChain's adds little to it."""
+    """Both clients, though a check needs Google's alone: LangChain's adds little to it."""
     import job_board.providers.google_chat  # noqa: F401
 
 

@@ -98,7 +98,7 @@ _TIER_CAP_REACHED = "enforced_spend_limit_reached"
 
 
 def _load_client() -> None:
-    """Both, though a check needs Anthropic's alone: LangChain's adds little to it."""
+    """Both clients, though a check needs Anthropic's alone: LangChain's adds little to it."""
     import job_board.providers.anthropic_chat  # noqa: F401
 
 

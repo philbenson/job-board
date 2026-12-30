@@ -100,7 +100,7 @@ _REPLY_FAILED = {"server_error": "server-error", "rate_limit_exceeded": "rate-li
 
 
 def _load_client() -> None:
-    """Both, though a check needs OpenAI's alone: LangChain's adds little to it."""
+    """Both clients, though a check needs OpenAI's alone: LangChain's adds little to it."""
     import job_board.providers.openai_chat  # noqa: F401
 
 
