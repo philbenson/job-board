@@ -52,8 +52,8 @@ SPELLINGS = tuple(_NAMED_BY)
 # Knowing one of these is knowing the other, so both go by one name.
 _COUNTS_AS = {"TypeScript": "JavaScript", "Node.js": "JavaScript", ".NET": "C#"}
 
-# The words beside which it is no language: "Go to market", "Go/No-Go", "Grab and Go", and
-# the SWIFT network's payments.
+# The words beside which a spelling names no language: "Go to market", "Go/No-Go", "Grab
+# and Go", and the SWIFT network's payments.
 _NOT_BEFORE = {
     "go": frozenset({"to", "live", "getter", "getters", "no", "no-go"}),
     "swift": frozenset({"payment", "payments", "messaging"}),
