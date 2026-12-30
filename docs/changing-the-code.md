@@ -194,7 +194,7 @@ If a person can paste a link to it, there is more:
 
 ## Adding a form of address
 
-Add a `_Form` in `links/addresses.py`, and the addresses it takes and refuses in `test_link_addresses.py`. The address itself is never requested, stored, logged or answered back: only the source, the board and the posting it names are kept.
+Add a `_Form` in `links/addresses.py`, and the addresses it takes and refuses in `test_link_addresses.py`. An address pasted as a link is never requested, stored, logged or answered back: only the source, the board and the posting it names are kept.
 
 ## Adding a title family or a place
 
