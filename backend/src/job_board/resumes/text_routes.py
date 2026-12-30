@@ -19,19 +19,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.database import get_session
 from job_board.models import Person, ResumeRow
-from job_board.resumes.text_rules import MAX_RESUME_TEXT_LENGTH, checked_resume_text
+from job_board.resumes.text_of_a_resume import TextOfAResume
 from job_board.table_codes import ReadState
-from job_board.text.length_limits import LONGEST_TAKEN, Published
 from job_board.web.signed_in_person import SIGN_IN_REQUIRED, Refused, current_person
+from job_board.web.text_refused import TextRefused
 
 NO_RESUME = "No resume uploaded."
 REPLACED = "Your resume was replaced since this text was read."
 
 router = APIRouter()
-
-TextOfAResume = Annotated[
-    str, Published(checked_resume_text, LONGEST_TAKEN, MAX_RESUME_TEXT_LENGTH)
-]
 
 
 class ResumeText(BaseModel):
@@ -56,18 +52,6 @@ class CheckedText(BaseModel):
 
     text: TextOfAResume
     uploaded_at: AwareDatetime
-
-
-class Problem(BaseModel):
-    type: str
-    loc: list[str | int]
-    msg: str
-
-
-class TextRefused(BaseModel):
-    """The app's validation answer: each problem's kind, place and message, quoting nothing."""
-
-    detail: list[Problem]
 
 
 NO_RESUME_ANSWER: dict[int | str, dict[str, Any]] = {

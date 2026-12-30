@@ -24,10 +24,10 @@ from job_board.providers.named import ANY_NAME
 from job_board.questions.asking import Questions, questions_of, take_question
 from job_board.questions.limits import MAX_QUESTION_LENGTH, QUESTIONS_A_DAY
 from job_board.questions.runs import answer_question
-from job_board.resumes.text_routes import TextRefused
 from job_board.text.length_limits import LONGEST_TAKEN, Published
 from job_board.web.recognized_refusals import LeadNotThere
 from job_board.web.signed_in_person import SIGN_IN_REQUIRED, Refused, current_person
+from job_board.web.text_refused import TextRefused
 from job_board.web.writes_after_deletion import DATA_DELETED
 
 NO_WORKING_KEY = f"A question needs a working {ANY_NAME} key saved first."

@@ -30,6 +30,7 @@ from pydantic_core import PydanticCustomError
 from job_board.table_codes import ReadState
 from job_board.text.short_text import DIRECTION_CONTROLS, composed, shows_something, trimmed
 
+MAX_RESUME_BYTES = 5 * 1024 * 1024  # longer than any resume; the table checks the same bound
 MAX_RESUME_TEXT_LENGTH = 15_000  # twice a dense two-page resume; the table checks the same bound
 # A resume has a handful of pages; the cap bounds what a crafted file of
 # thousands costs the reading, since each page costs it some processor time.

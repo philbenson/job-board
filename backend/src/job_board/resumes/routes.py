@@ -31,8 +31,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from job_board.database import get_session
 from job_board.models import Person, ResumeRow
 from job_board.resumes.text_reading import ReadingBusy, ResumeTextReader
-from job_board.resumes.text_rules import MAX_RESUME_PAGES, Reading
-from job_board.resumes.upload import LONGEST_ARRIVAL_SECONDS, MAX_RESUME_BYTES, read_pdf
+from job_board.resumes.text_rules import MAX_RESUME_BYTES, MAX_RESUME_PAGES, Reading
+from job_board.resumes.upload import LONGEST_ARRIVAL_SECONDS, read_pdf
 from job_board.web.recognized_refusals import READING_BUSY, ResumeReadingBusy
 from job_board.web.signed_in_person import SIGN_IN_REQUIRED, Refused, current_person
 from job_board.web.writes_after_deletion import DATA_DELETED

@@ -27,7 +27,7 @@ from job_board.model_runs.services import services_with
 from job_board.model_runs.tasks import ModelRuns, model_runs
 from job_board.models import Person
 from job_board.providers.named import ANY_NAME
-from job_board.resumes.text_routes import TextOfAResume, TextRefused
+from job_board.resumes.text_of_a_resume import TextOfAResume
 from job_board.tailoring.asking import (
     AsShown,
     ChangedSince,
@@ -41,6 +41,7 @@ from job_board.tailoring.runs import write_resume
 from job_board.web.posting_id import PostingId
 from job_board.web.recognized_refusals import NO_SUCH_LEAD
 from job_board.web.signed_in_person import SIGN_IN_REQUIRED, Refused, current_person
+from job_board.web.text_refused import TextRefused
 from job_board.web.writes_after_deletion import DATA_DELETED
 
 NO_CHECKED_RESUME = (
