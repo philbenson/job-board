@@ -1,12 +1,10 @@
 """Reading an uploaded resume: the raw PDF as the request body, checked as it arrives.
 
-Invariant: no more of a body is read than its checks need. The media type and
-the declared length are checked before any of it is read, a length over the
-cap is refused unread, and reading stops at the first chunk that runs past the
-declared length, once the first five bytes show the body is not a PDF, or when
-the file has taken too long. The body cap in front of the app passes this one
-route through unread, so this is its cap; the route checks the sign-in before it
-calls here.
+No more of a body is read than its checks need: the media type and the declared length are
+checked before any of it, and reading stops at the first chunk that shows the file to be too
+long or no PDF, or when it has taken too long. The body cap in front of the app passes this
+one route through unread, so this is its cap; the route checks the sign-in before it calls
+here.
 """
 
 import asyncio
@@ -16,10 +14,10 @@ from starlette.requests import ClientDisconnect
 
 from job_board.resumes.text_rules import MAX_RESUME_BYTES
 
-# How long the whole file may take: the largest one at 0.6 megabits a second. An
-# upload has one of a few places while it arrives, so a slow one must end.
+# The largest file at 0.6 megabits a second. An upload has one of a few places while it
+# arrives, so a slow one must end.
 LONGEST_ARRIVAL_SECONDS = 69.0
-PDF_SIGNATURE = b"%PDF-"  # how every PDF file starts
+PDF_SIGNATURE = b"%PDF-"
 
 SEND_A_PDF = "Send the resume as a PDF."
 NOT_A_PDF = "That file is not a PDF."
@@ -53,8 +51,8 @@ def declared_length(request: Request) -> int:
 async def read_pdf(request: Request) -> bytearray:
     """The whole file, at most ``MAX_RESUME_BYTES``, or the refusal that stopped reading it.
 
-    The file is written into one buffer of its declared length as it arrives,
-    so it is held once; joining the chunks at the end would hold it twice.
+    The file is written into one buffer of its declared length as it arrives, since joining the
+    chunks at the end would hold it twice.
     """
     length = declared_length(request)
     file = bytearray(length)
@@ -78,7 +76,7 @@ async def read_pdf(request: Request) -> bytearray:
             headers={"Connection": "close"},
         ) from None
     except ClientDisconnect:
-        # The client went away mid-body: nothing is kept, and no one hears this answer.
+        # The client went away: nobody hears this answer.
         raise refused(status.HTTP_400_BAD_REQUEST, ENDED_EARLY) from None
     if size < len(PDF_SIGNATURE):
         raise refused(status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, NOT_A_PDF)

@@ -1,25 +1,20 @@
 """The rules a resume's text keeps, whether read from the file or saved by the person, and the
 limits on the file itself.
 
-Reading and saving share one cleaning, so a text read from a file always
-passes a save unchanged, and the person can save back what they were shown.
-The cleaning runs in an order that makes a second pass change nothing:
+Reading and saving share one cleaning, so that a text read from a file always passes a save
+unchanged. The cleaning runs in an order that makes a second pass change nothing:
 
 1. ``\\r\\n``, then a lone ``\\r``, become ``\\n``.
-2. The refused characters go: every control except the line break and the
-   tab, every text direction control, and every half of a surrogate pair. A
-   reading drops them; a save is refused for them.
-3. The text is composed to NFC, so a letter dropped characters had split
-   joins up again. The marks past the thirtieth in a row on one letter go.
+2. The refused characters go: every control except the line break and the tab, every text
+   direction control, and every half of a surrogate pair. A save is refused for them.
+3. The text is composed to NFC, so that a letter dropped characters had split joins up again.
+   The marks past the thirtieth in a row on one letter go.
 4. Spaces and tabs at the end of each line go.
 5. Three or more line breaks in a row become two.
-6. The whole is trimmed of whitespace and invisible format characters at its
-   ends, the profile's trim.
+6. The whole is trimmed of whitespace and invisible format characters at its ends.
 
-This module is imported by the reading's own process, so besides the standard
-library it imports the rules in ``job_board.text``, the error they raise, from
-``pydantic_core``, and the codes of ``job_board.table_codes``, and nothing of
-the web framework, the database or the settings.
+The reading's own process imports this module, so it imports nothing of the web framework,
+the database or the settings.
 """
 
 import re
@@ -32,12 +27,11 @@ from job_board.table_codes import ReadState
 from job_board.text.long_text import is_refused_control, unified_line_breaks
 from job_board.text.short_text import DIRECTION_CONTROLS, composed, shows_something, trimmed
 
-MAX_RESUME_BYTES = 5 * 1024 * 1024  # longer than any resume; the table checks the same bound
+MAX_RESUME_BYTES = 5 * 1024 * 1024  # the table checks the same bound
 MAX_RESUME_TEXT_LENGTH = 15_000  # twice a dense two-page resume; the table checks the same bound
-# A resume has a handful of pages; the cap bounds what a crafted file of
-# thousands costs the reading, since each page costs it some processor time.
+# Each page costs the reading processor time, and a crafted file can have thousands.
 MAX_RESUME_PAGES = 50
-FEWEST_LETTERS = 50  # fewer than a short paragraph: page numbers and stray marks, not a resume
+FEWEST_LETTERS = 50  # fewer are page numbers and stray marks, not a resume
 
 # Tried from the first blank of a run alone. Tried from each, a long run inside a line
 # would take the square of its length, and stop the whole service while it is read.
@@ -74,12 +68,10 @@ def _after_the_refused(text: str) -> str:
 def cleaned_page(text: str) -> str:
     """A page of a longer text as rules 1 to 5 leave it: every rule but the trim.
 
-    A page's ends are not the text's, so they keep what the trim would take.
-    Pages cleaned so and joined by line breaks, then cleaned whole, give the
-    text that cleaning the pages joined raw gives: no rule reaches across a
-    line break, and the whole's cleaning only joins up blank lines where pages
-    meet and trims the ends, so it is never longer than the pages and the
-    line breaks between them.
+    Pages cleaned so and joined by line breaks, then cleaned whole, give the text that cleaning
+    the pages joined raw gives: no rule reaches across a line break but the fifth, which the
+    whole's cleaning applies again where pages meet. That text is never longer than the pages
+    and the line breaks between them.
     """
     kept = "".join(
         character for character in unified_line_breaks(text) if not _is_refused(character)
@@ -98,8 +90,8 @@ def checked_resume_text(text: str) -> str:
     Each refusal names its rule alone and quotes nothing of the text.
     """
     text = unified_line_breaks(text)
-    # Half of a surrogate pair is no character at all: JSON can spell one,
-    # but no text encoding holds it, and the database would refuse the text.
+    # JSON can spell half of a surrogate pair, but no text encoding holds it, and the database
+    # would refuse the text.
     if any(unicodedata.category(character) == "Cs" for character in text):
         raise PydanticCustomError("resume_text_invalid_text", "The resume text must be valid text")
     if any(is_refused_control(character) for character in text):
@@ -131,11 +123,10 @@ def letters_shown(text: str) -> int:
 def reading_of(text: str, *, pages_unread: bool = False) -> Reading:
     """What a cleaned text read from a file gives.
 
-    Over the cap, it keeps the first ``MAX_RESUME_TEXT_LENGTH`` characters,
-    cleaned again so the cut ends trimmed. A file with pages left unread, past
-    ``MAX_RESUME_PAGES``, is cut too, its text kept whole.
-    Letters are counted in what is kept, so a reading that gives text gives
-    some a save takes.
+    Over the cap, it keeps the first ``MAX_RESUME_TEXT_LENGTH`` characters, cleaned again so
+    that the cut ends trimmed. A file with pages left unread is cut too, its text kept whole.
+    Letters are counted in what is kept, so that a reading that gives text gives some a save
+    takes.
     """
     too_long = len(text) > MAX_RESUME_TEXT_LENGTH
     kept = cleaned(text[:MAX_RESUME_TEXT_LENGTH]) if too_long else text

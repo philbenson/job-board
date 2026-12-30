@@ -1,10 +1,9 @@
 """``/resume/text``: the text read from the signed-in person's resume, and their check of it.
 
-The upload reads the file's text and keeps what the reading gave beside the
-resume's row. Here the person reads it back and saves it checked: corrected,
-put in order, or typed in where nothing could be read. A save names the
-upload it checked by that upload's time, and is refused once a newer file has
-replaced it, so a check never lands on text read from another file.
+The person reads back what the upload's reading gave and saves it checked: corrected, put in
+order, or typed in where nothing could be read. A save names the upload it checked by that
+upload's time, and is refused once a newer file has replaced it, so that a check never lands
+on text read from another file.
 
 Neither route logs the text, and a refused save's answer quotes none of it.
 """
@@ -60,7 +59,7 @@ NO_RESUME_ANSWER: dict[int | str, dict[str, Any]] = {
 
 
 def text_of(row: ResumeRow) -> ResumeText:
-    # The table's check holds the state to the four a reading gives, or none.
+    # The table's check holds the state to those a reading gives, or none.
     state = cast("ReadState | None", row.text_state)
     return ResumeText(
         uploaded_at=row.uploaded_at,
@@ -86,8 +85,8 @@ async def read_resume_text(
     return text_of(row)
 
 
-# The declared 422 replaces FastAPI's validation 422 in the API description,
-# with the shape the app's one validation answer gives.
+# The declared 422 replaces FastAPI's validation 422 in the API description, with the shape
+# the app's one validation answer gives.
 @router.put(
     "/resume/text",
     responses={

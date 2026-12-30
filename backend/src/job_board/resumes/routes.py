@@ -1,22 +1,11 @@
 """``/resume``: upload, read and remove the signed-in person's one resume.
 
-The file is read once, as it is uploaded, and is not kept: what stays is its
-text, with the file's size and when it was uploaded. Each upload replaces the
-row before it whole, with the person's check cleared, so the text is always that
-of the file the row describes.
+The file is read once, as it is uploaded, and is not kept: what stays is its text, with the
+file's size and when it was uploaded. Each upload replaces the row before it whole, with the
+person's check cleared, so that the text is always that of the file the row describes.
 
-Few files are in memory at once: an upload takes one of a few places before a
-byte of its file is read, and gives it back once the text is read; see
-``ResumeTextReader.place``.
-
-Invariant: no database transaction or connection is held while the file arrives
-or its text is read, so a slow upload or reading never ties up the pool. The
-sign-in's work is committed before the body is read. The reading runs in a child
-process the server only waits on, so it never blocks the server; see
-``text_reading``.
-
-The upload is the raw PDF as the request body, so no byte of it is read until
-the sign-in has been checked; see ``upload``.
+No database transaction or connection is held while the file arrives or its text is read,
+so that a slow upload or reading never ties up the pool.
 """
 
 from datetime import datetime
@@ -107,8 +96,8 @@ async def upload_resume(
     except ReadingBusy:
         read = None
     if read is None:
-        # Raised out here because the refusal holds the frames it came through,
-        # and so the file; the end of the except clause lets both go.
+        # Raised out here because the refusal holds the frames it came through, and so the
+        # file; the end of the except clause lets both go.
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=READING_BUSY)
     reading, size_bytes = read
     upsert = insert(ResumeRow).values(
