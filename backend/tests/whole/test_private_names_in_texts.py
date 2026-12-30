@@ -24,7 +24,6 @@ WHY = {
     "test_interview_model.py: _client": "as for _async_client",
     "test_interview_runs.py: _run": "a person or a claim has to go after the claim is made and"
     " before the run's steps are pruned, which run_interview does in one call",
-    "test_question_runs.py: _reply": "the clock is put forward after each request to the model",
     "test_scoring_daily_limit.py: _record": "nothing a caller passes makes this one insert fail",
 }
 

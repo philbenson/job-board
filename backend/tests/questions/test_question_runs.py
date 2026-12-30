@@ -260,14 +260,15 @@ async def test_with_every_reply_at_its_providers_slowest_the_last_that_fits_answ
     clock, ahead = loop.time, 0.0
     monkeypatch.setattr(loop, "time", lambda: clock() + ahead)
 
-    async def slowest(*arguments: Any, **options: Any) -> AIMessage:
+    answers = ScriptedModel.ainvoke
+
+    async def slowest(self: ScriptedModel, *arguments: Any, **options: Any) -> AIMessage:
         nonlocal ahead
-        reply = await replied(*arguments, **options)
+        reply = await answers(self, *arguments, **options)
         ahead += call_seconds(slow)
         return reply
 
-    replied = runs._reply  # noqa: SLF001 (each request to the model)
-    monkeypatch.setattr(runs, "_reply", slowest)
+    monkeypatch.setattr(ScriptedModel, "ainvoke", slowest)
     looks = [calling(("find_leads", {"offset": n})) for n in range(requests - 1)]
     asking.model.script += [*looks, AIMessage("None of them say.")]
     asked = await asking.take()
