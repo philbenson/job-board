@@ -33,7 +33,7 @@ Each package holds to a few rules, and some have no test behind them.
 It goes in the part whose job it does. [Inside the backend](architecture.md#inside-the-backend) says how the parts may use each other, and two tests hold it.
 
 - **What answers a request** goes in a file of its own, such as `routes.py`, and what the request does in another. Then other code can import the second.
-- **What the routes of several features share** goes in `web`, and what reads or measures plain text goes in `text`. The `__init__.py` of each says what belongs there.
+- **What the routes of several features share** goes in `web`, and what works on plain text, whatever it is about, goes in `text`. The `__init__.py` of each says what belongs there.
 - **What two features need** goes in shared code. If one feature really builds on another, add the two to `TIES` in `tests/test_who_imports_whom.py`: first the one that imports, then the one it imports, with a reason that explains it to a newcomer.
 - **A new package, or a new module directly under `job_board/`**, goes in a list of that test, which fails until it does:
   - `FEATURES` for a feature
