@@ -94,7 +94,7 @@ The code is of four kinds:
   3. what the service is about, such as which postings are one job
   4. what asking a model takes, such as counting what was used
 - **Web files** answer requests. They are kept apart so that what a part does can be used without a request, as the scheduled functions use `scoring`.
-  - A web file is one that imports FastAPI, or Starlette, which FastAPI is built on, or any file of `web`, which holds what the routes of several features share, such as who is signed in.
+  - A web file is one that imports FastAPI, or Starlette, on which FastAPI is built. Every file of `web` is one too: that part holds what the routes of several features share, such as who is signed in.
   - The files of `web` import only the ground and each other. Any other web file belongs to a feature or to shared code, and imports what that may, and `web` as well.
   - Only a web file or a start imports a web file, and only `app.py` imports one that makes a router.
 - **Starts** are run by themselves: `app.py`, the commands, the scheduled functions, the evaluation and a few modules. Routers aside, they may import anything, and only a start imports another start.

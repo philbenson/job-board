@@ -6,8 +6,8 @@ FastAPI or Starlette, wherever it stands, and each module of the parts in ``WEB`
 
 A chain through a third part is not followed, since each import that makes it is judged by itself.
 Importing a module also runs its package's ``__init__.py``, so that file imports nothing: what it
-loaded would come with every module of the package, and no list here would say so. A router made
-with Starlette's ``Router`` counts as any other web file.
+loaded would come with every module of the package. A router made with Starlette's ``Router``
+counts as any other web file.
 """
 
 import ast
