@@ -36,7 +36,7 @@ from job_board.model_runs.asking import Kind, end, is_unfinished
 from job_board.model_runs.reading_failures import marking_a_failed_key, run_failure
 from job_board.model_runs.run_errors import KeyGone
 from job_board.providers.provider import Provider
-from job_board.table_codes import InterviewFailure
+from job_board.table_codes import RunFailure
 
 logger = logging.getLogger(__name__)
 
@@ -132,7 +132,7 @@ async def _run[Made](
     keep: Callable[[Made], Awaitable[object]],
 ) -> None:
     limit = asyncio.timeout(None)
-    code: InterviewFailure
+    code: RunFailure
     try:
         async with (
             limit,

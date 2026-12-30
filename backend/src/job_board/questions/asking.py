@@ -22,7 +22,7 @@ from job_board.model_runs.one_run import Taken
 from job_board.models import LeadQuestion
 from job_board.questions.answer import AnswerPart, NamedLead, named_lead
 from job_board.questions.limits import QUESTIONS_A_DAY, STALE_AFTER
-from job_board.table_codes import InterviewFailure
+from job_board.table_codes import RunFailure
 
 QUESTIONS = Kind(LeadQuestion, "a question", a_day=QUESTIONS_A_DAY, stale_after=STALE_AFTER)
 _ANSWER: TypeAdapter[list[AnswerPart]] = TypeAdapter(list[AnswerPart])
@@ -44,7 +44,7 @@ class LastQuestion(BaseModel):
     asked_at: datetime
     running: bool
     answer: list[AnswerPart] | None
-    failure: InterviewFailure | None  # why it has no answer, once it stopped running
+    failure: RunFailure | None  # why it has no answer, once it stopped running
 
 
 class Questions(BaseModel):
@@ -84,7 +84,7 @@ async def end_question(
     question_id: int,
     *,
     answer: list[AnswerPart] | None = None,
-    failure: InterviewFailure | None = None,
+    failure: RunFailure | None = None,
 ) -> bool:
     """Ends the question with its answer or its failure; False when there was nothing to end."""
     kept = None if answer is None else _ANSWER.dump_python(answer, mode="json")

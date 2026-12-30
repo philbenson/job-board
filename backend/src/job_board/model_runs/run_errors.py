@@ -3,7 +3,7 @@
 Each holds the code that is kept of it. ``LostClaim`` has none, since nothing is recorded then.
 """
 
-from job_board.table_codes import InterviewFailure
+from job_board.table_codes import RunFailure
 
 
 class ReplyCutOff(Exception):
@@ -12,7 +12,7 @@ class ReplyCutOff(Exception):
     It reached the token limit, or it called tools with nothing that can be read.
     """
 
-    code: InterviewFailure = "cut-off"
+    code: RunFailure = "cut-off"
 
 
 class ModelDeclined(Exception):
@@ -21,7 +21,7 @@ class ModelDeclined(Exception):
     Not ``refused``, which is the provider refusing the request itself.
     """
 
-    code: InterviewFailure = "declined"
+    code: RunFailure = "declined"
 
 
 class EmptyReply(Exception):
@@ -33,19 +33,19 @@ class EmptyReply(Exception):
     asked a question: it waits on that question instead.
     """
 
-    code: InterviewFailure = "empty-reply"
+    code: RunFailure = "empty-reply"
 
 
 class ReplyTimedOut(Exception):
     """The model's reply was not whole within the time one is given; nothing of it is kept."""
 
-    code: InterviewFailure = "timed-out"
+    code: RunFailure = "timed-out"
 
 
 class KeyGone(Exception):
     """The key the run holds is no longer the person's working key, so it asks no more on it."""
 
-    code: InterviewFailure = "key-gone"
+    code: RunFailure = "key-gone"
 
 
 class LostClaim(Exception):

@@ -5,7 +5,7 @@ from sqlalchemy import Connection, text
 from sqlalchemy.exc import IntegrityError
 from table_rows import new_person, new_posting
 
-from job_board.table_codes import INTERVIEW_FAILURES, WRITING_KINDS
+from job_board.table_codes import RUN_FAILURES, WRITING_KINDS
 
 
 @pytest.fixture
@@ -59,7 +59,7 @@ def test_keeps_every_known_kind_and_refuses_another(
 def test_keeps_every_known_failure_and_refuses_another(
     connection: Connection, person: int, posting: int
 ) -> None:
-    for code in INTERVIEW_FAILURES:
+    for code in RUN_FAILURES:
         ask(connection, person, posting, finished_at="now()", failure=f"'{code}'")
 
     with pytest.raises(IntegrityError, match="ck_lead_writings_failure_is_known"):

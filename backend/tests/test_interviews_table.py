@@ -5,7 +5,7 @@ from sqlalchemy import Connection, text
 from sqlalchemy.exc import IntegrityError
 from table_rows import new_person
 
-from job_board.table_codes import INTERVIEW_FAILURES
+from job_board.table_codes import RUN_FAILURES
 
 SAVER_ROWS = {
     "checkpoints": (
@@ -107,7 +107,7 @@ def test_refuses_half_a_claim(
 def test_keeps_every_known_failure(connection: Connection) -> None:
     person = new_person(connection)
     new_interview(connection, person)
-    for code in INTERVIEW_FAILURES:
+    for code in RUN_FAILURES:
         connection.execute(
             text("UPDATE interviews SET failure = :code WHERE person_id = :person"),
             {"code": code, "person": person},

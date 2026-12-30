@@ -7,7 +7,7 @@ from sqlalchemy import Connection, text
 from sqlalchemy.exc import IntegrityError
 from table_rows import new_person, new_posting
 
-from job_board.table_codes import INTERVIEW_FAILURES
+from job_board.table_codes import RUN_FAILURES
 
 
 @pytest.fixture
@@ -42,7 +42,7 @@ def test_a_question_starts_unfinished_and_stamped(connection: Connection, person
 
 
 def test_keeps_every_known_failure_and_refuses_another(connection: Connection, person: int) -> None:
-    for code in INTERVIEW_FAILURES:
+    for code in RUN_FAILURES:
         ask(connection, person, finished_at="now()", failure=f"'{code}'")
 
     with pytest.raises(IntegrityError, match="ck_lead_questions_failure_is_known"):

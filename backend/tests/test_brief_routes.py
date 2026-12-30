@@ -38,7 +38,7 @@ from job_board.briefs.routes import (
     brief_model_factory,
 )
 from job_board.model_runs.tasks import ModelRuns
-from job_board.table_codes import INTERVIEW_FAILURES
+from job_board.table_codes import RUN_FAILURES
 from job_board.web.recognized_refusals import NO_SUCH_LEAD
 
 NONE_WRITTEN = {
@@ -321,6 +321,6 @@ def test_the_description_declares_each_route_and_answer() -> None:
     assert "deleted" in path["post"]["responses"]["409"]["description"]
     found = schemas["schemas"]["BriefOfJob"]
     assert set(found["required"]) == set(NONE_WRITTEN)
-    assert found["properties"]["failure"]["anyOf"][0]["enum"] == list(INTERVIEW_FAILURES)
+    assert found["properties"]["failure"]["anyOf"][0]["enum"] == list(RUN_FAILURES)
     brief = schemas["schemas"]["WrittenBrief"]
     assert set(brief["required"]) == {*DRAFT, "id", "dropped", "posting_read_at", "changed"}

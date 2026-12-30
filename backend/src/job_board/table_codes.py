@@ -22,9 +22,8 @@ KeyFailure = Literal["rejected", "not-permitted", "no-credit"]
 # Why scoring stopped: see ``job_board.model_key.scoring_stop``.
 ScoringStop = Literal["spend-limit", "rate-limited", "billing-or-country"]
 
-# Why a run that asks a model stopped short. It is named for the interview, and every run of
-# ``job_board.model_runs`` uses it.
-InterviewFailure = Literal[
+# Why a run of ``job_board.model_runs`` stopped short.
+RunFailure = Literal[
     # The model's provider's answer, read the way scoring reads it, without its details.
     "timed-out",
     "connection-error",
@@ -56,7 +55,7 @@ InterviewFailure = Literal[
     # Anything else, logged by its type's name.
     "unexpected",
 ]
-INTERVIEW_FAILURES: tuple[InterviewFailure, ...] = get_args(InterviewFailure)
+RUN_FAILURES: tuple[RunFailure, ...] = get_args(RunFailure)
 
 # What reading a resume's file came to.
 type ReadState = Literal["found", "cut", "none_found", "failed"]

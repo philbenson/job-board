@@ -22,7 +22,7 @@ from job_board.interview.prompt import is_notice, typed
 from job_board.interview.tools import SectionName, saved_section
 from job_board.model_runs.readiness import Missing
 from job_board.models import InterviewRow
-from job_board.table_codes import InterviewFailure
+from job_board.table_codes import RunFailure
 
 InterviewStatus = Literal["not-started", "running", "waiting", "failed", "finished", "stopped"]
 
@@ -54,7 +54,7 @@ class Interview(BaseModel):
 
     status: InterviewStatus
     missing: list[Missing]
-    failure: InterviewFailure | None
+    failure: RunFailure | None
     question: str | None
     step: str | None
     entries: list[Entry]
@@ -69,7 +69,7 @@ class Found:
     thread_id: str
     running: bool  # a live run holds the claim
     abandoned: bool  # a run stopped without letting go of the claim, which has gone stale
-    failure: InterviewFailure | None  # why the last run stopped short, when it did
+    failure: RunFailure | None  # why the last run stopped short, when it did
     snapshot: StateSnapshot = field(repr=False)
 
     @property
@@ -116,7 +116,7 @@ async def found_interview(
     if after is None:  # removed while its steps were read
         return None
     # The table's check holds the failure to the codes, or none.
-    failure = cast("InterviewFailure | None", after.failure)
+    failure = cast("RunFailure | None", after.failure)
     return Found(
         before.thread_id,
         running=before.running or after.running,
@@ -134,7 +134,7 @@ def _waiting_on(snapshot: StateSnapshot) -> str | None:
     return question if isinstance(question, str) else None
 
 
-def status_of(found: Found) -> tuple[InterviewStatus, InterviewFailure | None, str | None]:
+def status_of(found: Found) -> tuple[InterviewStatus, RunFailure | None, str | None]:
     """The interview's status, with its failure when failed and its question when waiting.
 
     A recorded failure comes before a pause at ``ask``: a run that failed in
