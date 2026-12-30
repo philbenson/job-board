@@ -2,8 +2,8 @@
 // or pasted links name, and Jobicy's feed, into PostgreSQL, then the application
 // forms that are due.
 //
-// It exits 0 when every board its settings name was fetched and stored, or not
-// asked for because its source is to be left alone, and 1 when any of those
+// It exits 0 when every board its settings name was fetched and stored, or left
+// alone because its source was asked too recently, and 1 when any of those
 // failed or the run itself did. It exits 2 before any board is tried, when its
 // settings are refused or the database cannot be reached or is not migrated.
 package main

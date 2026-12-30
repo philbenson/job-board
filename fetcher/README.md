@@ -182,7 +182,7 @@ What the program's exit code says:
 
 | Code | When |
 | --- | --- |
-| 0 | every board the settings name succeeded, empty ones among them, or was not asked for because its source is to be left alone: it was asked too recently, or in this run it answered with too many requests or stopped answering |
+| 0 | every board the settings name succeeded, empty ones among them, or was left alone because its source was asked too recently |
 | 1 | any of those boards failed, a board no link names any longer could not be closed, the links could not be read, the database failed, the run did not hold a lock it released, or it was interrupted |
 | 2 | before any board was tried: the settings are refused, the database cannot be reached or refuses the connection, or it is not migrated |
 
