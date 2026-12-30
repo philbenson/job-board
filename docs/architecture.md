@@ -101,7 +101,7 @@ The code is of four kinds:
 
 `profiles` is shared code, so any feature may import it, though not its routes. `leads` is a feature that two others build on: `marks` shows a marked job as a lead is shown, and `questions` finds leads as the page does. So `leads` can import neither of them. How one lead stands needs its mark, so `marks` answers that, though the address begins with `/leads/`.
 
-`backend/tests/test_who_imports_whom.py` holds this rule. Its lists name every part and, for each shared one, the parts it imports, so that a new import between two of them is added there on purpose.
+`backend/tests/whole/test_who_imports_whom.py` holds this rule. Its lists name every part and, for each shared one, the parts it imports, so that a new import between two of them is added there on purpose.
 
 ### Which part may use which table
 
@@ -111,7 +111,7 @@ Another part asks the owner, by calling one of its functions, or by joining on a
 
 Like the four that the fetcher writes, the table of people, `Person`, is not written by its owner: `web` adds a person's row as they first sign in, and `deletion` removes it. `person_row` answers for it. It holds the row while something of the person's changes, and says whether the row is still there. Naming `Person` only as the type of the signed-in person does not count as using the table.
 
-`backend/tests/test_who_reads_which_table.py` holds this rule, and names each table's owner. It does not tell reading from writing, and it does not see the fetcher.
+`backend/tests/whole/test_who_reads_which_table.py` holds this rule, and names each table's owner. It does not tell reading from writing, and it does not see the fetcher.
 
 ## Where to read next
 

@@ -13,8 +13,8 @@ model as data between tags (``found_block``), and together no more of it than
 ``MAX_TEXT_READ`` characters.
 
 A tool added here has to be added to the test of an obedient model too, in
-``tests/test_question_runs.py``.
-The schemas are built once, so every request carries the same tool list.
+``tests/questions/test_question_runs.py``. The schemas are built once, so every request carries
+the same tool list.
 """
 
 import json

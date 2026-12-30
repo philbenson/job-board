@@ -6,7 +6,8 @@ serializer is strict: a saved value naming a type is built only when the type is
 command types among them), which no setting here narrows. Any other is left as its raw
 fields, and LangGraph logs a warning once for each such type.
 
-The migrations make the tables, and nothing here does (see ``tests/test_checkpoint_tables.py``).
+The migrations make the tables, and nothing here does (see
+``tests/interview/test_checkpoint_tables.py``).
 """
 
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage

@@ -11,13 +11,14 @@ from encrypted_database import encrypted_database
 from lambda_surroundings import Surroundings, lambda_surroundings
 from only_this_computer import reached_for, refuse_every_other_computer
 from per_run_database import per_run_database, server_url
+from repository_paths import BACKEND, TESTS
 from sqlalchemy import Connection, create_engine
 
 from job_board.environment_refusal import GATEWAY_VARIABLE, TRACING_VARIABLES
 from job_board.providers.named import PROVIDERS
 
-ALEMBIC_INI = Path(__file__).resolve().parents[1] / "alembic.ini"
-EACH_PROGRAM = Path(__file__).resolve().parent / "each_program"
+ALEMBIC_INI = BACKEND / "alembic.ini"
+EACH_PROGRAM = TESTS / "each_program"
 
 # As this file is read, so before any test's module is.
 refuse_every_other_computer(but=server_url().host)

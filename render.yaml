@@ -29,7 +29,7 @@ services:
     # Only a commit that changes what the image is made of is deployed, since a deploy
     # restarts the service. These are what .dockerignore lets in, and the two files that
     # shape the image. The same list is in .github/workflows/image.yml, and
-    # backend/tests/test_what_is_deployed.py compares the three. A change to this file
+    # backend/tests/whole/test_what_is_deployed.py compares the three. A change to this file
     # needs no line here: Render always acts on it.
     buildFilter:
       paths:

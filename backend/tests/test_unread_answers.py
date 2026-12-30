@@ -12,15 +12,15 @@ import time
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
-from pathlib import Path
 
 import pytest
 import uvicorn
+from repository_paths import REPOSITORY
 from starlette.types import Receive, Scope, Send
 
 from job_board import unread_answers
 
-DOCKERFILE = Path(__file__).parents[2] / "Dockerfile"
+DOCKERFILE = REPOSITORY / "Dockerfile"
 LIMIT = 0.5  # seconds, in place of the service's own
 LARGE_ANSWER = 3_000_000
 
@@ -158,7 +158,11 @@ async def no_wait_ends_out_of_turn(monkeypatch: pytest.MonkeyPatch) -> None:
     def time_of_the_loop() -> float:
         nonlocal held_up
         now = own_clock() - held_up
-        due: list[float] = [wait.when() for wait in loop._scheduled if not wait.cancelled()]  # type: ignore[attr-defined]
+        due: list[float] = [
+            wait.when()
+            for wait in loop._scheduled  # type: ignore[attr-defined]  # noqa: SLF001 (none public)
+            if not wait.cancelled()
+        ]
         late = max(0.0, now - min(due, default=now))
         held_up += late
         return now - late

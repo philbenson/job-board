@@ -36,6 +36,7 @@ const failed = () => briefAnswer(200, briefOfJobWith({ failure: 'declined', last
 /** The panel over `leads`, whose brief routes answer as told; marking takes a lead off. */
 async function mount(leads: ListedLead[], end = written) {
   let kept = leads
+  let arrived = Promise.resolve()
   const service = stubBriefService({
     read: [none, end],
     write: [running],
@@ -48,7 +49,7 @@ async function mount(leads: ListedLead[], end = written) {
       if (init?.method === 'DELETE') {
         return undoneAnswer()
       }
-      return Promise.resolve(Response.json({ leads: kept, total: kept.length }))
+      return arrived.then(() => Response.json({ leads: kept, total: kept.length }))
     },
   })
   const onWritingEnded = vi.fn<() => void>()
@@ -60,6 +61,17 @@ async function mount(leads: ListedLead[], end = written) {
     readAgain: async () => {
       rerender(<LeadsPanel changes={1} onWritingEnded={onWritingEnded} />)
       await later(0)
+    },
+    /** Holds back the lists asked for from now on, until what it returns is called. */
+    holdLists: () => {
+      let letGo = () => {}
+      arrived = new Promise((resolve) => {
+        letGo = resolve
+      })
+      return async () => {
+        letGo()
+        await later(0)
+      }
     },
   }
 }
@@ -151,6 +163,24 @@ describe('the briefs in the list of leads', () => {
     await press(`I applied to ${OF_TIDE}`)
 
     expect(alertLine()).toBeEmptyDOMElement()
+  })
+
+  it('says that a brief is done only once the leads being read are there', async () => {
+    const { holdLists, readAgain } = await mount([HARBOUR, TIDE])
+    await press(`Write a brief about ${OF_HARBOUR}`)
+    await press(/^Write it now/)
+    await press(`I applied to ${OF_HARBOUR}`)
+    await readAgain()
+    const letListsGo = holdLists()
+
+    await press('Find leads')
+    await later(2_000)
+    expect(statusLine()).toHaveTextContent(/^Loading your leads…$/)
+
+    await letListsGo()
+    expect(statusLine()).toHaveTextContent(
+      `1 lead found. ${OF_HARBOUR}: its brief is written, and is kept with the job.`,
+    )
   })
 
   it('forgets what it said of a brief once the person searches', async () => {
