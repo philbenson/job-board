@@ -2,9 +2,9 @@ package store
 
 import "context"
 
-// AddSettingsBoards records the boards the settings name on one source, those
-// whose postings count for everybody. A board the settings have lost keeps its
-// row, since that may be a mistake: see RemoveSettingsBoards for when it goes.
+// AddSettingsBoards records the boards the settings name on one source, whose
+// postings count for everybody. A board the settings no longer name keeps its
+// row, since that may be a mistake; RemoveSettingsBoards says when it goes.
 func (s *Store) AddSettingsBoards(ctx context.Context, source string, boards []string) error {
 	if err := s.reconnect(ctx); err != nil {
 		return err
@@ -17,8 +17,7 @@ func (s *Store) AddSettingsBoards(ctx context.Context, source string, boards []s
 }
 
 // RemoveSettingsBoards takes out boards that a live link names and the settings
-// do not. Links alone now have such a board read, so its postings count only
-// for the people whose links name it.
+// do not.
 func (s *Store) RemoveSettingsBoards(ctx context.Context, linked []LinkedBoard) error {
 	sources, boards := make([]string, len(linked)), make([]string, len(linked))
 	for at, board := range linked {

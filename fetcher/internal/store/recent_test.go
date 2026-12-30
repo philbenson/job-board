@@ -30,7 +30,6 @@ func recentBoard(t *testing.T) jobs {
 	return jobs{s, lock}
 }
 
-// write stores a feed and the answers about the postings it left out.
 func (j jobs) write(t *testing.T, answers map[string]posting.Status, postings ...posting.Posting) Counts {
 	t.Helper()
 	counts, err := j.store.WriteBoard(context.Background(), j.lock,
@@ -48,7 +47,6 @@ func (j jobs) exec(t *testing.T, statement string, arguments ...any) {
 	}
 }
 
-// open is the ids of the board's open postings, in order.
 func (j jobs) open(t *testing.T) []string {
 	t.Helper()
 	result, err := j.store.conn.Query(context.Background(),
@@ -124,8 +122,8 @@ func TestCloseExpiredKeepsTheDateOfAPostingAlreadyClosed(t *testing.T) {
 	}
 }
 
-// An interrupt while the links are read closes the connection, and no board's
-// record opens another before the closing.
+// An interrupt while the links are read closes the connection. CloseExpired comes
+// next, with nothing in between that reconnects.
 func TestCloseExpiredReconnects(t *testing.T) {
 	j := recentBoard(t)
 	j.write(t, nothing, sample("1", "Data Engineer"))
@@ -184,7 +182,6 @@ func TestAPostingTheSourceDoesNotKnowClosesOnceThreeDaysHavePassed(t *testing.T)
 	}
 }
 
-// ran records an attempt on a board that started this long ago.
 func (j jobs) ran(t *testing.T, source, board string, ago time.Duration, outcome Outcome) {
 	t.Helper()
 	at := time.Now().Add(-ago)
@@ -278,7 +275,6 @@ func TestOpenUnlistedNamesTheOpenPostingsTheFeedLeftOut(t *testing.T) {
 	}
 }
 
-// attempts is every fetch_runs row, oldest first.
 func (j jobs) attempts(t *testing.T) []string {
 	t.Helper()
 	result, err := j.store.conn.Query(context.Background(), `

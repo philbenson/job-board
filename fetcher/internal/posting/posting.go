@@ -5,17 +5,15 @@ package posting
 import "time"
 
 // Posting is one job post read from a source's feed and checked: its ID is
-// present, its title non-empty, its URL absolute http or https.
-//
-// An optional text field the source left out or left empty is the empty
-// string, and is stored as NULL.
+// present, its title non-empty, its URL absolute http or https. An optional text
+// the source left out is the empty string, and is stored as NULL.
 type Posting struct {
 	ExternalID  string // the source's own id for the post, unique within one board
 	Title       string
 	CompanyName string
 	Location    string
 	URL         string
-	// ContentHTML is the description as the source's HTML: untrusted, so it
+	// ContentHTML is the description as the source's HTML. It is untrusted, so it
 	// must be sanitised before any page renders it.
 	ContentHTML      string
 	FirstPublishedAt *time.Time // nil when the source gives no date
@@ -37,7 +35,6 @@ const (
 	NotSaid Workplace = "" // stored as NULL
 )
 
-// Status is what a source answers when asked whether one post is still open.
 type Status string
 
 const (

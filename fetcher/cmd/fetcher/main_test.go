@@ -27,10 +27,10 @@ func TestMain(m *testing.M) {
 }
 
 // feeds serves each source's fixture for every board but "larkspur", which
-// answers 502, and one form for every Greenhouse job. One address stands in for all four, since their paths differ.
-// Jobicy has no boards: its last page answers when the places asked for are the
-// two its test names, and 400 does otherwise, as Jobicy does for one it lacks.
-// Asked about jobs by id, it says each is still open.
+// answers 502, and one form for every Greenhouse job. One address stands in for
+// every source, since their paths differ. Jobicy answers 400, as it does for a
+// place it lacks, unless it is asked for the two places its test names. Asked
+// about jobs by id, it says each is still open.
 func feeds(t *testing.T) sources.Clients {
 	t.Helper()
 	fixture := func(name string) []byte {
@@ -136,7 +136,7 @@ func TestReadsEverySourceInAFixedOrderWhenOneFails(t *testing.T) {
 }
 
 // Only sources that publish their application forms are asked for them, and
-// internal/sources says which: with none there, this has nothing to check.
+// internal/sources says which.
 func TestReadsTheFormsOfTheSourcesThatPublishThemAfterTheBoards(t *testing.T) {
 	clients := feeds(t)
 	var publish []string
@@ -177,8 +177,8 @@ func TestASecondRunWithinTheHourLeavesJobicyAloneAndExitsZero(t *testing.T) {
 	}
 }
 
-// Declared as a feed of every open job, Jobicy would have each job older than
-// its week closed at the next run, with nobody told.
+// Declared as a feed of every open job, Jobicy would have each job older than its
+// week closed at the next run, with nobody told.
 func TestAJobJobicyNoLongerListsStaysOpenWhileJobicySaysItIs(t *testing.T) {
 	clients := feeds(t) // which empties the tables when the test ends
 	ctx := context.Background()

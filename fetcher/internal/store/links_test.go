@@ -197,8 +197,8 @@ func TestABoardWhoseLinksWentWithTheirPersonIsLeftAsIfTheyHadBeenRemoved(t *test
 	}
 }
 
-// A run lists the linked boards when it starts and may reach one minutes after
-// the person whose link named it has gone, and after midnight.
+// A run lists the linked boards before it reads any of them, and may reach one
+// minutes after the person whose link named it has gone, and after midnight.
 func TestAReadingUnderWayAsAPersonLeavesLateInTheEveningDoesNotKeepTheirBoardOpen(t *testing.T) {
 	s := open(t)
 	l := links{s}
@@ -267,7 +267,6 @@ func TestCloseLeftBoardRefusesALockWhoseConnectionClosed(t *testing.T) {
 	}
 }
 
-// closeLeft closes a board as a run does, holding its lock.
 func closeLeft(t *testing.T, s *Store, board string) int {
 	t.Helper()
 	ctx := context.Background()

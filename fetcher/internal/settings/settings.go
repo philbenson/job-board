@@ -1,5 +1,5 @@
-// Package settings reads the fetcher's settings from the environment and
-// refuses bad ones before any work starts.
+// Package settings reads the fetcher's settings from the environment and refuses
+// bad ones before any work starts.
 package settings
 
 import (
@@ -21,23 +21,21 @@ var (
 	// boardName keeps a board a single path segment of its feed's URL. No name
 	// begins with a dot, so none is "." or "..", which a URL reads as a folder.
 	boardName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$`)
-	// placeName keeps a place a single entry of Jobicy's filter. None of
-	// Jobicy's names for a place has a capital or a dot (read in December 2026).
+	// placeName keeps a place a single entry of Jobicy's filter. None of Jobicy's
+	// names for a place has a capital or a dot (read in December 2026).
 	placeName = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,99}$`)
 )
 
-// entry is what one setting lists: what a refusal calls it, the shape of its
-// name, and how the name is written wherever the fetcher uses it.
 type entry struct {
 	kind    string
 	shape   *regexp.Regexp
 	written func(name string) string
 }
 
-// Greenhouse and Ashby answer a board's name in any letter case, so two
-// spellings are one board, written small. Lever answers a name in its own case
-// alone (read in December 2026). The backend writes the board of a pasted link
-// in the same way, so that a board named here and in a link is one.
+// Greenhouse and Ashby answer a board's name in any letter case, so two spellings
+// are one board, written small. Lever answers a name in its own case alone (read
+// in December 2026). The backend writes the board of a pasted link in the same
+// way, so that a board named here and in a link is one.
 var (
 	boardInAnyCase = entry{"board", boardName, strings.ToLower}
 	boardAsTyped   = entry{"board", boardName, asTyped}
@@ -46,12 +44,10 @@ var (
 
 func asTyped(name string) string { return name }
 
-// Settings is what one run of the fetcher needs.
 type Settings struct {
 	DatabaseURL string // the plain postgresql:// or postgres:// form; carries a password, so never printed
-	// What to read from each source, in the order given, each board's name as
-	// the feed is asked for it and the tables hold it. At least one list is not
-	// empty.
+	// What to read from each source, in the order given, each name as the feed is
+	// asked for it and the tables hold it. At least one list is not empty.
 	GreenhouseBoards []string
 	LeverBoards      []string
 	AshbyBoards      []string
@@ -59,9 +55,7 @@ type Settings struct {
 }
 
 // Load reads DATABASE_URL and each source's list of what to read through getenv.
-// A source may be left out, but not every one. Each refusal names its setting
-// and what it must be, and every bad setting is reported at once; a refusal
-// never quotes the database URL.
+// It reports every bad setting at once, and never quotes the database URL.
 func Load(getenv func(string) string) (Settings, error) {
 	var config Settings
 	var databaseErr, greenhouseErr, leverErr, ashbyErr, jobicyErr, noneErr error
@@ -95,8 +89,7 @@ func loadDatabaseURL(value string) (string, error) {
 	return value, nil
 }
 
-// loadList reads one source's list, or nothing when the setting is empty. Two
-// names written alike are one name given twice.
+// loadList refuses two names written alike, as one name given twice.
 func loadList(setting string, listed entry, getenv func(string) string) ([]string, error) {
 	value := getenv(setting)
 	if strings.TrimSpace(value) == "" {

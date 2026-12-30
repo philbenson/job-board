@@ -19,7 +19,6 @@ import (
 	"github.com/philbenson/job-board/fetcher/internal/posting"
 )
 
-// answer is what the stand-in for Jobicy sends to one request.
 type answer struct {
 	status int
 	body   []byte
@@ -27,13 +26,13 @@ type answer struct {
 
 func ok(body []byte) answer { return answer{http.StatusOK, body} }
 
-// shortestGap is the least time between two requests that keeps to Jobicy's
-// limit, 30 a second. It is not the client's own pause, so a pause cut too
-// short fails as one taken out does.
+// shortestGap is the least time between two requests that keeps to Jobicy's limit
+// of 30 a second. It is not the client's own pause, so that a pause cut too short
+// fails too.
 const shortestGap = time.Second / 30
 
 // jobicy is a stand-in that gives these answers in turn, and the last of them
-// again after that. It returns a client that asks it and what it was asked. A
+// again after that, with a client that asks it and a list of what it was asked. A
 // request that comes too soon after the one before fails the test.
 func jobicy(t *testing.T, answers ...answer) (Client, *[]string) {
 	t.Helper()
@@ -66,7 +65,7 @@ func TestFetchReadsEveryPageWithOneFilterAndEachJobOnce(t *testing.T) {
 
 	postings, err := client.Fetch(context.Background(), Board)
 
-	// 5002 is on both pages, as it is when a job is posted while they are read.
+	// 5002 is on both pages, as when a job is posted while they are read.
 	if want := []string{"5001", "5002", "5003"}; err != nil || !slices.Equal(ids(postings), want) {
 		t.Errorf("Fetch gave %q and error %v, want %q", ids(postings), err, want)
 	}

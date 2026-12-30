@@ -11,11 +11,11 @@ import (
 
 // List is where a feed's list of jobs is decoded to. It reads one job at a time
 // and stops at the first that fails its check, so a long list of bad jobs, small
-// as sent but large once read, is never held. The whole feed is refused with
-// that job, so a board is never stored in part.
+// as sent but large once read, is never held. That one job has the whole feed
+// refused, so a board is never stored in part.
 type List[Job any] struct {
-	// Check returns one job as a posting, or names the field that failed its
-	// check, with the job's id in ExternalID unless the id is what failed.
+	// Check returns one job as a posting, or names the field that failed, with
+	// the job's id in ExternalID unless the id is what failed.
 	Check func(Job) (checked posting.Posting, failed string)
 	// Unlisted, if set, says which jobs to leave out before any check.
 	Unlisted func(Job) bool
@@ -25,8 +25,9 @@ type List[Job any] struct {
 	invalid  *InvalidPostingError
 }
 
-// UnmarshalJSON reads the list. It leaves a job that failed its check for
-// Postings to report, so that the rest of the answer is decoded first.
+// UnmarshalJSON leaves a job that failed its check for Postings to report, so
+// that an answer that is not the feed at all is reported as that, and not as a
+// bad job.
 func (l *List[Job]) UnmarshalJSON(raw []byte) error {
 	l.postings, l.present, l.invalid = nil, false, nil
 	if string(raw) == "null" {
@@ -58,11 +59,8 @@ func (l *List[Job]) UnmarshalJSON(raw []byte) error {
 	return nil
 }
 
-// Present reports whether the feed had the list, which may be empty.
 func (l *List[Job]) Present() bool { return l.present }
 
-// Postings is every job of the list as a posting, or the first that failed its
-// check, or ErrDecode for a feed without the list.
 func (l *List[Job]) Postings() ([]posting.Posting, error) {
 	switch {
 	case !l.present:

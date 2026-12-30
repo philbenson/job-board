@@ -1,13 +1,15 @@
-// Package jobicy reads Jobicy's public feed of remote jobs, which other
-// employers posted, and asks it which of the jobs seen before are still open.
-// Neither needs a key.
+// Package jobicy reads Jobicy's public feed of remote jobs, which other employers
+// posted, and asks it which of the jobs seen before are still open. Neither needs
+// a key.
 //
 // Jobicy's terms for the feed (the README of github.com/Jobicy/remote-jobs-api,
-// read on 2026-12-24): one pass over it an hour at most and no more than 30
-// requests a second, which this package and package sources keep; no pass started
-// on the hour, which infra/app/schedules.tf keeps; and each job shown with
-// Jobicy's name and a link to its page there, which
-// frontend/src/components/job/SourceCredit.tsx does.
+// read on 2026-12-24) are these:
+//
+//   - at most one pass over it an hour and 30 requests a second, which this
+//     package and package sources keep;
+//   - no pass started on the hour, which infra/app/schedules.tf keeps;
+//   - each job shown with Jobicy's name and a link to its page there, which
+//     frontend/src/components/job/SourceCredit.tsx does.
 package jobicy
 
 import (
@@ -26,12 +28,10 @@ import (
 )
 
 const (
-	// Source names Jobicy in the postings and fetch_runs tables.
 	Source = "jobicy"
 	// Board is the one board Jobicy has here, whichever places are asked for.
-	Board     = "jobicy"
-	PublicURL = "https://jobicy.com"
-	// BetweenPasses is the shortest time Jobicy allows from one pass to the next.
+	Board         = "jobicy"
+	PublicURL     = "https://jobicy.com"
 	BetweenPasses = time.Hour
 	// DefaultMaxPages is ten thousand jobs, far more than the week Jobicy lists.
 	DefaultMaxPages = 100
@@ -42,14 +42,14 @@ const (
 
 // Client reads the jobs Jobicy lists for some places.
 type Client struct {
-	BaseURL  string   // the API's scheme and host; with none, nobody is asked
+	BaseURL  string
 	Places   []string // Jobicy's own names of the places, such as "usa"; at least one
 	MaxPages int      // zero means DefaultMaxPages
 	feed.Getter
 }
 
-// Fetch reads every page of the feed, which is its one board whatever name is
-// given, and returns the jobs in it, each once, decoded and checked. A page
+// Fetch reads every page of the feed and returns the jobs in it, each once,
+// decoded and checked. It ignores the board's name, since there is one. A page
 // that fails fails them all, so a pass is never half a feed. The feed holds a
 // week of jobs, newest first, so one that is missing from it may still be open.
 //
@@ -88,9 +88,8 @@ func (c Client) Fetch(ctx context.Context, _ string) ([]posting.Posting, error) 
 	return nil, feed.ErrTooManyPages
 }
 
-// Statuses asks Jobicy about jobs by id, a hundred to a request, and returns
-// its answer for each. One request that fails, or one id left unanswered,
-// fails them all.
+// Statuses asks Jobicy about jobs by id and returns its answer for each. One
+// request that fails, or one id left unanswered, fails them all.
 func (c Client) Statuses(ctx context.Context, ids []string) (map[string]posting.Status, error) {
 	answers := make(map[string]posting.Status, len(ids))
 	for some := range slices.Chunk(ids, perRequest) {
@@ -113,9 +112,7 @@ func (c Client) Statuses(ctx context.Context, ids []string) (map[string]posting.
 	return answers, nil
 }
 
-// ask waits its turn and asks once. A refusal, such as a 429 for asking too
-// often, is not asked again: it fails the pass, and the next one is at least
-// BetweenPasses away.
+// ask waits its turn and asks once, also when it is refused.
 func (c Client) ask(ctx context.Context, path string) ([]byte, error) {
 	select {
 	case <-ctx.Done(): // Get then fails at once

@@ -230,7 +230,7 @@ func TestARefusalForAskingTooOftenIsOneFailureAndHoldsTheNextStartBack(t *testin
 }
 
 // No source that a link can name limits how often it is read, but the count of
-// the boards that links name holds for one that does.
+// the linked boards holds for one that does.
 func TestALinkedBoardHeldBackByTheHourIsCountedAsSkippedNotFailed(t *testing.T) {
 	h := newHarness(t)
 	h.feeds["larkspur"] = answer(fixture)

@@ -51,8 +51,7 @@ func answer(body []byte) http.HandlerFunc {
 }
 
 // harness is a Runner wired to a stand-in for Greenhouse and the test database,
-// with its log captured. The postings, all that refers to them and the record of
-// runs are emptied when the test ends.
+// with its log captured. The tables a run writes are emptied when the test ends.
 type harness struct {
 	runner *Runner
 	client greenhouse.Client
@@ -84,12 +83,10 @@ func newHarness(t *testing.T) *harness {
 	return h
 }
 
-// greenhouse is these Greenhouse boards, read from the stand-in.
 func (h *harness) greenhouse(boards ...string) Source {
 	return Source{Name: greenhouse.Source, Feed: h.client, Lists: store.EveryOpen, Boards: boards}
 }
 
-// useStore replaces the runner's store with one connected to databaseURL.
 func (h *harness) useStore(t *testing.T, databaseURL string) {
 	t.Helper()
 	ctx := context.Background()
@@ -101,8 +98,8 @@ func (h *harness) useStore(t *testing.T, databaseURL string) {
 	h.runner.Store = s
 }
 
-// withParameter adds a query parameter to a database URL; pgx passes one it
-// does not know to the server as a setting for the session.
+// withParameter adds a query parameter to a database URL; pgx passes one it does
+// not know to the server as a setting for the session.
 func withParameter(t *testing.T, databaseURL, key, value string) string {
 	t.Helper()
 	parsed, err := url.Parse(databaseURL)
@@ -248,7 +245,6 @@ func TestABoardWithNoPostingsIsRecordedAsEmptyAndClosesWhatItNoLongerLists(t *te
 
 func TestAPostingWithANULCharacterIsStoredWithoutIt(t *testing.T) {
 	h := newHarness(t)
-	// PostgreSQL refuses the NUL character in text; the feed's decoding strips it.
 	h.feeds["ottermere"] = answer([]byte(`{"jobs": [{"id": 1, "title": "Engineer\u0000", "absolute_url": "https://jobs.example.com/1", "content": "&lt;p&gt;Hi\u0000&lt;/p&gt;", "updated_at": "2026-11-01T00:00:00Z"}]}`))
 
 	if ok := h.runner.Boards(context.Background(), h.greenhouse("ottermere")); !ok {
@@ -412,7 +408,6 @@ func TestOnlyThreeTimeoutsInARowEndASource(t *testing.T) {
 	}
 }
 
-// neverAnswers holds a request until the one who asked gives up.
 func neverAnswers(_ http.ResponseWriter, r *http.Request) { <-r.Context().Done() }
 
 func TestOnlyTwoRefusalsInARowForTooManyRequestsEndASource(t *testing.T) {
@@ -629,7 +624,7 @@ func TestALockTheRunDidNotHoldAtItsReleaseFailsTheRun(t *testing.T) {
 }
 
 // loseLocksWhenWriting has whichever session writes a row of the table let go of
-// its locks, which leaves the run as a pooler does that sends its statements to
+// its locks, as a run finds them behind a pooler that sends its statements to
 // several sessions.
 func (h *harness) loseLocksWhenWriting(t *testing.T, table string) {
 	t.Helper()

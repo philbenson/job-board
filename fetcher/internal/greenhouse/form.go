@@ -9,14 +9,11 @@ import (
 	"github.com/philbenson/job-board/fetcher/internal/form"
 )
 
-// maxFormBytes caps the answer about one job: its description and its form, where
-// a board's answer holds every job.
 const maxFormBytes = 1 << 20
 
 // fieldKinds are the kinds of field the API's documentation names (read on
-// 2026-12-24). Any other is form.Unknown, the zero value. A change here reaches a
-// form already stored only with a revision that empties posting_forms, as package
-// form says.
+// 2026-12-24). Any other is form.Unknown, the zero value. A change here needs the
+// revision that the comment of package form asks for.
 var fieldKinds = map[string]form.Field{
 	"input_text":                form.ShortText,
 	"textarea":                  form.LongText,
@@ -29,8 +26,8 @@ var fieldKinds = map[string]form.Field{
 // jobForm is the part of the API's answer about one job that says what its form
 // asks for. The answer keeps four more kinds of question apart, and none can ask
 // for a written answer: location_questions is where the person lives, a contact
-// detail, while compliance, demographic_questions and data_compliance are
-// choices and consents.
+// detail, while compliance, demographic_questions and data_compliance are choices
+// and consents.
 type jobForm struct {
 	Questions []struct {
 		Label    string `json:"label"`
@@ -41,9 +38,9 @@ type jobForm struct {
 	} `json:"questions"`
 }
 
-// Form asks for one job's application form and counts its written answers. They
-// are nil when the answer holds no form that can be read. An error means there
-// was no such answer, and is one of package feed's.
+// Form asks for one job's application form and counts its written answers, nil
+// when the answer holds no form that can be read. An error means there was no
+// such answer, and is one of package feed's.
 func (c Client) Form(ctx context.Context, board, id string) (*form.Counts, error) {
 	getter := feed.Getter{Timeout: c.Timeout, MaxBodyBytes: maxFormBytes}
 	body, err := getter.Get(ctx, c.BaseURL+
@@ -54,9 +51,9 @@ func (c Client) Form(ctx context.Context, board, id string) (*form.Counts, error
 	return countForm(body), nil
 }
 
-// countForm is nil for an answer that is not in the documented shape. A question
-// that does not say whether it is required is not, and taking it for optional
-// would make the form look shorter than it may be.
+// countForm is nil for an answer that is not in the documented shape, and for one
+// with a question that does not say whether it is required: taking that question
+// for optional could make the form look shorter than it is.
 func countForm(body []byte) *form.Counts {
 	var decoded jobForm
 	if json.Unmarshal(body, &decoded) != nil {

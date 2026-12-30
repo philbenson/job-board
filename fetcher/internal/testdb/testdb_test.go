@@ -76,13 +76,12 @@ func TestCreatesADatabaseNamedAsTheBackendNamesItsOwn(t *testing.T) {
 	}
 }
 
-// sweptByThisTestAlone is a prefix no suite sweeps, so that one starting at the
+// ownPrefix is a prefix no suite sweeps, so that one starting at the
 // same moment cannot drop what the test plants. It differs from run to run.
-func sweptByThisTestAlone() string {
+func ownPrefix() string {
 	return "job_board_sweep_" + strings.ToLower(rand.Text()[:8]) + "_"
 }
 
-// plant makes databases by name for a test, which drops whatever is left of them.
 func plant(t *testing.T, conn *pgx.Conn, names ...string) {
 	t.Helper()
 	ctx := context.Background()
@@ -98,7 +97,6 @@ func plant(t *testing.T, conn *pgx.Conn, names ...string) {
 	}
 }
 
-// session is a connection to the named database, closed before it is dropped.
 func session(t *testing.T, server, name string) *pgx.Conn {
 	t.Helper()
 	address, err := withDatabase(server, name)
@@ -113,7 +111,7 @@ func TestDropsTestDatabasesOlderThanADayThatNothingIsConnectedTo(t *testing.T) {
 	server := testServer(t)
 	conn := adminConnection(t, server)
 	now := time.Now().UTC()
-	prefix := sweptByThisTestAlone()
+	prefix := ownPrefix()
 	old := prefix + now.Add(-staleAfter-time.Hour).Format(timestampLayout)
 	stale, inUse := old+"_0123456789ab", old+"_0123456789ac"
 	recent := prefix + now.Add(-time.Hour).Format(timestampLayout) + "_0123456789ab"
@@ -137,7 +135,6 @@ func TestDropsTestDatabasesOlderThanADayThatNothingIsConnectedTo(t *testing.T) {
 	}
 }
 
-// beforeDrop calls itself just before a connection drops the database it names.
 type beforeDrop struct {
 	name string
 	call func()
@@ -157,7 +154,7 @@ func TestASessionThatConnectsAsItsOldDatabaseIsDroppedKeepsIt(t *testing.T) {
 	ctx := context.Background()
 	server := testServer(t)
 	now := time.Now().UTC()
-	prefix := sweptByThisTestAlone()
+	prefix := ownPrefix()
 	stale := prefix + now.Add(-staleAfter-time.Hour).Format(timestampLayout) + "_0123456789ad"
 	plant(t, adminConnection(t, server), stale)
 

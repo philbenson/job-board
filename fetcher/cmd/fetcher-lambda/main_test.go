@@ -29,9 +29,9 @@ func TestMain(m *testing.M) {
 	testdb.Main(m)
 }
 
-// boards serves each source's fixture for every board but two: "larkspur"
-// answers 502, and "stillwater" never answers. One address stands in for every
-// source, since their paths differ. For Jobicy it has nothing but a 404.
+// boards serves each source's fixture for every board but two: "larkspur" answers
+// 502, and "stillwater" never answers. One address stands in for every source,
+// since their paths differ. For Jobicy it has only a 404.
 func boards(t *testing.T) sources.Clients {
 	t.Helper()
 	mux := http.NewServeMux()
@@ -65,8 +65,8 @@ func boards(t *testing.T) sources.Clients {
 	}
 }
 
-// scheduled is the function as Lambda would start it, for these boards, with
-// a parameter store that answers from values in turn, the last one again.
+// scheduled is the function as Lambda would start it, for these boards, with a
+// parameter store that answers from values in turn, the last one again.
 type scheduled struct {
 	*function
 	environment map[string]string

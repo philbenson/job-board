@@ -44,7 +44,6 @@ func feedWith(t *testing.T, change func(job map[string]any)) []byte {
 	return body
 }
 
-// decodeOne is the only posting in the feed feedWith builds.
 func decodeOne(t *testing.T, change func(job map[string]any)) posting.Posting {
 	t.Helper()
 	postings, err := Decode(feedWith(t, change))
@@ -54,7 +53,7 @@ func decodeOne(t *testing.T, change func(job map[string]any)) posting.Posting {
 	return postings[0]
 }
 
-// mustTime parses as the decoder does, so the two times hold the same zone.
+// mustTime parses as the decoder does, so that the two times hold the same zone.
 func mustTime(t *testing.T, value string) *time.Time {
 	t.Helper()
 	parsed, err := time.Parse(time.RFC3339, value)

@@ -19,7 +19,7 @@ import (
 )
 
 // An empty job is three bytes as sent and hundreds once read, so a list of them
-// read whole would end the function for its memory, and with it the run.
+// read whole would end the function for its memory.
 func TestAFeedOfEmptyJobsIsRefusedAtTheFirstOfThem(t *testing.T) {
 	const many = 6_400_000 / len("{},")
 	empty := "[" + strings.Repeat("{},", many) + "{}]"

@@ -9,8 +9,8 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// Connect opens a connection to this test binary's database, closed when the
-// test ends, after whatever the test itself cleans up.
+// Connect opens a connection to this test binary's database, closed when the test
+// ends, after whatever the test itself cleans up.
 func Connect(t *testing.T) *pgx.Conn {
 	t.Helper()
 	ctx := context.Background()
@@ -22,8 +22,6 @@ func Connect(t *testing.T) *pgx.Conn {
 	return conn
 }
 
-// EmptyTables empties the postings, all that refers to them, the record of runs
-// and the boards the settings name.
 func EmptyTables(t *testing.T, conn *pgx.Conn) {
 	t.Helper()
 	if _, err := conn.Exec(context.Background(), "TRUNCATE postings, fetch_runs, settings_boards CASCADE"); err != nil {
@@ -31,17 +29,16 @@ func EmptyTables(t *testing.T, conn *pgx.Conn) {
 	}
 }
 
-// Link is one pasted link. Few tests mind which posting it names or when it
-// was pasted, so with no ExternalID it names 1001, and with no Pasted it was
-// pasted now.
+// Link is one pasted link. With no ExternalID it names 1001, and with no Pasted
+// it was pasted now, since few tests mind either.
 type Link struct {
 	Source, Board, ExternalID string
 	Pasted                    time.Time
 	Removed                   bool // as soon as it was pasted
 }
 
-// Paste adds a link as the backend does. All it adds are one person's, who is taken
-// away with them when the test ends.
+// Paste adds a link as the backend does. All it adds are one person's, who is
+// taken away with them when the test ends.
 func Paste(t *testing.T, conn *pgx.Conn, link Link) {
 	t.Helper()
 	ctx := context.Background()

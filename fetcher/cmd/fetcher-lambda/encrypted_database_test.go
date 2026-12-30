@@ -11,9 +11,9 @@ import (
 	"github.com/philbenson/job-board/fetcher/internal/testdb"
 )
 
-// encryptedDatabaseURL is the address of the test database through a local
-// server that speaks TLS, since the shared test server speaks none. Its
-// certificate vouches for nothing, which sslmode=require accepts.
+// encryptedDatabaseURL is the address of the test database through a local server
+// that speaks TLS, which the shared test server does not. Its certificate vouches
+// for nothing, which sslmode=require accepts.
 func encryptedDatabaseURL(t *testing.T) string {
 	t.Helper()
 	address, err := url.Parse(testdb.URL())

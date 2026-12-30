@@ -8,19 +8,18 @@ import (
 	"github.com/philbenson/job-board/fetcher/internal/store"
 )
 
-// mostLinkedBoards is how many boards one run reads for links alone, so the
+// mostLinkedBoards is how many boards one run reads for links alone, so that the
 // links people paste cannot make a run without end.
 const mostLinkedBoards = 200
 
 // linkedBoards reads the boards live links name and the settings do not, in the
 // order given, and reports whether the run itself held up: a board's own failure
-// is recorded and logged as a warning, and one line counts them all. Past
-// mostLinkedBoards the rest are left for a later run, which takes them first,
-// with a warning that says how many.
+// is only a warning. Past mostLinkedBoards the rest are left for a later run,
+// which takes them first.
 //
-// First all of them, those left for later too, are taken off the record of the
-// settings' boards. While that fails none is read, since its new postings would
-// be shown to people who never linked it.
+// All of them are first taken off the record of the settings' boards. While that
+// fails none is read, since its new postings would be shown to people who never
+// linked it.
 func (r *Runner) linkedBoards(ctx context.Context, sources []Source, linked []store.LinkedBoard) bool {
 	linked = notInSettings(linked, sources)
 	if len(linked) == 0 {
@@ -56,14 +55,9 @@ func (r *Runner) linkedBoards(ctx context.Context, sources []Source, linked []st
 	return heldUp
 }
 
-// closeLeftBoards closes the open postings of every board that is read no more
-// because its last link went, removed or gone with the data of the person who
-// pasted it: no run reads it again, so nothing else ever would. A board the
-// settings have lost keeps its postings, since that may be a mistake, but only a
-// reading can show that the settings named it: a board that a link now gone
-// named is closed unless a reading began more than a day after its last link
-// went. It reports whether every left board was closed. Once ctx has ended it
-// tries no other, and one line says how many are left for a later run.
+// closeLeftBoards closes the open postings of every board that the settings do
+// not name and whose last link went, since no run reads it again and nothing else
+// ever would. It reports whether every one was closed.
 func (r *Runner) closeLeftBoards(ctx context.Context, sources []Source) bool {
 	left, err := r.Store.LeftBoards(ctx)
 	if err != nil {
@@ -88,7 +82,6 @@ func (r *Runner) closeLeftBoards(ctx context.Context, sources []Source) bool {
 	return allClosed
 }
 
-// closeLeftBoard closes one board under its lock, as a fetch writes one.
 func (r *Runner) closeLeftBoard(ctx context.Context, board store.LinkedBoard) (int, error) {
 	lock, err := r.Store.LockBoard(ctx, board.Source, board.Board)
 	if err != nil {
@@ -98,8 +91,8 @@ func (r *Runner) closeLeftBoard(ctx context.Context, board store.LinkedBoard) (i
 	return r.Store.CloseLeftBoard(ctx, lock)
 }
 
-// problem logs an error from a part of a run that has no row in fetch_runs, in
-// the codes and details a board's failure has.
+// problem logs an error from a part of a run that has no row in fetch_runs, with
+// the code and detail a board's failure would have.
 func (r *Runner) problem(ctx context.Context, message string, err error, about ...any) {
 	code := failure(ctx, err)
 	level := slog.LevelError
@@ -109,7 +102,6 @@ func (r *Runner) problem(ctx context.Context, message string, err error, about .
 	r.Log.Log(ctx, level, message, slices.Concat(about, []any{"failure", code}, detail(code, err))...)
 }
 
-// notInSettings is the boards that no source's own list names, in their order.
 func notInSettings(boards []store.LinkedBoard, sources []Source) []store.LinkedBoard {
 	return slices.DeleteFunc(slices.Clone(boards), func(board store.LinkedBoard) bool {
 		return slices.ContainsFunc(sources, func(s Source) bool {

@@ -1,13 +1,11 @@
-// Command fetcher makes one run and exits: it reads the Greenhouse, Lever and
-// Ashby boards that its settings or pasted links name, and Jobicy's feed, into
-// PostgreSQL, then the application forms that are due from a source that
-// publishes them.
+// Command fetcher makes one run and exits: it reads the boards that its settings
+// or pasted links name, and Jobicy's feed, into PostgreSQL, then the application
+// forms that are due.
 //
 // It exits 0 when every board its settings name was fetched and stored, or left
-// alone because its source was asked too recently, 1 when any of those failed
-// or the run itself did, and 2 when its settings are refused, the database
-// cannot be reached, or it is not migrated, before any board is tried. A board
-// only a pasted link names may fail without changing that, and so may a form.
+// alone because its source was asked too recently, and 1 when any of those
+// failed or the run itself did. It exits 2 before any board is tried, when its
+// settings are refused or the database cannot be reached or is not migrated.
 package main
 
 import (
@@ -37,8 +35,6 @@ func main() {
 	os.Exit(code)
 }
 
-// execute runs the fetcher once and gives the exit code, with its surroundings
-// passed in so tests can give it their own environment, standard error and feeds.
 func execute(ctx context.Context, getenv func(string) string, stderr io.Writer, clients sources.Clients) int {
 	err := fetch.Once(ctx, getenv, stderr, clients)
 	switch {

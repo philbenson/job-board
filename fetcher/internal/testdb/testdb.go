@@ -1,12 +1,11 @@
 // Package testdb gives a package's tests a PostgreSQL database of their own,
 // migrated to the newest schema, and drops it when they finish.
 //
-// Invariant: parallel test runs never share a database. Each test binary
-// creates a uniquely named database on the shared server and drops it at the
-// end, so several checkouts, and the backend's tests, can use one server at
-// once. The names have the backend's shape, job_board_test_<UTC time>_<hex>,
-// so either suite, as it starts, clears the databases more than a day old that a
-// killed run of either left behind, but none that anything is still connected to.
+// Invariant: parallel test runs never share a database, so several checkouts, and
+// the backend's tests, can use one server at once. The names have the backend's
+// shape, job_board_test_<UTC time>_<hex>. So either suite, as it starts, clears
+// the databases more than a day old that a killed run of either left behind, but
+// none that anything is still connected to.
 package testdb
 
 import (
@@ -48,7 +47,6 @@ var errUnreachable = errors.New("could not connect to PostgreSQL for the tests. 
 
 var databaseURL string
 
-// URL is the address of this test binary's database; Main sets it.
 func URL() string {
 	if databaseURL == "" {
 		panic("testdb.URL called outside a TestMain that runs testdb.Main")
@@ -56,9 +54,9 @@ func URL() string {
 	return databaseURL
 }
 
-// Main creates and migrates the database, runs the tests, drops the database
-// and exits. A package's TestMain calls it. A server it cannot reach fails the
-// run with the command that starts the local one; it never skips the tests.
+// Main creates and migrates the database, runs the tests, drops the database and
+// exits. A package's TestMain calls it. A server it cannot reach fails the run,
+// and never skips the tests.
 func Main(m *testing.M) {
 	os.Exit(run(m))
 }
@@ -94,14 +92,14 @@ func run(m *testing.M) int {
 }
 
 // repositoryRoot is found from this file's own path, so it is the same from
-// whichever package's folder the tests run.
+// whichever folder the tests run.
 func repositoryRoot() string {
 	_, file, _, _ := runtime.Caller(0)
 	return filepath.Join(filepath.Dir(file), "..", "..", "..")
 }
 
-// serverURL is DATABASE_URL, else the DATABASE_URL= line of the example file;
-// never backend/.env, which is the service's own and may name a database the
+// serverURL is DATABASE_URL, else the DATABASE_URL= line of the example file. It
+// is never backend/.env, which is the service's own and may name a database the
 // tests must not touch.
 func serverURL(fromEnvironment, exampleFile string) (string, error) {
 	if fromEnvironment != "" {
@@ -133,7 +131,6 @@ func connect(ctx context.Context, server string) (*pgx.Conn, error) {
 	return conn, nil
 }
 
-// create drops stale test databases, then creates a new one and names it.
 func create(ctx context.Context, server string, now time.Time) (string, error) {
 	conn, err := connect(ctx, server)
 	if err != nil {
@@ -153,8 +150,8 @@ func create(ctx context.Context, server string, now time.Time) (string, error) {
 	return name, nil
 }
 
-// createdAt is when a test database was made, from its name after the prefix;
-// false for any name not of the test databases' shape.
+// createdAt is when a test database was made, from its name after the prefix, or
+// false for a name not of the test databases' shape.
 func createdAt(prefix, name string) (time.Time, bool) {
 	match := afterPrefix.FindStringSubmatch(strings.TrimPrefix(name, prefix))
 	if match == nil {
@@ -165,9 +162,9 @@ func createdAt(prefix, name string) (time.Time, bool) {
 }
 
 // dropStale drops the test databases of a prefix more than staleAfter old, left
-// by runs that never finished, if nothing is connected to them, and names them. It drops
-// without FORCE, so a session that connects in between keeps its database. One
-// that PostgreSQL will not drop is left for a later run.
+// by runs that never finished, if nothing is connected to them, and names them.
+// It drops without FORCE, so a session that connects in between keeps its
+// database. One that PostgreSQL will not drop is left for a later run.
 func dropStale(ctx context.Context, conn *pgx.Conn, prefix string, now time.Time) ([]string, error) {
 	rows, err := conn.Query(ctx, "SELECT datname FROM pg_database WHERE starts_with(datname, $1) AND NOT EXISTS "+
 		"(SELECT 1 FROM pg_stat_activity WHERE pg_stat_activity.datname = pg_database.datname)", prefix)
@@ -205,7 +202,6 @@ func drop(ctx context.Context, server, name string) error {
 	return err
 }
 
-// withDatabase is server's URL naming database name instead.
 func withDatabase(server, name string) (string, error) {
 	parsed, err := url.Parse(server)
 	if err != nil || (parsed.Scheme != "postgresql" && parsed.Scheme != "postgres") {
@@ -216,7 +212,7 @@ func withDatabase(server, name string) (string, error) {
 }
 
 // migrate brings the database to the newest schema with the backend's own
-// migrations, since the fetcher never creates a table itself.
+// migrations.
 func migrate(database string) error {
 	command := exec.Command("uv", "run", "--locked", "alembic", "upgrade", "head")
 	command.Dir = filepath.Join(repositoryRoot(), "backend")

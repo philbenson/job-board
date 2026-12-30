@@ -12,14 +12,12 @@ import (
 	"github.com/aws/smithy-go"
 )
 
-// Long enough for the library's own retries; a store that does not answer
-// should fail the run, not use up its time.
+// Long enough for the library's own retries. A store that does not answer should
+// fail the run, not use up its time.
 const readTimeout = 20 * time.Second
 
-// fromParameterStore reads one Systems Manager parameter, decrypted.
-//
-// Invariant: an error names the parameter and the kind of failure alone. The
-// service's message can name the account and the role.
+// Invariant: an error of fromParameterStore names the parameter and the kind of
+// failure alone. The service's message can name the account and the role.
 func fromParameterStore(ctx context.Context, name string) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, readTimeout)
 	defer cancel()

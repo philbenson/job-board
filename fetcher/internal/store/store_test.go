@@ -19,7 +19,6 @@ func TestMain(m *testing.M) {
 	testdb.Main(m)
 }
 
-// row is a postings row as the tests read it back.
 type row struct {
 	ExternalID       string     `db:"external_id"`
 	Title            string     `db:"title"`
@@ -38,8 +37,6 @@ type row struct {
 	ClosedAt         *time.Time `db:"closed_at"`
 }
 
-// open connects to the test database, and empties the postings, all that refers
-// to them and the record of runs when the test ends.
 func open(t *testing.T) *Store {
 	t.Helper()
 	ctx := context.Background()
@@ -54,7 +51,6 @@ func open(t *testing.T) *Store {
 	return s
 }
 
-// rows reads a board's postings in id order, and fails the test unless there are want of them.
 func rows(t *testing.T, s *Store, board string, want int) []row {
 	t.Helper()
 	result, err := s.conn.Query(context.Background(), `
@@ -104,7 +100,6 @@ func write(t *testing.T, s *Store, board string, postings ...posting.Posting) Co
 	return counts
 }
 
-// writeLocked writes a board as a run does, holding its lock.
 func writeLocked(s *Store, board string, postings []posting.Posting) (Counts, error) {
 	ctx := context.Background()
 	lock, err := s.LockBoard(ctx, "greenhouse", board)
@@ -379,8 +374,6 @@ func TestABoardLockIsHeldByOneSessionAtATime(t *testing.T) {
 	}
 }
 
-// A pooler that shares sessions between its clients can send the release to
-// another session than the one that took the lock.
 func TestAReleaseThatFreesNothingIsAnErrorAndEndsTheSession(t *testing.T) {
 	ctx := context.Background()
 	s := open(t)
@@ -413,7 +406,6 @@ func TestAReleaseThatFreesNothingIsAnErrorAndEndsTheSession(t *testing.T) {
 	}
 }
 
-// loseItsLocks lets go of every lock of the store's session, which stays open.
 func (s *Store) loseItsLocks(t *testing.T) {
 	t.Helper()
 	if _, err := s.conn.Exec(context.Background(), "SELECT pg_advisory_unlock_all()"); err != nil {
