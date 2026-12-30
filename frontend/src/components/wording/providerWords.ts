@@ -1,9 +1,9 @@
 import type { ModelProvider } from '../../api/modelProviders.ts'
 
 /**
- * Who pays for what a model is asked, and who is sent it: what that is comes
- * next. By name where a key is saved, and in general words where none is, or it
- * is not known yet whose it is.
+ * Says whose key a request runs on and who is sent it. The sentence has no end: the
+ * caller goes on with what is sent. The provider is named where a key is saved. Where
+ * none is, or it is not known yet whose it is, the words are general.
  */
 export function sentOnYourKey(provider: ModelProvider | null): string {
   const key = provider === null ? 'key' : `${provider.name} key`

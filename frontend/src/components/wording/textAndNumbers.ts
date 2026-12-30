@@ -10,17 +10,17 @@ const ALSO_WHITESPACE = new Set(['\u001C', '\u001D', '\u001E', '\u001F', '\u0085
 // the rest of the text shows.
 const DIRECTION_CONTROL = /^[\u202A-\u202E\u2066-\u2069]$/u
 
-// The flags of England, Scotland and Wales are a black flag, then the region's
-// code in tag characters and one that ends it. Tags are format characters,
-// and the only ones that change what stands before them.
+// The flags of England, Scotland and Wales are a black flag, then the region's code in
+// tag characters and one that ends it. Tags are format characters, but these are part
+// of the flag before them, so they stay at an end.
 const BLACK_FLAG = '\u{1F3F4}'
 const REGION_IN_TAGS = /^[\u{E0020}-\u{E007E}]+\u{E007F}/u
 
-// A character that is not drawn as nothing: none of the white space, of the
-// characters that Unicode has a program ignore, some of which it calls a letter, nor
-// the blank braille pattern. The backend refuses marks alone too, which the page
-// sends on: a browser may know a mark that the backend's Unicode does not have yet,
-// and takes.
+// A character that shows. White space does not, nor do the characters that Unicode has
+// a program ignore, though it calls some of them letters, nor does the blank braille
+// pattern. The backend also refuses a text of marks alone. The page sends one all the
+// same: this browser may know a mark that the backend's Unicode does not have yet, and
+// the backend takes that.
 const SHOWS_SOMETHING = /[^\s\p{Default_Ignorable_Code_Point}\u2800]/u
 
 function trimsAway(character: string): boolean {
@@ -90,7 +90,11 @@ export function wholeNumberFrom(typed: string, least: number, most: number): num
   return number >= least && number <= most ? number : null
 }
 
-/** Its thousands grouped: "120,000". */
+/**
+ * Its thousands grouped by commas, whatever the person's locale: "120,000". The boxes
+ * for pay show this text and read it back by `wholeNumberFrom`, which knows no other
+ * mark.
+ */
 export function grouped(amount: number): string {
   return amount.toLocaleString('en-US')
 }

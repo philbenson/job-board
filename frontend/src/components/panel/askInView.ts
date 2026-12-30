@@ -3,8 +3,9 @@ import { whenVisible } from './whenVisible.ts'
 const A_MINUTE_MS = 60_000
 
 /**
- * Runs `run` once in a minute, if the page is in view then: whoever waits also asks as
- * it comes back into view. Returns what ends the wait.
+ * Runs `run` once, a minute from now, unless the page is hidden then. The caller asks
+ * as the page comes back into view too, by `whenVisible`, or a wait that ended while it
+ * was hidden would come to nothing. Returns what ends the wait.
  */
 export function inAMinute(run: () => void): () => void {
   const timer = setTimeout(() => {

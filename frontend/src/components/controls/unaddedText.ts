@@ -9,7 +9,10 @@ type Unadded = {
    * editors stand on the page.
    */
   boxes: Map<string, UnaddedText | null>
-  /** Called when a box takes its first text or loses its last. */
+  /**
+   * Called as an editor comes on the page, and whenever which of its boxes holds text,
+   * or is still empty, changes.
+   */
   changed: () => void
 }
 

@@ -12,6 +12,10 @@ export const STATE_CHOICES: readonly Choice<StateCode>[] = (
   Object.entries(STATE_NAMES) as [StateCode, string][]
 ).toSorted(([, one], [, other]) => one.localeCompare(other, 'en'))
 
+/**
+ * Days a week in an office, from one to the `DAYS_ON_SITE` of profileLimits.ts. No test
+ * holds this list to that limit.
+ */
 export const DAY_CHOICES: readonly Choice<string>[] = [
   ['1', '1'],
   ['2', '2'],

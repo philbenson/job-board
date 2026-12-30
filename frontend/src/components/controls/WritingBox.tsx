@@ -30,7 +30,7 @@ type Props = {
  * A box to write in, with the button that sends what was written. Enter adds a line.
  * The box describes itself by what it is about and its count. While it shows nothing or
  * is past the cap, the button sends nothing, and a press on it says why until the text
- * changes. The backend stays the guard, and refuses what this lets past.
+ * changes.
  *
  * Held, the box is read-only and ignores input, and the button does nothing, so focus
  * stays where it is and what the box shows is what was sent.

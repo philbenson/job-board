@@ -4,14 +4,13 @@ import { type Outcome, whyNot } from '../../api/request.ts'
 export const SAVE_UNSURE =
   'Could not tell whether that was saved. Your changes are still here: save them again.'
 
-/** A save not known to have been made, with what to say of it. */
 export type Lost = { lost: string }
 
 /**
- * What a save that had no answer came to, by `reading` what is stored now. It is that
- * read, when `isSent` says it holds what was sent. When `isOld` says nothing has
- * changed, the save was not made, and `notSaved` says so. Anything else may be the save
- * as the backend keeps it, or somebody else's after it.
+ * What a save that had no answer came to, by `reading` what is stored now. Resolves to
+ * what was read when `isSent` says that it holds what was sent. When `isOld` says that
+ * nothing has changed, the save was not made, and `notSaved` says so. Anything else may
+ * be the save as the backend keeps it, or somebody else's after it.
  */
 export async function lookedUp<Read extends object>(
   reading: Promise<Outcome<Read>>,

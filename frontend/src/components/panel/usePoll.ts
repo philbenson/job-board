@@ -11,11 +11,12 @@ export const LOST_TOUCH = 'Lost touch with the service; still trying'
  * once when it shows again, a newer read aborting the one in flight.
  *
  * `read` asks once, shows what came, and resolves to whether asking again can bring
- * anything else: when it cannot, the next read is that of the page showing again. What
- * it read ends the reading by `running` alone, since another thing may begin before the
- * page has shown that the last one ended. Where several can run at once, `running` is
- * how many do, and a change of it goes on with a reading that had stopped, for the one
- * that has begun.
+ * anything else. It is false only for a failure that asking again cannot mend, and the
+ * next read is then that of the page showing again. Never resolve to false because the
+ * run has ended: `running` alone ends the reading. Another run may begin before the
+ * page has shown that the last one ended, and would then not be read. Where several can
+ * run at once, `running` is how many do. A new count takes up a reading that had
+ * stopped, for the run that has begun.
  */
 export function usePoll(
   running: boolean | number,
@@ -37,6 +38,8 @@ export function usePoll(
     let controller: AbortController | undefined
     let timer: ReturnType<typeof setTimeout> | undefined
     let stopped = false
+    // Whether the count changed since the last read was sent, which has the reading go
+    // on whatever that read resolves to.
     let changed = false
 
     function readNow(): void {

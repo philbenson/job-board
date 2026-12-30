@@ -1,6 +1,6 @@
 // A day the service gives has no time and no zone. Read as a moment it is midnight in
-// London, which is the day before anywhere west of there, so it is read and written in
-// one zone, and which one no longer matters.
+// UTC, which is still the day before in the Americas. Reading and writing it in one
+// zone gives the day back, whichever zone that is.
 const DAY = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeZone: 'UTC' })
 
 /** A day such as `2026-12-18`, as the person's own locale writes it. */

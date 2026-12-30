@@ -1,6 +1,5 @@
 import { useCallback, useState } from 'react'
 
-/** The words of a live line, and how many times it has been given any. */
 export type StatusWords = { words: string; times: number }
 
 /**

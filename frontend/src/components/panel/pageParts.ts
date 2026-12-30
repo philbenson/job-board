@@ -1,6 +1,6 @@
 /**
  * A part of the signed-in page. The `id` is its heading's, for a link on the page to
- * point at.
+ * point at, so nothing else on the page may have it.
  */
 export type Part = { id: string; heading: string }
 

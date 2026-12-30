@@ -202,7 +202,8 @@ export function PairsEditor<Item>({
             }}
           />
         )}{' '}
-        {/* Named for its item, after the word it shows. */}
+        {/* Named for its item, after the word it shows, for the reasons `ProfilePart`
+            gives. */}
         <button type="submit" aria-disabled={held}>
           Add{' '}
           <span className="visually-hidden">{itemNoun}</span>
