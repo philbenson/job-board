@@ -79,9 +79,8 @@ PRICES: Mapping[str, Price] = {
         input=Decimal("3"),
         cache_read=Decimal("0.15"),
         # Google charges 1.25 times the input for these from 2027-01-12, and its client
-        # reports no count of them, so they are counted as plain input. From that day an
-        # interview, a question or a long rating costs a little more than is said here. A
-        # brief and a tailored resume do not: none is written for them.
+        # reports no count of them, so they are counted as plain input. From that day a
+        # request that writes to the cache costs a little more than is said here.
         cache_write=Decimal("0"),
         output=Decimal("15"),
     ),
