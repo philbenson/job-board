@@ -1,20 +1,17 @@
 """The word that names the role in a title, wherever the title puts it.
 
-A title may give the place, the shift or the team first: "ICU - Nurse". So the
-parts between its signs are read from the left, and each gives the word it ends
-with, up to the first whose word is a role. What follows that one is a team or
-a subject: "Recruiter, Security" names a recruiter and no guard. The search and
-the check of a person's own words both read a title so, or the check would drop
-what the search finds.
+A title may give the place, the shift or the team first: "ICU - Nurse". So its parts are
+read from the left, and each gives the word it ends with, up to the first whose word is a
+role. What follows that one is a team or a subject: "Recruiter, Security" names no guard.
+The search and the check of a person's own words both read a title so, or the check would
+drop what the search finds.
 
 What this gets wrong:
 
-- A role that ``ROLES`` does not list ends nothing, so the subject after it is
-  read as a role too. ``role_of`` then takes the first part, or a later one that
-  does end with a listed role: "Paralegal, Sales Counsel" is read as counsel.
-- A later part gives its last word alone, so "ICU - Nurse Practitioner" is missed
-  by a search for "Nurse". Its other words are as often a team's: "Barista -
-  Marketing Floor".
+- A role that ``ROLES`` does not list ends nothing, so the subject after it is read as a
+  role too: "Paralegal, Sales Counsel" is read as counsel.
+- A later part gives its last word alone, so "ICU - Nurse Practitioner" is missed by a
+  search for "Nurse". Its other words are as often a team's: "Barista - Marketing Floor".
 """
 
 from job_board.titles.reading import parts, role_part
@@ -57,7 +54,7 @@ def _names_a_role(part: str) -> bool:
 
 
 def parts_through_role(title: str) -> list[str]:
-    """The parts of a title up to the first that names a role, and with it."""
+    """The parts of a title up to and with the first that names a role."""
     found: list[str] = []
     for part in parts(title):
         found.append(part)

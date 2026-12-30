@@ -1,9 +1,8 @@
 """The levels a title may name that a person can be past, and where the word is no level.
 
-Two groups in order: training, such as an internship, and above it junior,
-which a new graduate's job is too, being a lasting one. Higher levels are not
-here, since none is ever dropped: their words, which a search looks past, are in
-``LEVELS`` and ``LEVELS_AT_AN_END`` in ``titles/title_spelling.py``.
+Two groups in order: training, such as an internship, and above it junior, which a
+new graduate's job is too. Higher levels are not here, since none is ever dropped:
+their words are in ``titles/title_spelling.py``.
 
 Both lists leave out words that as often name something else: "co-op" a shop,
 "graduate" and "student" a university's own staff.
@@ -37,9 +36,9 @@ JUNIOR = _phrases(
     *("new grad", "new grads", "new graduate", "new graduates"),
 )
 
-# "Internship Program Coordinator" runs the internships, and so does "Manager,
-# Internship Programs". Not after a bare "intern": "Intern, Program Manager" is
-# an intern's own job.
+# "Internship Program Coordinator" and "Manager, Internship Programs" run the
+# internships. A bare "intern" is read otherwise: "Intern, Program Manager" is an
+# intern's own job.
 _RUNS_IT = frozenset(
     {
         *("coordinator", "manager", "mgr", "director", "head", "lead", "specialist"),
@@ -60,9 +59,9 @@ _RECRUITED = frozenset({"and", "or", *(word for phrase in TRAINING + JUNIOR for 
 # "Junior High", "Junior Varsity": a school, a team or a club.
 _JUNIOR_SCHOOL = frozenset({"high", "college", "varsity", "achievement", "league"})
 
-# What joins two levels in one title, and what may stand between them. A comma
-# stands for a dash too, since a title puts a remark after either, and a slash
-# for "&" and "+". The plus right after a word is a join of its own: "Junior+".
+# What joins two levels in one title, and what may stand between them. A comma stands for
+# a dash too, and a slash for "&" and "+". The plus right after a word is a join of its
+# own: "Junior+".
 _REMARK, _EITHER, _AND_UP = ",", "/", "+"
 _JOINS = frozenset({_REMARK, _EITHER, _AND_UP, "or", "to", "and", "through", "thru"})
 _SIGNS = re.compile(
@@ -92,6 +91,7 @@ def training_in(title: str, title_words: Phrase) -> str | None:
         for end in _ends(title_words, phrase):
             after = title_words[end:]
             a_programme = bool(after) and after[0] in _PROGRAMME
+            # One internship is the job's own level: "Marketing Manager, Internship".
             if end in run and (a_programme or phrase in _PLURAL_PROGRAMMES):
                 continue
             role = after[1:] if a_programme else after
@@ -104,13 +104,11 @@ def training_in(title: str, title_words: Phrase) -> str | None:
 def _where_it_runs_one(title: str) -> frozenset[int]:
     """After how many of the title's words a programme named there is one the job runs.
 
-    In its role or after it, in "Head of Internships" and "Remote - Program Manager,
-    Internships". Before it only in a part that names nothing else, and only if the role
-    names a programme too: "Internship Programs - Program Manager", since "Internship
-    Program - Product Manager" is as often the trainee's own job. Nowhere if the role
-    runs none: "Program Intern, Internship Program", "Manager Trainee Program". One
-    internship is still the job's own level, whatever the role: "Marketing Manager,
-    Internship".
+    In its role or after it: "Head of Internships", "Remote - Program Manager, Internships".
+    Before it only in a part that names nothing else, and only if the role names a
+    programme too: "Internship Programs - Program Manager", since "Internship Program -
+    Product Manager" is as often the trainee's own job. Nowhere if the role is a trainee's:
+    "Program Intern, Internship Program".
     """
     role = words(role_of(title))
     without_what_it_is_of = tuple(takewhile("of".__ne__, role))
@@ -130,10 +128,9 @@ def _where_it_runs_one(title: str) -> frozenset[int]:
 def junior_in(title: str, title_words: Phrase) -> str | None:
     """The first of JUNIOR the title names as its level.
 
-    Not where it names a school, ends a person's name or says whom a recruiter
-    hires, nor where the title is open up to a higher level: "Junior/Senior",
-    "Junior, Mid or Senior", "Entry Level to Staff", "Junior+", or "Junior
-    Engineer / Senior Engineer", one job named once at each level.
+    Not where it names a school, ends a person's name or says whom a recruiter hires, nor
+    where the title is open up to a higher level: "Junior, Mid or Senior", "Junior+", or
+    "Junior Engineer / Senior Engineer".
     """
     if not names_a_level(title_words, JUNIOR):
         return None  # nearly every title, told without reading it a second time
@@ -156,7 +153,7 @@ def junior_in(title: str, title_words: Phrase) -> str | None:
 
 
 def _ends(title_words: Phrase, phrase: Phrase) -> Iterator[int]:
-    """Where each place the phrase stands in the title ends."""
+    """Where in the title each place that holds the phrase ends."""
     for end in range(len(phrase), len(title_words) + 1):
         if title_words[end - len(phrase) : end] == phrase:
             yield end
@@ -165,11 +162,11 @@ def _ends(title_words: Phrase, phrase: Phrase) -> Iterator[int]:
 def _is_who_it_hires(title: str, level: Phrase) -> bool:
     """Whether this level, named beside a recruiter's role, is that of the people they hire.
 
-    "Recruiter (Interns)" and "Recruiter, Entry Level Hiring". Alone and of one
-    person it is the recruiter's own: "Recruiter (Internship)". Any role hires
-    whom it is said to recruit: "Senior Manager, New Grad Recruiting". Within the
-    role that is read of training alone, and of a role that could run it: "Intern
-    Recruiting Coordinator", where "Junior Recruiting Coordinator" is a junior one.
+    "Recruiter (Interns)" and "Recruiter, Entry Level Hiring" hire them. Alone and of one
+    person it is the recruiter's own: "Recruiter (Internship)". Any role hires whom it is
+    said to recruit: "Senior Manager, New Grad Recruiting". Within the role that is read of
+    training alone, and of a role that could run it: "Intern Recruiting Coordinator" hires
+    interns, and "Junior Recruiting Coordinator" is a junior one.
     """
     role = words(role_of(title))
     if contains(role, level):
@@ -192,8 +189,8 @@ def _whom_it_recruits(said: Phrase) -> Phrase:
 def _ends_a_name(title: str) -> bool:
     """Whether the title's "Jr" is somebody's: "Nurse, Martin Luther King Jr. Hospital".
 
-    It is a level in the title's role, alone in its part, or first in it: "Engineer
-    - Jr. Backend". So "King, Jr. Hospital", with a comma, is read as a level too.
+    It is a level in the title's role, alone in its part, or first in it: "Engineer - Jr.
+    Backend". So "King, Jr. Hospital", with a comma, is wrongly read as a level.
     """
     level = ("jr",)
     return not (
@@ -212,7 +209,6 @@ def _stands_alone(title: str, level: Phrase) -> bool:
 
 
 def _with_joins(title: str) -> Phrase:
-    """The title's words, with each sign that joins two of them kept as a word."""
     title = shown(title)
     found: list[str] = []
     start = 0
@@ -241,9 +237,8 @@ def _reaches_higher(beside: Phrase) -> bool:
 def _named_again_higher(before: Phrase, after: Phrase) -> bool:
     """Whether the job these words put after a junior level is joined to itself at a higher one.
 
-    "Junior Engineer / Senior Engineer", in either order. The job's words must
-    stand whole after both levels: "Junior Accountant, Lead Generation" is not
-    open to a lead.
+    "Junior Engineer / Senior Engineer", in either order. The job's words must stand whole
+    after both levels: "Junior Accountant, Lead Generation" is not open to a lead.
     """
     earlier = _without_joins_first(before[::-1])[::-1]
     joined_before = len(earlier) < len(before)
@@ -258,7 +253,6 @@ def _named_again_higher(before: Phrase, after: Phrase) -> bool:
 
 
 def _is_higher(named: Phrase, job: Phrase) -> bool:
-    """Whether these words are a higher level and then the job, and nothing else."""
     return bool(named) and named[0] in _HIGHER and named[1:] == job
 
 
