@@ -8,7 +8,6 @@ import {
   startInterview,
   type FailureCode,
   type InterviewBody,
-  type MissingItem,
 } from '../../api/interview.ts'
 import type { ModelProvider } from '../../api/modelProviders.ts'
 import { failed, isFinal, type NoAnswer, type Refused, whyNot } from '../../api/request.ts'
@@ -21,45 +20,28 @@ import { failureSentence } from '../wording/modelFailures.ts'
 import { RATING_STARTS } from '../wording/ratingStarts.ts'
 import { AnswerBox } from './AnswerBox.tsx'
 import { Conversation } from './Conversation.tsx'
-
-const LOADING = 'Loading your interview…'
-const NOT_LOADED = 'Could not load your interview.'
-const TAKING_TURN = 'The interviewer is taking its turn…'
-const REPLIED = 'The interviewer replied.'
-const ENDED = 'The interview has ended.'
-const NOT_STARTED = 'Could not start the interview. Try again.'
-const START_UNSURE =
-  'Could not tell whether the interview started. Try again: it is safe to press twice.'
-const NOT_SENT = 'Could not send your answer. Try again.'
-const SEND_UNSURE =
-  'Could not tell whether your answer was sent. Send it again: it is safe to press twice.'
-const GONE_ON = 'Your answer was not sent, and the interview has gone on since.'
-const NOT_RETRIED = 'Could not try the turn again. Try again.'
-const RETRY_UNSURE = 'Could not tell whether the turn was tried again. Try again.'
-const NOT_DELETED = 'Could not delete the conversation. Try again.'
-const DELETE_UNSURE =
-  'Could not tell whether the conversation was deleted. Try again: it is safe to press twice.'
-const CONFIRM = 'Delete this conversation? Your profile keeps what the interview saved.'
-const NO_INTERVIEW = 'No interview started.'
-const KEPT = 'Your profile holds what it saved, and you can edit it at any time.'
-
-const INTRODUCTION =
-  'The interviewer reads your resume’s text, asks you one question at a time, and saves what it learns into your profile beside it.'
-
-const MISSING_LINES: Record<MissingItem, string> = {
-  'working-key': 'Save a working key above first',
-  'checked-resume-text': 'Check your resume’s text above first',
-}
-
-// What the status line says while a request the person made is out.
-type Busy = 'starting' | 'answering' | 'retrying' | 'deleting'
-
-const BUSY_LINES: Record<Busy, string> = {
-  starting: 'Starting the interview…',
-  answering: 'Sending your answer…',
-  retrying: 'Trying the turn again…',
-  deleting: 'Deleting the conversation…',
-}
+import {
+  BUSY_LINES,
+  CONFIRM,
+  DELETE_UNSURE,
+  endOfTurn,
+  GONE_ON,
+  INTRODUCTION,
+  KEPT,
+  LOADING,
+  MISSING_LINES,
+  NO_INTERVIEW,
+  NOT_DELETED,
+  NOT_LOADED,
+  NOT_RETRIED,
+  NOT_SENT,
+  NOT_STARTED,
+  RETRY_UNSURE,
+  SEND_UNSURE,
+  START_UNSURE,
+  TAKING_TURN,
+  type Busy,
+} from './interviewWords.ts'
 
 type Shown =
   | { kind: 'loading' }
@@ -719,13 +701,6 @@ export function InterviewPanel({
         ))}
     </section>
   )
-}
-
-function endOfTurn({ status }: InterviewBody): string {
-  if (status === 'waiting') {
-    return REPLIED
-  }
-  return status === 'finished' || status === 'stopped' ? ENDED : ''
 }
 
 function hasStarted(interview: InterviewBody): boolean {

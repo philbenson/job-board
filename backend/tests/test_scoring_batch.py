@@ -562,8 +562,8 @@ async def test_another_persons_scores_do_not_count_as_this_persons(engine: Async
 def test_the_model_key_page_names_the_hours_the_daily_limit_counts_over() -> None:
     """The limit itself the page is told, by ``GET /model-providers``."""
     components = REPOSITORY / "frontend" / "src" / "components"
-    panel = components / "modelKey" / "ModelKeyPanel.tsx"
-    said = re.findall(r"rates up to .+ new postings for you in any (\d+) hours", panel.read_text())
+    words = components / "modelKey" / "modelKeyWords.ts"
+    said = re.findall(r"rates up to .+ new postings for you in any (\d+) hours", words.read_text())
     assert said == [str(WINDOW // timedelta(hours=1))]
 
 

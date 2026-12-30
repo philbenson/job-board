@@ -13,14 +13,7 @@ import {
   providerOf,
   readModelProviders,
 } from '../../api/modelProviders.ts'
-import {
-  failed,
-  type GetToken,
-  isFinal,
-  type NoAnswer,
-  type Refused,
-  whyNot,
-} from '../../api/request.ts'
+import { failed, type GetToken, isFinal, type NoAnswer, whyNot } from '../../api/request.ts'
 import { focusHere } from '../controls/focusHere.ts'
 import { ignoreHeldEnter } from '../controls/ignoreHeldEnter.ts'
 import { OutsideLink } from '../controls/OutsideLink.tsx'
@@ -29,29 +22,25 @@ import { PAGE_PARTS } from '../panel/pageParts.ts'
 import { PartHeading } from '../panel/PartHeading.tsx'
 import { whenVisible } from '../panel/whenVisible.ts'
 import { KeySetup } from './KeySetup.tsx'
+import {
+  dailyLimit,
+  KEY_SAVED,
+  LOADING,
+  NOT_SAVED_YET,
+  NOTHING_PASTED,
+  READ_FAILED,
+  REMOVE_FAILED,
+  REMOVED,
+  REMOVING,
+  SAVE_FAILED,
+  SAVE_UNSURE,
+  savedLine,
+  stoppedSentence,
+  UNSURE,
+} from './modelKeyWords.ts'
+import { removedAfterAll, savedAfterAll } from './lostAnswers.ts'
 import { ProviderChoice } from './ProviderChoice.tsx'
 import { ScoringStopped } from './ScoringStopped.tsx'
-
-const READ_FAILED = 'Could not load your model key.'
-const SAVE_FAILED = 'Could not save the key. Try again.'
-// The service goes on checking a key after the connection has dropped, for up to 25
-// seconds (CHECK_CEILING_SECONDS in the backend's model_key/check.py), and saves one that works.
-const NOT_SAVED_YET =
-  'The key is not saved yet, and may still be being checked. Wait half a minute before you try again.'
-const NOTHING_PASTED = 'Paste a key first.'
-const REMOVE_FAILED = 'Could not remove the key. Try again.'
-const SAVE_UNSURE =
-  'Could not tell whether the key was saved. Try again: it is safe to save it twice.'
-const REMOVE_UNSURE =
-  'Could not tell whether the key was removed. Try again: it is safe to press twice.'
-
-// Said while it was not known how the key stood, so any other key found settles it.
-const UNSURE = [NOT_SAVED_YET, SAVE_UNSURE, REMOVE_UNSURE]
-
-const LOADING = 'Loading your model key…'
-const REMOVING = 'Removing the key…'
-const REMOVED = 'Key removed'
-const KEY_SAVED = 'Key saved'
 
 // Whose key the steps and the form are for until a saved one says.
 const FIRST_CHOSEN: ProviderCode = 'anthropic'
@@ -61,8 +50,6 @@ type Saved = SavedModelKeyBody | 'none' | 'loading' | 'unreadable'
 // Where focus goes once the next render has put it on the page, unless the
 // person has moved it out of the panel, or into the steps to a key, by then.
 type FocusTarget = 'input' | 'replace'
-
-const CHECKED_DATE = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium' })
 
 // What both reads found, the key and the providers it can be of.
 type PanelRead = {
@@ -548,22 +535,6 @@ async function readBoth(
   return key === 'aborted' || providers === 'aborted' ? 'aborted' : { key, providers }
 }
 
-// What a save that had no answer came to, by the key there is now.
-async function savedAfterAll(
-  getToken: GetToken,
-  signal: AbortSignal,
-  isIt: (now: SavedModelKeyBody) => boolean,
-): Promise<{ saved: SavedModelKeyBody } | Refused | 'aborted'> {
-  const now = await readModelKey(getToken, signal)
-  if (now === 'aborted') {
-    return now
-  }
-  if (failed(now)) {
-    return { refused: whyNot(now, SAVE_UNSURE) }
-  }
-  return now !== 'none' && isIt(now.saved) ? now : { refused: NOT_SAVED_YET }
-}
-
 // The service checks a key each time it saves one, so the same key saved again
 // has another time.
 function isSentKey(
@@ -593,61 +564,4 @@ function isSameKey(now: SavedModelKeyBody | 'none', shown: Saved): boolean {
 
 function works(key: Saved): boolean {
   return typeof key === 'object' && key.usable && key.failure === null
-}
-
-// What a removal that had no answer came to.
-async function removedAfterAll(
-  getToken: GetToken,
-  signal: AbortSignal,
-): Promise<'removed' | Refused | 'aborted'> {
-  const now = await readModelKey(getToken, signal)
-  if (now === 'aborted') {
-    return now
-  }
-  if (failed(now)) {
-    return { refused: whyNot(now, REMOVE_UNSURE) }
-  }
-  return now === 'none' ? 'removed' : { refused: REMOVE_FAILED }
-}
-
-type KeyFailure = NonNullable<SavedModelKeyBody['failure']>
-
-// Why the service stopped using the saved key, shown until a key is saved again.
-function stoppedSentence(
-  failure: KeyFailure,
-  { name, model, not_permitted_advice }: ModelProvider,
-): string {
-  const cannotUse = `This key can no longer use ${model}, the model this app runs.`
-  const sentences: Record<KeyFailure, string> = {
-    rejected: `${name} stopped accepting this key. ${UNTIL_A_NEW_ONE}`,
-    // With the advice, the same key may be the one to save.
-    'not-permitted':
-      not_permitted_advice === ''
-        ? `${cannotUse} ${UNTIL_A_NEW_ONE}`
-        : `${cannotUse} ${not_permitted_advice} Nothing more is asked of a model until you save a key again.`,
-    'no-credit':
-      'This key’s account has run out of credit. Add credit, then save the key again: nothing more is asked of a model until you do.',
-  }
-  return sentences[failure]
-}
-
-const UNTIL_A_NEW_ONE = 'Nothing more is asked of a model until you save a new one.'
-
-// What a key is used for and how much, said before one is given. The number
-// bounds what scoring asks for and may be billed, answered or not, but for a request
-// that the service was stopped in the middle of. It promises no amount of money.
-function dailyLimit(ratings: number, { name }: ModelProvider): string {
-  return `Scoring rates up to ${ratings} new postings for you in any 24 hours, newest first, and ${name} bills each one to this key, as it does your interview, the questions you ask about your leads, and the briefs and tailored resumes you ask for.`
-}
-
-function savedLine(saved: SavedModelKeyBody, { name }: ModelProvider): string {
-  if (!saved.usable) {
-    return `Your saved key ending in ${saved.last_four} can no longer be used. Enter it again.`
-  }
-  if (saved.failure !== null && saved.failed_at !== null) {
-    const stopped = CHECKED_DATE.format(new Date(saved.failed_at))
-    return `${name} key ending in ${saved.last_four}, stopped working ${stopped}`
-  }
-  const checked = CHECKED_DATE.format(new Date(saved.checked_at))
-  return `${name} key ending in ${saved.last_four}, checked ${checked}`
 }
