@@ -89,7 +89,7 @@ resource "aws_lambda_function" "dispatch" {
   # people fit.
   timeout = 300
 
-  # Python takes about 120 MB once this function's libraries are loaded, which
+  # Python takes about 125 MB once this function's libraries are loaded, which
   # leaves 256 little room. More memory also brings a faster start.
   memory_size = 512
 
@@ -126,9 +126,9 @@ resource "aws_lambda_function" "scoring" {
   # rating off.
   timeout = local.scoring_timeout_seconds
 
-  # About 150 MB of libraries, up to 235 once it has scored on a key of each
-  # provider, and one small batch of postings. It spends its time waiting for the
-  # model, which more memory would not hurry.
+  # About 140 MB of libraries, up to 230 once each provider's client is loaded, and
+  # one small batch of postings. It spends its time waiting for the model, which more
+  # memory would not hurry.
   memory_size = 512
 
   environment {
