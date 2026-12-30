@@ -8,6 +8,7 @@ somebody else.
 import re
 from collections.abc import Iterator
 
+from job_board.tailoring.word_forms import stretches, words_of
 from job_board.tailoring.word_lists import (
     A_DEGREE_LIKE_A_PLURAL,
     CREDENTIALS,
@@ -20,7 +21,6 @@ from job_board.tailoring.word_lists import (
     SAID_ANYWHERE,
     TITLE_WORDS,
 )
-from job_board.tailoring.wording import stretches, words_of
 
 # Each title of a text, in the singular, and what lowers it: a set of words for each place it
 # stands in, with the same one kept once.

@@ -14,12 +14,12 @@ from job_board.interview import routes as interview_routes
 from job_board.interview.graph import build_interview_graph
 from job_board.interview.saver import interview_saver, saver_pool
 from job_board.leads import routes as lead_routes
-from job_board.leads import stars, weight_routes
+from job_board.leads import star_routes, weight_routes
 from job_board.leads.search_turns import SearchTurns
 from job_board.links import routes as links_routes
 from job_board.logging_setup import configure_logging
 from job_board.marks import routes as marks_routes
-from job_board.marks import standing
+from job_board.marks import standing_routes
 from job_board.marks import update_routes as mark_update_routes
 from job_board.model_key import routes as model_key_routes
 from job_board.model_key.check_limits import CheckLimits
@@ -111,8 +111,8 @@ def create_app(settings: Settings | None = None, *, routes_page: bool = True) ->
     app.include_router(question_routes.router)
     app.include_router(resume_routes.router)
     app.include_router(resume_text_routes.router)
-    app.include_router(standing.router)
-    app.include_router(stars.router)
+    app.include_router(standing_routes.router)
+    app.include_router(star_routes.router)
     app.include_router(tailoring_routes.router)
     app.include_router(usage_routes.router)
     return app

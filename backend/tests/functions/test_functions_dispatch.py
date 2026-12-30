@@ -21,7 +21,7 @@ from job_board.functions import dispatch
 from job_board.functions.start import RunFailed
 from job_board.logging_setup import LOGGER_NAME
 from job_board.scoring.daily_limit import DAILY_LIMIT
-from job_board.scoring.people import SETTLED_AFTER
+from job_board.scoring.who_is_scored import SETTLED_AFTER
 
 NOBODY = 0
 

@@ -151,6 +151,11 @@ def faults_of(
         for table in reads
         if (part, table) not in used or owners.get(table) == part
     ]
+    faults += [
+        f"{part} reads tables it does not own, and READERS gives no reason. Give it."
+        for part, (_, reason) in readers.items()
+        if not reason.strip()
+    ]
     return sorted(faults)
 
 
@@ -209,11 +214,12 @@ def test_one_use_that_breaks_the_rule(here: str, text: str, table: str) -> None:
 
 def test_lists_that_are_not_true() -> None:
     owners = {"Job": "jobs", "Person": "somebody", "Gone": "jobs"}
-    readers = {"jobs": (["Job"], "its own"), "listing": (["Job", "Person"], "a list of jobs")}
+    readers = {"jobs": (["Job"], "its own"), "listing": (["Job", "Person"], "")}
     assert faults_of(_made_up({}), ["Job", "Person", "Star"], owners, readers) == [
         "Gone is no table. Delete it from OWNERS.",
         "Star has no owner. Name in OWNERS the part that answers for it.",
         "jobs no longer reads Job, or owns it. Delete it from READERS.",
         "listing no longer reads Person, or owns it. Delete it from READERS.",
+        "listing reads tables it does not own, and READERS gives no reason. Give it.",
         "somebody is no part. Name in OWNERS the one that answers for Person.",
     ]

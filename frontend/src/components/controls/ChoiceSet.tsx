@@ -1,4 +1,4 @@
-import type { Choice } from './profileChoices.ts'
+import type { Choice } from './Fields.tsx'
 
 type ChoiceSetProps<Value extends string> = {
   legend: string

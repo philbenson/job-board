@@ -13,7 +13,7 @@ from planted_leads import Planted, Reader, client_for
 from repository_paths import REPOSITORY
 from sqlalchemy import text
 
-from job_board.marks.standing import LONGEST_WAIT_SECONDS
+from job_board.marks.standing_routes import LONGEST_WAIT_SECONDS
 
 UNTOUCHED = {"mark": None, "starred": False}
 APPLIED = {"kind": "applied"}
@@ -197,7 +197,7 @@ async def test_gives_up_waiting_for_a_change_that_does_not_end(
     planted: Planted, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The page has stopped listening by then, and each wait holds a connection others need."""
-    monkeypatch.setattr("job_board.marks.standing.LONGEST_WAIT_SECONDS", 0.2)
+    monkeypatch.setattr("job_board.marks.standing_routes.LONGEST_WAIT_SECONDS", 0.2)
     reader, other = planted.person(), planted.person()
     posting = planted.posting()
     planted.score(reader, posting)
@@ -222,7 +222,7 @@ async def test_a_mark_waits_for_its_turn_past_the_limit_of_the_question(
     planted: Planted, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The limit is for the question alone, and not for a mark on the connection it used."""
-    monkeypatch.setattr("job_board.marks.standing.LONGEST_WAIT_SECONDS", 0.2)
+    monkeypatch.setattr("job_board.marks.standing_routes.LONGEST_WAIT_SECONDS", 0.2)
     reader = planted.person()
     posting = planted.posting()
     planted.score(reader, posting)

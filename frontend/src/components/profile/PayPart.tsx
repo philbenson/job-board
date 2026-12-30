@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { StoredSection } from '../../api/profile.ts'
 import { MAX_PAY_USD } from '../../api/profileLimits.ts'
-import { WholeNumberField } from '../controls/ProfileFields.tsx'
+import { WholeNumberField } from '../controls/Fields.tsx'
 import { SECTION_HEADINGS } from '../wording/sectionHeadings.ts'
 import { grouped, wholeNumberFrom } from '../wording/textAndNumbers.ts'
 import { ProfilePart } from './ProfilePart.tsx'

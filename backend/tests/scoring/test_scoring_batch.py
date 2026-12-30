@@ -51,7 +51,7 @@ from job_board.providers.failed_requests import UnreadableReply
 from job_board.scoring import batch
 from job_board.scoring.batch import BATCH_SIZE, BatchResult
 from job_board.scoring.model import Rating, RatingModel
-from job_board.scoring.people import eligible_people
+from job_board.scoring.who_is_scored import eligible_people
 
 
 async def test_rates_the_newest_open_unscored_postings_up_to_the_batch_size(

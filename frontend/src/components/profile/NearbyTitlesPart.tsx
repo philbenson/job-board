@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { holdsShown, type StoredSection } from '../../api/profile.ts'
 import { MAX_NEARBY_TITLES, MAX_TITLE_LENGTH } from '../../api/profileLimits.ts'
-import { YesNoField } from '../controls/ProfileFields.tsx'
+import { YesNoField } from '../controls/Fields.tsx'
 import { TextListEditor } from '../controls/TextListEditor.tsx'
 import { LOWER_LEVEL } from '../wording/lowerLevel.ts'
 import { SECTION_HEADINGS } from '../wording/sectionHeadings.ts'

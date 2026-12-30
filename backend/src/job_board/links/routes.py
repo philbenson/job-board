@@ -18,6 +18,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.links.addresses import LONGEST_ADDRESS, AddressRefused, read_address
+from job_board.links.link_status import Link, link_from, links_statement
 from job_board.links.saving import (
     MOST_IN_A_DAY,
     MOST_LIVE_LINKS,
@@ -25,7 +26,6 @@ from job_board.links.saving import (
     add_link,
     remove_link,
 )
-from job_board.links.standing import Link, link_from, links_statement
 from job_board.models import LARGEST_BIGINT, PastedLink, Person
 from job_board.web.recognized_refusals import NO_SUCH_LINK, LinkNotThere
 from job_board.web.request_state import get_session

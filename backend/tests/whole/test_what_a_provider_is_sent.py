@@ -49,7 +49,7 @@ from job_board.briefs.asking import take_brief
 from job_board.briefs.model import brief_model
 from job_board.briefs.runs import write_brief
 from job_board.database import make_sessionmaker
-from job_board.evaluation.people import PEOPLE
+from job_board.evaluation.people.everyone import PEOPLE
 from job_board.interview.model import interview_model
 from job_board.interview.routes import interview_model_factory
 from job_board.model_key.check import check_key

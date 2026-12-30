@@ -18,6 +18,7 @@ which is meant.
 import re
 from collections.abc import Iterator
 
+from job_board.tailoring.word_forms import shares, stems_of, stretches, words_of
 from job_board.tailoring.word_lists import (
     EXPERIENCE,
     GIVES_SUPPORT,
@@ -28,7 +29,6 @@ from job_board.tailoring.word_lists import (
     NO_EXPERIENCE,
     is_verb_form,
 )
-from job_board.tailoring.wording import shares, stems_of, stretches, words_of
 
 _NEGATION = re.compile(NEGATION, re.I)
 # "A codebase that had none" says it of what came before, and "none with Rust" of what follows.

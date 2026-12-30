@@ -6,8 +6,8 @@ import pytest
 from pydantic import BaseModel
 
 from job_board.evaluation.marking import Found, KeyWords, mark
-from job_board.evaluation.people import PEOPLE
 from job_board.evaluation.people.back_end_engineer import BACK_END_ENGINEER
+from job_board.evaluation.people.everyone import PEOPLE
 from job_board.evaluation.person import Answer, MadeUpPerson
 from job_board.evaluation.profile_fields import FREE_TEXT, expected_fields, found_fields
 from job_board.interview.answer_text import checked_answer

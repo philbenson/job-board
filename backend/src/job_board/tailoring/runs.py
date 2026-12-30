@@ -17,7 +17,7 @@ from job_board.tailoring.draft import Draft
 from job_board.tailoring.limits import RUN_SECONDS
 from job_board.tailoring.model import tailoring_model
 from job_board.tailoring.prompt import prompt_messages
-from job_board.tailoring.tailored import Tailored, tailored
+from job_board.tailoring.tailored_resume import Tailored, tailored
 from job_board.usage.counting import counted
 
 

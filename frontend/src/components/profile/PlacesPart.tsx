@@ -8,12 +8,12 @@ import {
   MAX_RELOCATE_FOR,
 } from '../../api/profileLimits.ts'
 import { ChoiceSet } from '../controls/ChoiceSet.tsx'
-import { PairsEditor } from '../controls/PairsEditor.tsx'
-import { DAY_CHOICES, STATE_CHOICES } from '../controls/profileChoices.ts'
-import { YesNoField } from '../controls/ProfileFields.tsx'
+import { YesNoField } from '../controls/Fields.tsx'
 import { TextListEditor } from '../controls/TextListEditor.tsx'
 import { SECTION_HEADINGS } from '../wording/sectionHeadings.ts'
 import { lengthOf, repeatKey } from '../wording/textAndNumbers.ts'
+import { PairsEditor } from './PairsEditor.tsx'
+import { DAY_CHOICES, STATE_CHOICES } from './profileChoices.ts'
 import { ProfilePart } from './ProfilePart.tsx'
 import { type ProfileReads, useProfilePart } from './useProfilePart.ts'
 

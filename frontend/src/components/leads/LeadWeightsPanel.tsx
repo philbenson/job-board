@@ -10,7 +10,7 @@ import {
 } from '../../api/leadWeights.ts'
 import { failed, whyNot } from '../../api/request.ts'
 import { MAX_WEIGHT } from '../../api/serviceLimits.ts'
-import { WholeNumberField } from '../controls/ProfileFields.tsx'
+import { WholeNumberField } from '../controls/Fields.tsx'
 import { StatusLine } from '../controls/StatusLine.tsx'
 import { isLost, lookedUp } from '../controls/unsureSave.ts'
 import { useAskBeforeLeaving } from '../controls/useAskBeforeLeaving.ts'

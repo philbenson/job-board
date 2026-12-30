@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from job_board.database import make_sessionmaker
 from job_board.scoring.batch import BatchResult, score_everyone
-from job_board.scoring.people import candidate, eligible_people
+from job_board.scoring.who_is_scored import candidate, eligible_people
 
 
 async def test_scores_only_people_with_a_working_key_and_a_title(engine: AsyncEngine) -> None:

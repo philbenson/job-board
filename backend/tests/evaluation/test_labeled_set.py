@@ -7,7 +7,7 @@ from typing import Any
 import pytest
 from repository_paths import REPOSITORY
 
-from job_board.evaluation.people import PEOPLE
+from job_board.evaluation.people.everyone import PEOPLE
 from job_board.evaluation.ratings.labeled_set import (
     INVENTED,
     STATES_NONE,

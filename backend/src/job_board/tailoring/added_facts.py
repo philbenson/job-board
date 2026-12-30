@@ -20,7 +20,7 @@ handle in its source.
 
 When in doubt it refuses, and the person's own words are shown instead, but for what is let by
 on purpose: a "supported" said of something else and help told as support, both told of in
-``said_of.py``, and, below, what a source says in words that are unknown here.
+``held_back.py``, and, below, what a source says in words that are unknown here.
 
 **What it cannot catch.** It compares words and does not understand them. So it lets through:
 
@@ -45,6 +45,7 @@ Only the person can tell those, so the page asks them to read each line against 
 import re
 from typing import Literal
 
+from job_board.tailoring.held_back import says_a_no, says_a_no_otherwise, says_outright
 from job_board.tailoring.languages import english_over_others
 from job_board.tailoring.quantities import (
     Quantity,
@@ -54,16 +55,7 @@ from job_board.tailoring.quantities import (
     wholes,
 )
 from job_board.tailoring.ranks import lowered_titles, raises_a_title, titles_of
-from job_board.tailoring.said_of import says_a_no, says_a_no_otherwise, says_outright
-from job_board.tailoring.word_lists import (
-    ENDINGS_OF_A_NAME,
-    NAMES_WRITTEN_SMALL,
-    ORDINARY_WORDS_TOO,
-    TITLE_WORDS,
-    may_open_a_line,
-    may_open_a_part,
-)
-from job_board.tailoring.wording import (
+from job_board.tailoring.word_forms import (
     WORD,
     is_latin,
     shares,
@@ -71,6 +63,14 @@ from job_board.tailoring.wording import (
     without_possession,
     words_of,
     written_out,
+)
+from job_board.tailoring.word_lists import (
+    ENDINGS_OF_A_NAME,
+    NAMES_WRITTEN_SMALL,
+    ORDINARY_WORDS_TOO,
+    TITLE_WORDS,
+    may_open_a_line,
+    may_open_a_part,
 )
 from job_board.text.plain_words import holds, on_one_line, plain, unbroken
 
