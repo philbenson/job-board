@@ -185,11 +185,13 @@ Under `src/job_board/`, the larger parts are packages and the smaller ones are m
 | `functions` | the two scheduled functions: one queues who has postings left, one scores for one person |
 | `interview` | the interviewer, which asks one question at a time and fills in the profile |
 | `job_search` | which titles and places a posting must have to be rated for a person; the order and the search of the leads read places through it too |
+| `leads` | lists the jobs rated for a person, as they search and order them; works out each one's rank from the weights they chose; keeps those weights, and which jobs they starred |
 | `links` | reads a pasted job address, and says how each pasted job stands |
-| `marks` | the jobs a person applied to or passed on, and the dated updates on an application |
+| `marks` | the jobs a person applied to or passed on, the dated updates on an application, and how one lead stands now, marked or starred |
 | `model_key` | tries a person's model key, seals it, and never shows it again; keeps why it failed, or why scoring last stopped on it |
 | `model_runs` | what everything a person asks a model for shares: one at a time, the day's limit, how a run goes on after its route has answered, and how it ends |
 | `postings` | which postings count for a person, which are one job listed on several boards, which are left to rate, which a rating, a mark, a star or a writing covers, and the text of one as a model reads it |
+| `profiles` | what a person says of their work and of the job they want: what each section may hold, the one document that keeps them all, and its text as a model reads it |
 | `providers` | everything the service knows of each model provider: client, model, prices, failures, refused settings |
 | `questions` | answers a question about a person's leads, with tools that only read |
 | `resumes` | reads one PDF as it is uploaded, and keeps its text and the person's check of it |
