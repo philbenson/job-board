@@ -51,7 +51,7 @@ SHARED: Order = {
     "profile_sections": ["text"],
     "profiles": ["models", "profile_sections"],
     "resumes": ["models", "table_codes", "text"],
-    "searches": ["company_names", "profile_sections", "profiles", "text", "titles"],
+    "job_search": ["company_names", "profile_sections", "profiles", "text", "titles"],
     # Asking a model.
     "model_runs": [
         "duplicates",
@@ -144,6 +144,7 @@ STILL_TO_GO: Mapping[str, Collection[str]] = {
     "interview.graph": ["profiles"],
     "interview.routes": ["profiles"],
     "interview.tools": ["profiles"],
+    "job_search.search": ["profiles"],
     "lead_rank": ["lead_weights"],
     "leads": ["lead_weights", "profiles"],
     "marks.reading": ["leads"],
@@ -162,9 +163,6 @@ STILL_TO_GO: Mapping[str, Collection[str]] = {
     "scoring.people": ["profiles"],
     "scoring.profile_text": ["profiles"],
     "scoring.selection": ["links.postings", "profiles"],
-    "searches.search": ["profiles"],
-    "searches.title_families": ["title_filters.languages"],
-    "searches.title_matching": ["title_filters.levels"],
     "tailoring.asking": ["scoring.batch", "scoring.selection"],
     "tailoring.prompt": ["scoring.posting_text"],
     "title_filters.checks": ["profiles"],

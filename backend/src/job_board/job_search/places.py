@@ -63,8 +63,7 @@ from dataclasses import dataclass, field, replace
 from itertools import chain
 
 from job_board import company_names
-from job_board.profile_sections import Places
-from job_board.searches.place_names import (
+from job_board.job_search.place_names import (
     METRO_STATES,
     NAMES,
     ONTARIO_CA,
@@ -73,6 +72,7 @@ from job_board.searches.place_names import (
     Place,
     folded,
 )
+from job_board.profile_sections import Places
 
 type Meanings = tuple[Place, ...]
 
@@ -212,7 +212,7 @@ def _names(step: str, *, typed: bool) -> list[str]:
             continue
         if any(place.city is None for place in NAMES.get(ends, ())) and (
             # "Fort Washington" is a town of its own, "Boston Massachusetts" is not.
-            rest in NAMES or not _is_a_state_in_full(ends)
+            rest in NAMES or not _is_state_in_full(ends)
         ):
             return [*_names(" ".join(head), typed=typed), ends]
         if any(place == Place(US) for place in NAMES.get(rest, ())) and ends in NAMES:
@@ -220,7 +220,7 @@ def _names(step: str, *, typed: bool) -> list[str]:
     return [name]
 
 
-def _is_a_state_in_full(name: str) -> bool:
+def _is_state_in_full(name: str) -> bool:
     return len(name) > 2 and any(place.state and not place.city for place in NAMES[name])
 
 

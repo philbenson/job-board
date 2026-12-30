@@ -10,7 +10,7 @@ What this gets wrong: "SDR" is always the sales role, so a firmware engineer for
 software-defined radio is sent to someone who sells.
 """
 
-from job_board.titles import role_part, words
+from job_board.titles.reading import role_part, words
 
 # Spellings of one thing. Those of several words are read before the single words.
 _PAIRS = {

@@ -28,10 +28,10 @@ from sqlalchemy import (
 )
 from sqlalchemy.dialects.postgresql import ARRAY
 
+from job_board.job_search.place_names import folded
+from job_board.job_search.places import FoundPlaces
 from job_board.lead_rank import TOP_PAY, WORKPLACE
 from job_board.models import LARGEST_BIGINT, Posting, Score
-from job_board.searches.place_names import folded
-from job_board.searches.places import FoundPlaces
 from job_board.table_codes import Workplace
 from job_board.text.length_limits import text_up_to
 
@@ -98,7 +98,7 @@ def conditions(
 
     ``places`` are the locations that the place searched for names, and
     ``companies`` the companies that the name searched for does, each None when
-    none was: see ``found_for`` in ``job_board.searches.places``, and
+    none was: see ``found_for`` in ``job_board.job_search.places``, and
     ``companies_named``.
     """
     asked: list[ColumnElement[bool]] = []

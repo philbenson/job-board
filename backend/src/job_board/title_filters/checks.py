@@ -17,24 +17,24 @@ from functools import cached_property
 from itertools import takewhile
 
 from job_board.profiles import Profile
-from job_board.searches.role_names import role_of
-from job_board.searches.title_spelling import (
+from job_board.table_codes import DropKind
+from job_board.title_filters.wanted_titles import wanted_titles
+from job_board.titles.languages import (
+    known_from,
+    known_from_frameworks,
+    languages_in,
+    names_any,
+)
+from job_board.titles.levels import JUNIOR, TRAINING, junior_in, names_a_level, training_in
+from job_board.titles.reading import contains, parts, words
+from job_board.titles.role_names import role_of
+from job_board.titles.title_spelling import (
     ENGAGEMENTS,
     LEVELS,
     LEVELS_AT_AN_END,
     SMALL_WORDS,
     one_spelling,
 )
-from job_board.table_codes import DropKind
-from job_board.title_filters.languages import (
-    known_by_what_it_is_written_in,
-    known_from,
-    languages_in,
-    names_any,
-)
-from job_board.title_filters.levels import JUNIOR, TRAINING, junior_in, names_a_level, training_in
-from job_board.title_filters.wanted_titles import wanted_titles
-from job_board.titles import contains, parts, words
 
 
 @dataclass(frozen=True)
@@ -138,7 +138,7 @@ def by_level(seeker: Seeker) -> Check:
     by such a title or by saying a role one level down is fine, loses training
     alone. Junior waits for an answer on how far they will look: until there is
     one, nothing says it is below them, and a job lost unseen is the worse
-    mistake. ``levels`` says where a level's word is no level.
+    mistake. ``titles/levels.py`` says where a level's word is no level.
     """
     title_range = seeker.profile.title_range
     wanted = [words(title) for title in seeker.typed_titles]
@@ -170,7 +170,7 @@ def by_language(seeker: Seeker) -> Check:
     skills = [words(skill.name) for skill in listed]
     known = {language for skill in skills for language in known_from(skill)}
     if known:
-        known = known.union(*map(known_by_what_it_is_written_in, skills))
+        known = known.union(*map(known_from_frameworks, skills))
 
     def check(posting: PostingHead) -> Drop | None:
         title = posting.title_words

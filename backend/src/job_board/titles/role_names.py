@@ -17,8 +17,8 @@ What this gets wrong:
   Marketing Floor".
 """
 
-from job_board.searches.title_spelling import LEVELS, LEVELS_AT_AN_END, SMALL_WORDS, spelled
-from job_board.titles import parts, role_part
+from job_board.titles.reading import parts, role_part
+from job_board.titles.title_spelling import LEVELS, LEVELS_AT_AN_END, SMALL_WORDS, spelled
 
 # The words that end the name of a role most often, singular.
 ROLES = frozenset(
@@ -56,7 +56,7 @@ def _names_a_role(part: str) -> bool:
     return bool(beside_the_level) and not ROLES.isdisjoint({said[-1], beside_the_level[-1]})
 
 
-def parts_up_to_a_role(title: str) -> list[str]:
+def parts_through_role(title: str) -> list[str]:
     """The parts of a title up to the first that names a role, and with it."""
     found: list[str] = []
     for part in parts(title):
@@ -68,7 +68,7 @@ def parts_up_to_a_role(title: str) -> list[str]:
 
 def roles_named(title: str) -> frozenset[str]:
     """The word that ends each part of a title, up to the first that names a role."""
-    read = [said for part in parts_up_to_a_role(title) if (said := role_words(part))]
+    read = [said for part in parts_through_role(title) if (said := role_words(part))]
     return frozenset((_beside_the_level(said) or said)[-1] for said in read)
 
 
@@ -77,4 +77,4 @@ def role_of(title: str) -> str:
     first = role_part(title)
     if _names_a_role(first):
         return first
-    return next((part for part in parts_up_to_a_role(title) if _names_a_role(part)), first)
+    return next((part for part in parts_through_role(title) if _names_a_role(part)), first)

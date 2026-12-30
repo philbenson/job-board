@@ -12,7 +12,7 @@ to find. A searched internship is one everywhere: it searches for its family's
 titles only where they say "intern" too, unless the title is of someone who
 runs internships.
 
-``typed_titles`` says what is left out of an entry a person typed, and which
+``titles/typed_titles.py`` says what is left out of an entry a person typed, and which
 titles stand in it.
 
 The preference, where the two pull apart: a posting wrongly kept costs one
@@ -28,17 +28,17 @@ What this misses: a title that names the work in none of a family's words
 from collections.abc import Iterable
 from dataclasses import dataclass
 
-from job_board.searches.role_names import roles_named
-from job_board.searches.title_families import FAMILIES
-from job_board.searches.title_spelling import (
+from job_board.job_search.title_families import FAMILIES
+from job_board.titles.levels import training_in
+from job_board.titles.reading import role_part, words
+from job_board.titles.role_names import roles_named
+from job_board.titles.title_spelling import (
     LEVELS,
     LEVELS_AT_AN_END,
     spelled,
     without_levels,
 )
-from job_board.searches.typed_titles import read_typed
-from job_board.title_filters.levels import training_in
-from job_board.titles import role_part, words
+from job_board.titles.typed_titles import read_typed
 
 # Fields a person types for the work itself, though no posting's title is read so.
 _FIELDS = {

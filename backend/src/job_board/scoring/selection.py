@@ -47,11 +47,11 @@ from sqlalchemy.dialects.postgresql import ARRAY, insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.duplicates import asked_for_first, one_board_each
+from job_board.job_search.search import Outside, search_for
 from job_board.links.postings import pasted_postings
 from job_board.models import DroppedPosting, Posting
 from job_board.profiles import Profile
 from job_board.scoring.people import unscored_postings
-from job_board.searches.search import Outside, search_for
 from job_board.title_filters.checks import (
     Check,
     Drop,

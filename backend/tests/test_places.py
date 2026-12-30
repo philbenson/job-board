@@ -6,15 +6,15 @@ from typing import Any
 import pytest
 from search_examples import CITIES, COMPANIES
 
-from job_board.profile_sections import Places
-from job_board.searches.place_names import NAMES, folded
-from job_board.searches.places import (
+from job_board.job_search.place_names import NAMES, folded
+from job_board.job_search.places import (
     LONGEST_FOR_THE_RANK,
     found_for,
     near_an_office,
     offers,
     wanted_places,
 )
+from job_board.profile_sections import Places
 
 
 def answer(

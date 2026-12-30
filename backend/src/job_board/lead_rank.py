@@ -16,7 +16,7 @@ for either.
   a city the person named, less a little for each day a week in it.
 
 Whether an office is near, and whether its company is one the person would move
-for, are read by ``job_board.searches.places``, the same code the search uses,
+for, are read by ``job_board.job_search.places``, the same code the search uses,
 and come in as the list of locations and the list of companies that are. A
 listed city stands for its whole metropolitan area, so a suburb on the list is
 marked as the city is. What that misses: a suburb or small town the list lacks
@@ -44,11 +44,11 @@ from sqlalchemy import ColumnElement, Numeric, Text, and_, any_, case, cast, fun
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.sql.elements import CollectionAggregate
 
+from job_board.job_search.places import near_an_office, would_move_for
 from job_board.lead_weights import LeadWeights
 from job_board.models import Posting, Score
 from job_board.profile_sections import DAYS_ON_SITE, Pay, Places
 from job_board.scoring.model import MIN_SCORE
-from job_board.searches.places import near_an_office, would_move_for
 
 Mark = ColumnElement[Decimal]
 
