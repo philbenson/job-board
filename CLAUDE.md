@@ -21,7 +21,7 @@ Database, from the repository root: `docker compose up -d --wait db` (PostgreSQL
 ### Backend, from `backend/`
 
 - `uv sync` installs; `uv sync --locked` is what the continuous integration runs
-- `uv run pytest` (needs the database; up to three processes, and each creates and drops databases of its own)
+- `uv run pytest` (needs the database; three processes, and each creates and drops databases of its own)
 - `uv run pytest -n 0 <file or test>` runs in one process, which starts sooner; with no file named, that is the whole suite in half the memory
 - `uv run ruff check`, `uv run ruff format --check` and `uv run mypy`
 - `uv run alembic upgrade head`; `uv run alembic revision -m "<what changes>"` for a new migration

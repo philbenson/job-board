@@ -135,13 +135,13 @@ uv run ruff format --check
 uv run mypy
 ```
 
-The tests run in up to three processes at once, and all of one file's tests run in the same one. For one file or one test, ask for one process, which starts sooner and shows what a test prints:
+The tests run in three processes at once, and all of one file's tests run in the same one. For one file or one test, ask for one process, which starts sooner and shows what a test prints:
 
 ```sh
 uv run pytest -n 0 -s tests/test_health.py
 ```
 
-When memory is short, `uv run pytest -n 0` runs every test in one process, which takes more than twice as long and half the memory. For more processes, raise the limit of three: `uv run pytest --maxprocesses 6`.
+When memory is short, `uv run pytest -n 0` runs every test in one process, which takes more than twice as long and half the memory. For more processes, say how many: `uv run pytest -n 6`.
 
 Each process creates databases of its own and drops them at the end, on the server `DATABASE_URL` names. So two runs at once, from two copies of the repository, do not disturb each other. The tests never read `.env`, so a database you named there is never touched.
 

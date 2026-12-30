@@ -63,11 +63,11 @@ testpaths = ["tests"]
 addopts = [
     # LangSmith's plugin reports test runs to LangSmith; no test may reach it.
     "-p", "no:langsmith_plugin",
-    # A process for each processor, up to three. More were no faster on a computer with
-    # ten, and each takes about half a gigabyte.
-    "-n", "auto", "--maxprocesses", "3",
-    # A file's tests stay in one process: some share a database of the file's own, and
-    # some write one file in turn.
+    # Three processes. More were no faster on a computer with ten processors, and each
+    # takes about half a gigabyte.
+    "-n", "3",
+    # A file's tests stay in one process: many share a database of the file's own, and
+    # those of what a provider is sent write one file in turn when told to write it.
     "--dist", "loadfile",
 ]
 strict = true
