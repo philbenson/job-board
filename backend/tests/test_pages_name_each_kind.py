@@ -6,14 +6,13 @@ kind of writing about a job*, in ``docs/changing-the-code.md``, says how to find
 """
 
 import re
-from pathlib import Path
 
 import pytest
 from module_imports import SOURCE, modules, names_of, part_of
+from repository_paths import REPOSITORY
 
 from job_board.table_codes import WRITING_KINDS
 
-REPOSITORY = Path(__file__).parents[2]
 # Each kind's word is its code, but where the pages use that for something else: a resume is also
 # what a person uploads. "tailor" is in both "tailored resume" and "tailors your resume".
 WORDS: dict[str, str] = {kind: kind.replace("_", " ") for kind in WRITING_KINDS}

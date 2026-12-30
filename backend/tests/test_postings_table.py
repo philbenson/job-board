@@ -2,16 +2,16 @@
 
 import secrets
 from datetime import UTC, datetime
-from pathlib import Path
 
 import pytest
 from alembic import command
 from alembic.config import Config
 from alembic.script import ScriptDirectory
+from repository_paths import BACKEND
 from sqlalchemy import Connection, create_engine, text
 from sqlalchemy.exc import IntegrityError
 
-ALEMBIC_INI = Path(__file__).resolve().parents[1] / "alembic.ini"
+ALEMBIC_INI = BACKEND / "alembic.ini"
 SEVERAL_SOURCES = "132170732f5e"  # the revision that let in more than Greenhouse
 LEVEL_AND_EXPIRY = "cd2e14b3f8d6"  # the revision that added the two columns
 

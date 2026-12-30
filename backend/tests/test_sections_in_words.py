@@ -1,8 +1,7 @@
 """The sentences that count the profile's sections, and the page's table of them, leave none out."""
 
-from pathlib import Path
-
 import pytest
+from repository_paths import REPOSITORY
 
 from job_board.interview.prompt import INSTRUCTIONS
 from job_board.profiles.profile import Profile
@@ -10,7 +9,7 @@ from job_board.profiles.profile import Profile
 SECTIONS = list(Profile.model_fields)
 # With one more section than the last here, add the next word.
 NUMBER = {8: "eight", 9: "nine", 10: "ten", 11: "eleven", 12: "twelve"}[len(SECTIONS)]
-PAGE = (Path(__file__).parents[2] / "docs" / "what-it-does.md").read_text()
+PAGE = (REPOSITORY / "docs" / "what-it-does.md").read_text()
 
 
 @pytest.mark.parametrize(

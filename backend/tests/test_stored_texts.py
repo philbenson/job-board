@@ -7,16 +7,16 @@ other side's test fails until it follows.
 """
 
 import json
-from pathlib import Path
 from typing import Any
 
 import pytest
 from pydantic_core import PydanticCustomError
+from repository_paths import TESTS
 
 from job_board.interview.answer_text import checked_answer
 from job_board.resumes.text_rules import checked_resume_text
 
-STORED = Path(__file__).with_name("stored_texts.json")
+STORED = TESTS / "stored_texts.json"
 TEXTS: list[dict[str, Any]] = json.loads(STORED.read_text(encoding="utf-8"))
 
 

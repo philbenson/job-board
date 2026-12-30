@@ -8,7 +8,8 @@ image on a branch that changes a path in ``image.yml``. Both lists are to name w
 import re
 from pathlib import Path
 
-REPOSITORY = Path(__file__).parents[2]
+from repository_paths import REPOSITORY
+
 WORKFLOWS = REPOSITORY / ".github" / "workflows"
 
 # These two shape the image and are not copied into it.

@@ -29,7 +29,6 @@ from job_board.scoring.command import EXIT_REFUSED, EXIT_STOPPED, main
 from job_board.scoring.model import ModelFactory, Rating, RatingModel
 from job_board.settings import ScoringSettings
 
-BACKEND = Path(__file__).resolve().parents[1]
 SERVICE_KEY = base64.urlsafe_b64decode(MODEL_KEY_ENCRYPTION_KEY)
 
 

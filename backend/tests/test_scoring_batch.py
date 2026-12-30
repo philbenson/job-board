@@ -13,7 +13,6 @@ import secrets
 from collections.abc import AsyncIterator, Callable, Iterator
 from contextlib import asynccontextmanager, nullcontext
 from datetime import timedelta
-from pathlib import Path
 from typing import Any
 
 import anthropic
@@ -54,6 +53,7 @@ from planted_batches import (
     unrated_of,
 )
 from planted_batches import engine as engine
+from repository_paths import REPOSITORY
 from scripted_ratings import (
     GOOD,
     UNREADABLE,
@@ -96,7 +96,6 @@ from job_board.scoring.daily_limit import DAILY_LIMIT
 from job_board.scoring.model import ModelFactory, Rating, RatingModel
 from job_board.scoring.people import candidate, eligible_people
 
-REPOSITORY = Path(__file__).resolve().parents[2]
 ENOUGH = time_for_one_rating(ANTHROPIC)
 
 

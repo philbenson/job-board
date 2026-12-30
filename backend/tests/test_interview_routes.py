@@ -15,7 +15,6 @@ import secrets
 import uuid
 from dataclasses import dataclass, field
 from datetime import timedelta
-from pathlib import Path
 from typing import Any, cast
 
 import anthropic
@@ -71,6 +70,7 @@ from planted_questions import KEY_GOES
 from profile_requests import Someone
 from psycopg.errors import DeadlockDetected
 from psycopg_pool import AsyncConnectionPool
+from repository_paths import REPOSITORY
 from scripted_model import Hold, calling
 from settings_for_tests import make_settings
 from table_rows import run
@@ -110,7 +110,6 @@ from job_board.providers.named import PROVIDERS
 from job_board.table_codes import RUN_FAILURES
 from job_board.usage.counting import WRITE_SECONDS
 
-REPOSITORY = Path(__file__).resolve().parents[2]
 # Sentinels: none of them may reach a log line.
 ANSWER_SENTINEL = "answer-sentinel-9b2e"
 REPLY_SENTINEL = "reply-sentinel-3d7a"

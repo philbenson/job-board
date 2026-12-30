@@ -23,6 +23,7 @@ from langsmith import Client
 from langsmith.env import get_langchain_env_var_metadata
 from langsmith.utils import get_env_var
 from per_run_database import existing, server_url
+from repository_paths import BACKEND
 from scripted_interviews import SHORTEST, Reply, asking, by_name, good_interview
 from scripted_model import Openings, ScriptedModel, scripted
 from sqlalchemy import URL, make_url
@@ -515,7 +516,7 @@ def test_a_traceback_keeps_its_files_names_and_none_of_this_computers_folders(
     assert errors
     assert all('File "graph.py", line ' in each for each in errors)
     sent = langsmith.everything_sent()
-    for folder in (Path.home(), Path(__file__).parents[1], Path(langgraph.types.__file__).parent):
+    for folder in (Path.home(), BACKEND, Path(langgraph.types.__file__).parent):
         assert str(folder) not in sent
 
 

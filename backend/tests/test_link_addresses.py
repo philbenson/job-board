@@ -1,7 +1,7 @@
 import re
-from pathlib import Path
 
 import pytest
+from repository_paths import REPOSITORY
 
 from job_board.links.addresses import (
     BOARD,
@@ -18,7 +18,6 @@ ASHBY_ID = "7c9e6679-7425-40de-944b-e07fc1f90ae7"
 # An invented name and password, as an address carries them before its host. Kept
 # apart from the host because the two together read as an email address.
 SIGNED_IN = "someone:secret@"
-REPOSITORY = Path(__file__).resolve().parents[2]
 
 
 def refusal(pasted: str) -> RefusalReason:

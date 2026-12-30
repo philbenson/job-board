@@ -7,12 +7,12 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from pathlib import Path
 
 import pytest
 from lambda_surroundings import Surroundings, off_the_loop
 from planted_batches import TITLES, add_answered, add_person, add_posting
 from planted_batches import engine as engine
+from repository_paths import REPOSITORY
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 from statements_sent import pages_read, statements_sent
@@ -106,7 +106,7 @@ async def test_holds_back_a_person_whose_profile_changed_in_the_last_half_hour(
 
 def test_the_pages_say_the_wait_as_it_is() -> None:
     assert timedelta(minutes=30) == SETTLED_AFTER
-    components = Path(__file__).parents[2] / "frontend" / "src" / "components"
+    components = REPOSITORY / "frontend" / "src" / "components"
     said = "half an hour after your last change to your profile"
     assert said in (components / "wording" / "ratingStarts.ts").read_text()
 

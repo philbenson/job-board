@@ -40,6 +40,7 @@ from planted_batches import SERVICE_KEY, WHOLE_PROFILE, add_person, add_posting
 from planted_briefs import DRAFT
 from planted_leads import Planted, Reader
 from profile_requests import Someone
+from repository_paths import TESTS
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from table_rows import run
 from with_anthropic import anthropic_chooser
@@ -104,7 +105,7 @@ def received(server: CannedServer) -> list[dict[str, Any]]:
 
 
 def file_of(provider: str) -> Path:
-    return Path(__file__).with_name(f"what_{provider}_is_sent.json")
+    return TESTS / f"what_{provider}_is_sent.json"
 
 
 def held_to_the_file(

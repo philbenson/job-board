@@ -4,18 +4,17 @@ import asyncio
 import json
 import re
 from collections.abc import Iterator
-from pathlib import Path
 from typing import Any
 
 import httpx
 import pytest
 from marked_leads import KEPT_LEAD, mark, marks, undo
 from planted_leads import Planted, Reader, client_for
+from repository_paths import REPOSITORY
 from sqlalchemy import text
 
 from job_board.marks.standing import LONGEST_WAIT_SECONDS
 
-REPOSITORY = Path(__file__).resolve().parents[2]
 UNTOUCHED = {"mark": None, "starred": False}
 APPLIED = {"kind": "applied"}
 PASSED = {"kind": "passed", "reason": "Too much travel."}

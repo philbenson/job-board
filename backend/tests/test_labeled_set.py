@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from repository_paths import REPOSITORY
 
 from job_board.evaluation.people import PEOPLE
 from job_board.evaluation.ratings.labeled_set import (
@@ -20,8 +21,6 @@ from job_board.postings.head import PostingHead
 from job_board.postings.reading import text_to_rate
 from job_board.title_filters.checks import Drop, Seeker
 from job_board.title_filters.search_and_checks import drops_among
-
-REPOSITORY = Path(__file__).resolve().parents[2]
 
 
 def posting(**changes: Any) -> dict[str, Any]:

@@ -2,10 +2,10 @@
 
 import re
 import time
-from pathlib import Path
 from typing import NamedTuple, get_args
 
 import pytest
+from repository_paths import TESTS
 
 from job_board.tailoring.added_facts import Added, Source, added_fact
 from job_board.tailoring.languages import is_in_english
@@ -13,7 +13,7 @@ from job_board.tailoring.own_lines import own_lines, text_of
 from job_board.tailoring.ranks import lowered_titles
 from job_board.tailoring.said_of import says_a_no_otherwise
 
-TABLE = Path(__file__).with_name("invented_rewordings.txt")
+TABLE = TESTS / "invented_rewordings.txt"
 STANDS = {"stands", "limit"}  # a limit adds something the check cannot tell, so it stands too
 
 

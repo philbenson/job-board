@@ -12,15 +12,15 @@ import time
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
-from pathlib import Path
 
 import pytest
 import uvicorn
+from repository_paths import REPOSITORY
 from starlette.types import Receive, Scope, Send
 
 from job_board import unread_answers
 
-DOCKERFILE = Path(__file__).parents[2] / "Dockerfile"
+DOCKERFILE = REPOSITORY / "Dockerfile"
 LIMIT = 0.5  # seconds, in place of the service's own
 LARGE_ANSWER = 3_000_000
 
