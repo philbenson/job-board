@@ -189,11 +189,11 @@ Under `src/job_board/`, the larger parts are packages and the smaller ones are m
 | `marks` | the jobs a person applied to or passed on, and the dated updates on an application |
 | `model_key` | tries a person's model key, seals it, and never shows it again; keeps why it failed, or why scoring last stopped on it |
 | `model_runs` | what everything a person asks a model for shares: one at a time, the day's limit, how a run goes on after its route has answered, and how it ends |
-| `postings` | which postings count for a person, which are one job listed on several boards, which are left to rate, and the text of one as a model reads it |
+| `postings` | which postings count for a person, which are one job listed on several boards, which are left to rate, which a rating, a mark, a star or a writing covers, and the text of one as a model reads it |
 | `providers` | everything the service knows of each model provider: client, model, prices, failures, refused settings |
 | `questions` | answers a question about a person's leads, with tools that only read |
 | `resumes` | reads one PDF as it is uploaded, and keeps its text and the person's check of it |
-| `scoring` | makes a batch of the postings left for a person, and has each rated from 1 to 5 |
+| `scoring` | chooses a batch from the postings left for a person, and has each rated from 1 to 5 |
 | `tailoring` | cuts and orders a person's resume for one job, and adds no fact |
 | `text` | plain text, whatever it is about: its characters, its words, a number beside its noun, the most that a text or a list of them may hold, and how it is put before a model |
 | `title_filters` | puts postings to a person's search and title filters, in plain code, before a model is paid; keeps the words they ruled out, and what was dropped |

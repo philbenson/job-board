@@ -26,13 +26,13 @@ Each package holds to a few rules, and some have no test behind them.
 
 **`postings`.** A query that picks postings to rate or show goes through `duplicates.py`. It leaves out the boards that only other people's links name (`_counts_for`), and gives a job on several boards once. What reads one posting by its id does not ask whether its board counts: it goes by what the person already has on the posting, such as a rating or a link.
 
-What to rate is chosen in three steps, whose order must hold:
+`select_batch` in `scoring/selection.py` chooses what to rate in three steps, whose order must hold:
 
 1. **The postings left to rate**, with those the person pasted set apart (`left_to_rate.py`). The pasted ones skip the next step, so they are in no count or record of what it leaves out.
 2. **The search, then the checks** (`title_filters/search_and_checks.py`).
 3. **One board for each job** (`one_board_each` in `duplicates.py`). A posting is dropped before this step, never after it, or it would hold back its copies on other boards.
 
-`duplicates.py` also says once which postings a mark, a star or a writing covers (`marks_of_job`, `stars_of_job`, `writings_of_job`). Marking a job leaves its star, and `lead_search.py` puts starred leads first in each order, so an undone mark brings the lead back starred.
+`duplicates.py` also says once which postings a mark, a star or a writing covers (`marks_of_job`, `stars_of_job`, `writings_of_job`). Marking a job leaves its star, and `lead_search.py`, directly under `job_board/`, puts starred leads first in each order, so an undone mark brings the lead back starred.
 
 **`evaluation`.** It makes and drops a database of its own and reads no table of yours, which is why it alone may turn tracing on. The ratings may be measured on a real person's file, so that part turns tracing off around its calls, and sends LangSmith nothing. What it sends a model comes from the service's own functions, never a copy, and `tests/test_ratings_as_the_service.py` holds the two alike. `marking.py`, `report.py`, `data_set.py` and `experiment.py` know nothing of interviews, so that another part can be measured with them. `tests/test_evaluation_apart.py` fails when loading one of them loads a module of the interview, or another module of `evaluation`.
 
