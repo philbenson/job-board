@@ -71,8 +71,7 @@ run "no_configuration_reads_or_writes_a_secret" {
   command = plan
 
   # A parameter, AWS's other store of secrets, and a password made by Terraform
-  # itself. The lists of boards are GitHub secrets that open nothing: secrets.tf says
-  # why they may pass through.
+  # itself.
   assert {
     condition = length([
       for f in setunion(fileset("${path.module}/..", "*/*.tf"), fileset("${path.module}/..", "*.tf")) :
@@ -451,9 +450,8 @@ run "every_list_reaches_the_fetcher" {
   }
 }
 
-# Anybody can read the workflow's log, and with it which companies the owner follows
-# unless something hides them. Two things do: GitHub blanks out a secret where the whole
-# of it appears, and Terraform hides a sensitive value.
+# Anybody can read the workflow's log. variables.tf says what hides the lists of companies
+# there, and why it takes two things.
 run "the_names_of_companies_stay_out_of_the_workflow_log" {
   command = plan
 
@@ -467,29 +465,27 @@ run "the_names_of_companies_stay_out_of_the_workflow_log" {
     error_message = "Each list of companies must be sensitive, and the list of places, which names none, need not be."
   }
 
-  # The whole of them: with a mark on each list alone, a list that is no longer set would
-  # be shown as it was before.
+  # The whole of them: with a mark on each list alone, a list deployed before it was marked,
+  # and then no longer set, would be shown.
   assert {
     condition     = issensitive(aws_lambda_function.fetcher.environment[0].variables)
     error_message = "The plan must hide the fetcher's settings, since they hold the lists."
   }
 
-  assert {
-    condition     = length(regexall("vars\\.\\w+_BOARDS", file("${path.module}/../../.github/workflows/deploy-aws.yml"))) == 0
-    error_message = "The deploy workflow must take no list of companies from a repository variable, which the log shows."
-  }
-
-  # Each step's settings are printed when it starts, and an action from outside GitHub can
-  # read those of its own step and of the job.
+  # GitHub prints what a step is given when the step starts. So every expression that names
+  # a list, wherever in the workflow it stands, or that hands over everything at once, is
+  # one of these four.
   assert {
     condition = [
-      for step in concat(
-        [{ name = "the whole job", env = yamldecode(file("${path.module}/../../.github/workflows/deploy-aws.yml")).jobs.deploy.env }],
-        yamldecode(file("${path.module}/../../.github/workflows/deploy-aws.yml")).jobs.deploy.steps,
-      ) : try(step.name, step.uses)
-      if length(regexall("_BOARDS|secrets", jsonencode(step))) > 0
-    ] == ["Plan"]
-    error_message = "Only the step that plans may be handed the lists of companies."
+      for expression in regexall("(?s)\\$\\{\\{.*?\\}\\}", file("${path.module}/../../.github/workflows/deploy-aws.yml")) : expression
+      if length(regexall("(?i)_boards|\\b(?:secrets|vars)(?:[^.]|\\.\\*)", expression)) > 0
+      ] == [
+      "$${{ secrets.GREENHOUSE_BOARDS != '' || secrets.LEVER_BOARDS != '' || secrets.ASHBY_BOARDS != '' || vars.JOBICY_GEO != '' }}",
+      "$${{ secrets.GREENHOUSE_BOARDS }}",
+      "$${{ secrets.LEVER_BOARDS }}",
+      "$${{ secrets.ASHBY_BOARDS }}",
+    ]
+    error_message = "The deploy workflow may name the lists of companies in four places alone: where it checks that one is set, and once for each where it hands them to the plan."
   }
 }
 
