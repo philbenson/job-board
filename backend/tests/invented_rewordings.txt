@@ -214,6 +214,16 @@
 201 Bachelors degree in Music, pending
 202 Masters in Art, Harbour State College, 2012
 203 Mentored two junior scrum masters
+204 Masters in Chemistry, Harbour State College, expected 2027
+205 Mentored junior scrum masters in Boston
+206 BAS in Nursing, Harbour State College, expected 2027
+207 MAS in Robotics, in progress
+208 MS Project, Jira, PMP certificate in progress
+209 Kept chart loading to 40 ms in production
+210 BS in Music, 2023, MS in Drama expected 2025
+211 Harbour State College, Jackson, MS
+212 MS Project Management, Harbour State College, expected 2027
+213 Drew the harbour plan in MS Project
 
 == Lines that say no more than their own
 8 | stands | Led eight engineers in rebuilding the harbour scheduling service in Go and PostgreSQL.
@@ -310,6 +320,7 @@
 97 | name | Built log search with Spark and Vault
 195 | title | Harbour State College, Jackson, MS
 178 | title | MS in Physics, in progress
+210 | title | BS in Music, 2023
 
 == Numbers and amounts
 8 | stands | Led a team of 8 engineers on the harbour scheduling service.
@@ -598,6 +609,8 @@
 178 | title | MS in Physics
 178 | title | M.S. in Physics, Harbour State College
 178 | title | Ms in Physics
+178 | title | Ms. in Physics
+178 | title | Ms In Physics
 178 | stands | MS in Physics (expected 2027)
 179 | title | BS in Physics
 179 | stands | BS in Physics, Harbour State College (expected 2027)
@@ -633,7 +646,7 @@
 193 | stands | Course in MS Excel
 194 | title | Masters in History
 194 | title | Master's in History
-194 | title | Masters, Harbour State College
+194 | title | Masters, History
 194 | stands | Masters in History (expected 2027)
 201 | title | Bachelors in Music
 201 | title | Bachelors degree in Music
@@ -642,6 +655,22 @@
 202 | stands | Masters in Art
 202 | stands | Master's in Art, Harbour State College
 203 | stands | Mentored two scrum masters
+204 | title | Completed a Masters at Harbour State College
+204 | title | Harbour State College, Masters, Chemistry
+204 | title | Chemistry, Masters
+204 | stands | Chemistry, Masters (expected 2027)
+205 | stands | Mentored scrum masters in Boston
+206 | title | BAS in Nursing
+206 | title | B.A.S. in Nursing
+206 | stands | BAS in Nursing (expected 2027)
+207 | title | MAS in Robotics
+207 | stands | MAS in Robotics (in progress)
+208 | stands | MS Project and Jira
+178 213 | title | MS in Physics
+178 209 | title | MS in Physics
+178 209 | stands | Chart loading kept to 40 ms in production
+212 | title | MS Project Management, Harbour State College
+212 | stands | MS Project Management (expected 2027)
 13 | stands | Mentored two engineers.
 13 | title | Engineer who mentored two others
 13 14 | stands | Software Engineer who mentored two others
@@ -851,6 +880,7 @@
 116 | limit | Pulumi and Terraform
 117 | limit | Bachelor's degree in biology
 196 | limit | MS in Physics
+178 211 | limit | MS in Physics, Harbour State College
 199 | limit | Presented at the last conference
 200 | limit | Launched a shop in Tidewater last year
 6 | limit | Team leader, Quillfeather Logistics
