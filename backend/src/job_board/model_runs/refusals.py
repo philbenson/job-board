@@ -22,8 +22,6 @@ NOT_A_LEAD: dict[int | str, dict[str, Any]] = {
 
 @dataclass(frozen=True)
 class Refusals:
-    """One kind's own sentences."""
-
     no_working_key: str
     still_running: str
     none_left: str  # up to "in", after which the wait is named
@@ -31,7 +29,6 @@ class Refusals:
 
 @contextmanager
 def refused_as(said: Refusals) -> Iterator[None]:
-    """Answers whoever may not ask for one more with the kind's own sentence."""
     try:
         yield
     except NoWorkingKey:

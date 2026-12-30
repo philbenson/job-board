@@ -12,10 +12,10 @@ from job_board.text.written_by_models import keepable
 
 
 def sent_in(provider: Provider, answer: dict[str, Any]) -> Any:
-    """What the reply's JSON says, whatever its shape, or the reason there is none, raised.
+    """What the reply's JSON says, whatever its shape.
 
-    Read from the reply's own text, whole: the client's parser mends JSON that ended
-    early, and would give half an answer for a whole one. What is raised never quotes it.
+    Read from the reply's own text: the client's parser mends JSON that ended early, and
+    would give half an answer for a whole one. What is raised never quotes it.
     """
     reply: AIMessage = answer["raw"]
     ending = provider.ending(reply)
@@ -31,7 +31,7 @@ def sent_in(provider: Provider, answer: dict[str, Any]) -> Any:
 
 
 def line_in(text: object, *, longest: int) -> str | None:
-    """The text as one line that can be kept and shown, or None when it is not one."""
+    """The text as one line that can be kept and shown, or None."""
     if not isinstance(text, str):
         return None
     line = " ".join(keepable(text).split())

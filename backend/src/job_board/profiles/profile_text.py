@@ -1,12 +1,8 @@
 """The person's profile as the model reads it: a heading per section, a fact per line.
 
-Invariant: the model reads every saved section, and nothing unanswered. A
-section nobody has saved is left out, as is an empty list and a section left
-with nothing to say, so no empty answer reads as a rule.
-
-Saved text holds no control character, but a Unicode line or paragraph
-separator passes; every item is put on one line, so a person's text cannot
-start a line that reads as another fact or a heading.
+A section nobody has saved is left out, as is an empty list, so that no empty answer reads
+as a rule. Every item is put on one line, so that a person's text cannot start a line that
+reads as another fact or a heading.
 """
 
 from collections.abc import Callable, Sequence
@@ -28,11 +24,11 @@ from job_board.text.number_with_noun import with_noun
 
 
 def _items(items: Sequence[str]) -> list[str]:
+    # A saved text holds no line break, but may hold a Unicode line or paragraph separator.
     return [f"- {' '.join(item.splitlines())}" for item in items]
 
 
 def _listed(lead: str, items: Sequence[str]) -> list[str]:
-    """``lead`` and its items, one to a line; nothing at all when there are none."""
     return [lead, *_items(items)] if items else []
 
 
@@ -129,7 +125,6 @@ def _facts[S](section: S | None, render: Callable[[S], list[str]]) -> list[str]:
 
 
 def profile_text(profile: Profile) -> str:
-    """The profile's saved sections as plain text, a blank line between sections."""
     sections = [
         ("Job titles they are looking for:", _items(profile.target_titles)),
         (

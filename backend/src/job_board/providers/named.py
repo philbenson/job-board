@@ -10,13 +10,11 @@ PROVIDERS: dict[str, Provider] = {
     provider.code: provider for provider in (ANTHROPIC, OPENAI, GOOGLE)
 }
 _NAMES = [provider.name for provider in PROVIDERS.values()]
-# The names as a sentence says that a key of any of them will do.
 ANY_NAME = f"{', '.join(_NAMES[:-1])} or {_NAMES[-1]}"
 
 
 def provider_named(code: str) -> Provider:
-    """The provider of that code. The routes take no other, and every query that picks a key leaves
-    out one that this build does not know (``of_a_provider_known_here`` in
-    ``job_board/model_key/saved_key.py``).
+    """The routes take no other code, and every query that picks a key leaves out one that
+    this build does not know (``of_known_provider`` in ``job_board/model_key/saved_key.py``).
     """
     return PROVIDERS[code]

@@ -19,7 +19,7 @@ from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-HEALTH_CHECK_TIMEOUT_SECONDS = 2.0  # a probe answers promptly; a database this slow counts as down
+HEALTH_CHECK_TIMEOUT_SECONDS = 2.0  # a database this slow counts as down
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -42,9 +42,8 @@ def get_engine(request: Request) -> AsyncEngine:
 class DatabaseProbe:
     """Asks the database one question at a time, whose answer goes to all who wait for it.
 
-    An answer is given as soon as it is known, and a request made after that puts a
-    question of its own, so a "yes" is never older than the request. A "no" can be of a
-    question put before it: a request that joins one shares what is left of its two seconds.
+    A "yes" is never older than the request. A "no" can be of a question put before it: a
+    request that joins one shares what is left of its two seconds.
     """
 
     def __init__(self) -> None:
@@ -53,7 +52,6 @@ class DatabaseProbe:
         self.asking: set[asyncio.Task[None]] = set()
 
     async def failure(self, engine: AsyncEngine) -> Exception | None:
-        """What kept the database from answering, or None."""
         if self._answer is None or self._answer.done():
             self._answer = self._ask(engine)
         # Shielded, or a request that is given up would take the answer from the others.
@@ -107,7 +105,6 @@ async def _put_the_question(engine: AsyncEngine, answer: asyncio.Future[Exceptio
 
 
 def _settle(answer: asyncio.Future[Exception | None], failure: Exception | None) -> None:
-    """Gives the answer and logs a failure, once, unless it was given already."""
     if answer.done():
         return
     if failure is not None:

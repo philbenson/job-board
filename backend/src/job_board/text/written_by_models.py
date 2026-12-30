@@ -9,8 +9,8 @@ from job_board.text.unseen_characters import without_hidden
 def keepable(text: str) -> str:
     """The text without what the database cannot hold, what breaks how a line shows, or is hidden.
 
-    Hidden words would be kept, and copied to an employer, with the person none the wiser. All
-    of it is taken out and not refused: the answer has been paid for.
+    It is taken out and not refused, since the answer has been paid for. Why what is hidden
+    goes is said in ``unseen_characters``.
     """
     kept = "".join(
         character

@@ -14,7 +14,7 @@ import jwt
 
 from job_board.settings import Settings
 
-TOKEN_LEEWAY_SECONDS = 5  # clock difference tolerated between Clerk and this server
+TOKEN_LEEWAY_SECONDS = 5
 # What Clerk signs with, by its pages on session tokens, read on 2026-12-25; the token's own
 # header never chooses.
 ALGORITHMS = ["RS256"]
@@ -56,7 +56,6 @@ def verify_session_token(token: str, settings: Settings) -> str:
         raise TokenRefused("not-yet-valid") from None
     except jwt.InvalidIssuerError:
         raise TokenRefused("issuer") from None
-    # A signature that does not verify, or an algorithm other than RS256.
     except jwt.InvalidSignatureError, jwt.InvalidAlgorithmError:
         raise TokenRefused("signature") from None
     except jwt.DecodeError:  # after InvalidSignatureError, which is one
@@ -64,15 +63,14 @@ def verify_session_token(token: str, settings: Settings) -> str:
     except jwt.InvalidTokenError:
         raise TokenRefused("claims") from None
 
-    # The authorized party is the origin of the page that asked Clerk for the
-    # token, so a token lifted from another site's page is refused here.
+    # The origin of the page that asked Clerk for the token, so that one lifted from another
+    # site's page is refused.
     party = payload.get("azp")
     if not isinstance(party, str) or party not in settings.clerk_authorized_parties:
         raise TokenRefused("party")
-    # A session waiting on a further step, such as a forced password reset, is
-    # "pending". Clerk by default treats it as signed out (its page on session
-    # tasks, read on 2026-12-25), and so does the service. A token that gives no
-    # status is accepted.
+    # A session waiting on a further step, such as a forced password reset. Clerk by default
+    # treats it as signed out (its page on session tasks, read on 2026-12-25). A token that
+    # gives no status is accepted.
     if payload.get("sts") == "pending":
         raise TokenRefused("pending")
     subject = payload["sub"]  # PyJWT has checked that it is present and a string

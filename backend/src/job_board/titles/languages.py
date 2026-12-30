@@ -3,8 +3,8 @@
 Left out because the word misfires in a title: C and R, single letters that
 also stand for a funding round or half of "R&D"; TS for TypeScript, since
 "TS/SCI" is a security clearance; and SQL, which people use every day and
-seldom list as a skill. So "C/C++" reads as C++ alone, and a title asking only
-for one of these is never dropped for it.
+seldom list as a skill. A title asking only for one of these is never dropped
+for it.
 
 A title is read narrowly for what it asks and widely for what the person knows,
 since a job lost unseen is the worse mistake of the two.
@@ -47,13 +47,13 @@ _WRITTEN: dict[str, tuple[str, ...]] = {
     "TypeScript": ("typescript",),
 }
 _NAMED_BY = {spelling: name for name, spellings in _WRITTEN.items() for spelling in spellings}
-SPELLINGS = tuple(_NAMED_BY)  # every way a title writes one, for the search of software work
+SPELLINGS = tuple(_NAMED_BY)
 
 # Knowing one of these is knowing the other, so both go by one name.
 _COUNTS_AS = {"TypeScript": "JavaScript", "Node.js": "JavaScript", ".NET": "C#"}
 
-# The words beside which it is no language: "Go to market", "Go/No-Go", and the
-# SWIFT network's payments, then "Grab and Go" and "Ready to Go".
+# The words beside which a spelling names no language: "Go to market", "Go/No-Go", "Grab
+# and Go", and the SWIFT network's payments.
 _NOT_BEFORE = {
     "go": frozenset({"to", "live", "getter", "getters", "no", "no-go"}),
     "swift": frozenset({"payment", "payments", "messaging"}),
@@ -73,12 +73,11 @@ _WRITTEN_IN = {
     "spring": "Java",
     "laravel": "PHP",
 }
-# Every way a title or a skill writes one of those, and Node.js by its short name.
+# Those, and Node.js by its short name.
 FRAMEWORKS = (*_WRITTEN_IN, "node")
 
 
 def languages_in(title_words: tuple[str, ...]) -> list[str]:
-    """The languages a title asks for, in order."""
     before = ("", *title_words)
     return [
         _NAMED_BY[word]
@@ -90,7 +89,6 @@ def languages_in(title_words: tuple[str, ...]) -> list[str]:
 
 
 def known_from(skill_words: tuple[str, ...]) -> set[str]:
-    """The languages a skill names, each by the name it counts as."""
     named = {
         _NAMED_BY[word]
         for place, word in enumerate(skill_words)
@@ -102,10 +100,10 @@ def known_from(skill_words: tuple[str, ...]) -> set[str]:
 
 
 def known_from_frameworks(skill_words: tuple[str, ...]) -> set[str]:
-    """The languages of what a skill names, such as Python's for Django, as ``known_from`` has them.
+    """The languages of what a skill names, such as Python for Django.
 
-    Apart from ``known_from``, for a skill that names no language does not say
-    that the others are lacking.
+    Apart from ``known_from``: someone whose skills name Django and no language has not
+    said which languages they know, so no title is dropped for its language.
     """
     return {counts_as(_WRITTEN_IN[word]) for word in skill_words if word in _WRITTEN_IN}
 
@@ -116,11 +114,9 @@ def names_any(title_words: tuple[str, ...], known: set[str]) -> bool:
 
 
 def _followed(text_words: tuple[str, ...], place: int) -> bool:
-    """Whether the word after this one makes it no language."""
     after = text_words[place + 1 : place + 2]
     return bool(after) and after[0] in _NOT_BEFORE.get(text_words[place], ())
 
 
 def counts_as(language: str) -> str:
-    """The one name shared by languages where knowing either is knowing both."""
     return _COUNTS_AS.get(language, language)

@@ -1,14 +1,12 @@
 """The place names this code can read, and what each may mean.
 
-Invariant: ``NAMES`` gives every meaning a name has here, never one guess:
-"New York" is a city and a state, "CA" is California and Canada, "Portland" is
-two cities. Names are folded, without accents or full stops, as ``folded``
-writes them.
+``NAMES`` gives every meaning a name has here, never one guess: "New York" is a city and a
+state, "CA" is California and Canada, "Portland" is two cities.
 
-A US city is a whole metropolitan area, so Oakland and San Francisco are one
-place, and only areas far from each other are listed. A suburb left out is
-read as a town of its state, which ``places`` gives the benefit of the doubt.
-Abroad, this knows countries, some of their regions and their main cities.
+A US city is a whole metropolitan area, so Oakland and San Francisco are one place, and
+only areas far from each other are listed. A suburb left out is read as a town of its
+state, which ``places`` gives the benefit of the doubt. Abroad, this knows countries, some
+of their regions and their main cities.
 """
 
 import unicodedata
@@ -26,7 +24,7 @@ class Place:
     country: str
     state: str | None = None
     city: str | None = None
-    # Whether this code knows the city, and so knows which others it is far from.
+    # Whether the city is listed here, so that it is known which others it is far from.
     charted: bool = False
 
 
@@ -95,9 +93,8 @@ STATES: Mapping[str, str] = {
 class Metro:
     """One metropolitan area: its name, then the names boards use for it, by state.
 
-    A state with no name is one the area reaches into, where no town is listed.
-    The city's name beside that state is still the city, and a town there is as
-    likely to be in the area as one in the city's own state.
+    A state with no name is one the area reaches into, where no town is listed. The city's
+    name beside that state is still the city.
     """
 
     name: str
@@ -226,12 +223,10 @@ METROS = (
 class Country:
     """A country: its two-letter code, its part of the world, and the names found there.
 
-    ``names`` are the country's own and its regions'; every one reads as the
-    country. The code is a name too, whatever else it spells.
-
-    ``codes`` are the codes boards write after ``cities`` for the region each is
-    in, where the same letters name a state or another country here: "WA" after
-    "Perth" may be Western Australia. One that names nothing else needs no entry.
+    ``names`` are the country's own and its regions'; every one reads as the country.
+    ``codes`` are the codes boards write after ``cities`` for the region each is in, where
+    the same letters name a state or another country here: "WA" after "Perth" may be Western
+    Australia. One that names nothing else needs no entry.
     """
 
     code: str
@@ -407,9 +402,8 @@ COUNTRIES = (
     Country("NZ", "asia pacific", ("new zealand",), ("auckland", "wellington")),
 )
 
-# Second names of the cities of ``COUNTRIES``, and places beside one of them. A
-# second name of an American city goes among the names of its area in ``METROS``:
-# here it would not be read.
+# Second names of the cities of ``COUNTRIES``, and places beside one of them. A second name
+# of an American city goes in ``METROS``: here it would not be read.
 OTHER_NAMES: Mapping[str, str] = {
     "munchen": "munich",
     "koln": "cologne",
@@ -466,18 +460,15 @@ AREAS: Mapping[str, tuple[str, ...]] = {
 }
 
 
-# Letters of their own to Unicode, which takes no accent off them, as a person
-# with a plain keyboard types them; and signs written for an apostrophe, left out.
+# Letters that Unicode takes no accent off, as a person with a plain keyboard types them;
+# and signs written for an apostrophe, left out.
 _PLAIN = str.maketrans(
     {"ø": "o", "ł": "l", "đ": "d", "æ": "ae", "œ": "oe"} | dict.fromkeys(".'`\u2018\u2019")
 )
 
 
 def folded(text: str) -> str:
-    """The text as ``NAMES`` spells it: no case, accents or full stops, single spaces.
-
-    Nor any character that is drawn as nothing.
-    """
+    """The text as ``NAMES`` spells it."""
     # Each character is taken apart alone. A run of marks taken together is also put in
     # order, which takes the square of its length, and a stranger wrote a posting's place.
     apart = "".join(unicodedata.normalize("NFKD", character) for character in text.casefold())
@@ -501,7 +492,7 @@ def _meanings() -> dict[str, tuple[Place, ...]]:
     for code, name in STATES.items():
         found[code.casefold()].append(Place(US, code))
         found[name].append(Place(US, code))
-        # "Washington State", said to mean neither the capital nor a city.
+        # "Washington State", which is neither the capital nor a city.
         found[f"{name} state"].append(Place(US, code))
     for country in COUNTRIES:
         for name in {country.code.casefold(), *country.names}:
@@ -516,12 +507,10 @@ def _meanings() -> dict[str, tuple[Place, ...]]:
 
 NAMES: Mapping[str, tuple[Place, ...]] = _meanings()
 
-# The codes of each country's regions that name somewhere else in ``NAMES``.
 REGION_CODES: Mapping[str, frozenset[str]] = {
     country.code: frozenset(country.codes) for country in COUNTRIES
 }
 
-# Every state a metropolitan area lies in, since a posting may name any of them.
 METRO_STATES: Mapping[str, frozenset[str]] = {
     metro.name: frozenset(metro.names) for metro in METROS
 }

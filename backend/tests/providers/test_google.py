@@ -259,7 +259,7 @@ async def test_the_tools_arrive_as_they_are_written_and_nothing_is_said_of_them(
     with canned_server(said("Go on.")) as server, caplog.at_level(logging.WARNING):
         async with interview_model(GOOGLE, new_key(), base_url=server.url) as chat:
             await GOOGLE.with_tools(chat, TOOLS).ainvoke("Go on.")
-            await GOOGLE.with_tools_not_to_call(chat, TOOLS).ainvoke("Go on.")
+            await GOOGLE.with_tools_only_shown(chat, TOOLS).ainvoke("Go on.")
 
     shown, not_to_call = (sent.body for sent in server.received)
     for body in (shown, not_to_call):

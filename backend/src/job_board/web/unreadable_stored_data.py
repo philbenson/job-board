@@ -1,13 +1,11 @@
 """What the log is told when something kept no longer fits the model that reads it back.
 
-A profile, a brief or an answer kept under older rules, or by newer code since
-taken back, may be one that the rules of today refuse. The request then ends as
-a server error, and the log takes the error with its text, in which the
-validation library quotes what it refused: a sentence the person wrote, say.
+What was kept under older rules, or by newer code since taken back, may be refused by the
+rules of today. The request then ends as a server error, and the log takes the error with
+its text, in which pydantic quotes what it refused: a sentence the person wrote, say.
 
 Invariant: what is raised in that error's place names the model, each place in
-it and the kind of refusal there, and quotes nothing. It is put there for every
-route at once, so a new thing that is kept needs nothing added here.
+it and the kind of refusal there, and quotes nothing. That holds on every route.
 """
 
 from typing import NoReturn
@@ -17,7 +15,7 @@ from pydantic import ValidationError
 
 
 class Unreadable(Exception):
-    """Something kept was refused by the model that reads it back."""
+    """What was kept is refused by the pydantic class that reads it back."""
 
 
 async def raise_without_its_words(request: Request, refusal: Exception) -> NoReturn:

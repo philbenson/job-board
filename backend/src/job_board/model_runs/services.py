@@ -13,8 +13,6 @@ from job_board.web.request_state import get_settings
 def services_with(
     model_factory: Callable[[], ChatModelFactory | None],
 ) -> Callable[..., RunServices]:
-    """The dependency of the routes whose runs ask the model that ``model_factory`` gives."""
-
     def services(
         request: Request,
         settings: Annotated[Settings, Depends(get_settings)],

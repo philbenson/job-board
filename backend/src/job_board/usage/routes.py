@@ -1,12 +1,10 @@
 """``GET /usage``: what the signed-in person's own model key was used for lately.
 
-Invariant: every cost here is an estimate, worked out from the counts and the
-prices in ``prices``. It is not what the person is billed: the counts leave out
-whatever else uses the key, and requests that were paid for but never answered.
+Invariant: every cost here is an estimate and not what the person is billed: the counts
+leave out whatever else uses the key, and requests that were paid for but never answered.
 
-Invariant: money is rounded once, here, to whole cents. The total is the rounded
-sum of the exact costs, so it can differ by a cent or so from the sum of the
-lines.
+Invariant: money is rounded once, here. The total is the rounded sum of the exact costs,
+so it can differ by a cent or so from the sum of the lines.
 """
 
 from datetime import date
@@ -111,7 +109,6 @@ async def read_usage(person: SignedIn, session: Database) -> UsageAnswer:
 
 
 def _late_counts(person_id: int) -> Select[*tuple[Any, ...]]:
-    """The person's own counts over the last DAYS days, one row for each purpose and model."""
     kinds = (
         ModelUsage.calls,
         ModelUsage.input_tokens,
@@ -142,5 +139,5 @@ def _exact_cents(row: Row[*tuple[Any, ...]]) -> Decimal | None:
 
 
 def _whole_cents(cents: Decimal) -> int:
-    """To the nearest cent, and never up to the first: less than one is told as 0."""
+    """To the nearest cent, but less than one is told as 0."""
     return 0 if cents < 1 else int(cents.quantize(Decimal(1), rounding=ROUND_HALF_UP))
