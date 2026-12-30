@@ -18,7 +18,6 @@ export function briefOfJobWith(fields: Stands<BriefOfJob> = {}): BriefOfJob {
   }
 }
 
-/** A brief with one line of each kind. */
 export function writtenBriefWith(fields: Partial<WrittenBrief> = {}): WrittenBrief {
   return {
     id: 12,
@@ -50,7 +49,7 @@ export function briefAnswer(
 
 const BRIEF_ROUTE = /^\/api\/leads\/\d+\/brief(\?brief=\d+)?$/
 
-/** As stubWritingRoutes says. */
+/** Stands in for the three routes of a brief, as `stubWritingRoutes` says. */
 export function stubBriefService({
   read = [],
   write = [],

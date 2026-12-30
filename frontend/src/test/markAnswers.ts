@@ -11,7 +11,10 @@ export const NEWER: Record<MarkKind, string> = {
     'This job has a newer mark than the one shown: you passed on it. Nothing was undone.',
 }
 
-/** The backend's MAX_UPDATES, in its marks/updates.py, and what it says past that, its TOO_MANY. */
+/**
+ * The backend's MAX_UPDATES, in its marks/updates.py, and what it says past that,
+ * TOO_MANY in its marks/update_routes.py.
+ */
 export const MAX_UPDATES = 50
 export const TOO_MANY = `This application has ${MAX_UPDATES} updates, the most it can hold. Remove one to add another.`
 
@@ -40,7 +43,6 @@ export function leadWith(fields: Partial<Lead> = {}): Lead {
   }
 }
 
-/** A lead marked as applied for. */
 export function markWith(fields: Partial<Mark> = {}): Mark {
   const lead = fields.lead ?? leadWith({ posting_id: fields.posting_id ?? 7 })
   return {
@@ -68,6 +70,11 @@ export function updateWith(fields: Partial<Update> = {}): Update {
   }
 }
 
+/**
+ * The type of `body`, here and in the answers of the other files, names what the
+ * contract allows, so a test fails to compile once the backend's bodies change. Widen
+ * none to let a wrong one through.
+ */
 export function marksAnswer(
   status: number,
   body: MarksBody | Mark | Update | MarkRefusedBody | UndoRefusedBody | { detail: string },

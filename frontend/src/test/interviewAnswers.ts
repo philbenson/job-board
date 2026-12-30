@@ -75,8 +75,9 @@ function routeOf(url: string, method: string | undefined): keyof InterviewRoutes
 }
 
 /**
- * Each route answers as `routes` says and never answers when it says nothing. `others`
- * answers every other request, refused by default.
+ * Each route answers as `routes` says. One it says nothing of never answers, and fails
+ * once the request is aborted. `others` answers every other request, refused by
+ * default.
  */
 export function stubInterviewService(
   routes: Partial<InterviewRoutes>,

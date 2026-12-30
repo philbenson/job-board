@@ -16,7 +16,6 @@ export function resumeOfJobWith(fields: Stands<ResumeOfJob> = {}): ResumeOfJob {
   }
 }
 
-/** A resume of two sections, the first with a line in the person's own words. */
 export function writtenResumeWith(fields: Partial<WrittenResume> = {}): WrittenResume {
   return {
     id: 21,
@@ -66,7 +65,7 @@ export function resumeAnswer(status: number, body: ResumeOfJob | { detail: unkno
 
 const RESUME_ROUTE = /^\/api\/leads\/\d+\/resume(\?resume=\d+&edits=\d+|\/text)?$/
 
-/** As stubWritingRoutes says. */
+/** Stands in for the four routes of a tailored resume, as `stubWritingRoutes` says. */
 export function stubResumeService({
   read = [],
   write = [],

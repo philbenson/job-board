@@ -5,9 +5,9 @@ import { never, type Reply } from './requests.ts'
 export const thrownAway: Reply = () => Promise.resolve(new Response(null, { status: 204 }))
 
 /**
- * How a kind of writing can stand for a job. The service names the last asked
- * for in every answer once there was one, so a test that says one is being
- * written, or was not, says which.
+ * How a kind of writing can stand for a job. Once any was asked for, the service names
+ * the last one in every answer. A test that says one is being written, or why one was
+ * not, therefore has to give `last_asked` too.
  */
 export type Stands<Of extends WritingStanding> = Partial<Of> &
   ({ running?: false; failure?: null } | { last_asked: number })

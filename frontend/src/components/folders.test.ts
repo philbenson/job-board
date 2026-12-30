@@ -13,15 +13,15 @@ const files: Files = import.meta.glob<string>(
 
 // The shared folders, in their order: each may import those before it.
 const SHARED = ['wording', 'controls', 'panel', 'job']
-// The panels' folders, each with those of other panels that it imports. They stand
-// above it, so that no two can rest on each other.
+// The panels' folders, each with the folders of other panels that it imports, and why.
+// Those stand above it, so that no two can rest on each other.
 const PANELS: Panels = {
   writings: [],
   filters: [],
   interview: [],
   leads: ['writings'], // what is written about a job opens under each lead
   links: [],
-  marks: ['writings'], // and under each job applied to
+  marks: ['writings'], // what is written about a job opens under each job applied to
   modelKey: [],
   profile: [],
   questions: [],
@@ -42,6 +42,7 @@ const folderOf = (path: string) => path.split('/')[1]
 const HERE = 'file:///src/components/'
 // A relative path in any quotes: one that a comment quotes counts as an import too.
 const A_PATH = /['"`](\.{1,2}\/[^'"`\n]+)['"`]/g
+// The part of a whole path that names a folder here, or `App.tsx`.
 const A_PLACE = /(?<=^\/src\/components\/)[^/]+|(?<=^\/src\/)App(?:\.tsx)?$/
 
 /** Each other folder, or `App.tsx`, that a file imports from, by where its paths lead. */
@@ -99,7 +100,7 @@ it('finds no import that the rule refuses, and nothing listed that has gone', ()
   expect(faultsOf(files, PANELS)).toEqual([])
 })
 
-// The cases have lists of their own, so that a tie added above changes none of them.
+// The cases have panels of their own, so that a tie added above changes none of them.
 const MADE_UP: Panels = { writings: [], leads: ['writings'], links: [] }
 const importing = (path: string) => `import { x } from '${path}'\n`
 const KEEPS_THE_RULE: Files = {

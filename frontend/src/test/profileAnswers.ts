@@ -6,10 +6,7 @@ import type {
 } from '../api/profile.ts'
 import { answerOnlyAbort, type Reply } from './requests.ts'
 
-/**
- * The profile of someone who has saved these target titles and no other section: every
- * other section is null until saved.
- */
+/** The profile of someone who has saved these target titles and no other section. */
 export function profileWith(titles: string[]): ProfileBody {
   return {
     target_titles: titles,
@@ -28,7 +25,6 @@ export type FullProfile = {
   [Key in keyof ProfileBody]: NonNullable<ProfileBody[Key]>
 }
 
-/** A profile with every section saved, each holding something. */
 export function fullProfile(): FullProfile {
   return {
     target_titles: ['Data Analyst'],
@@ -82,9 +78,9 @@ export function heldReply() {
 }
 
 /**
- * Stands in for the service: the profile route answers `stored`, or as it
- * says when it is a reply, and each save route as `saves` says, never
- * answering when it says nothing.
+ * Stands in for the service: the profile route answers `stored`, or as it says when it
+ * is a reply, and each save route as `saves` says. A route it says nothing of never
+ * answers, and fails once the request is aborted.
  */
 export function stubProfileService(
   stored: ProfileBody | Reply,
