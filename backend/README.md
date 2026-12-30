@@ -192,7 +192,7 @@ Under `src/job_board/`, the larger parts are packages and the smaller ones are m
 | `model_runs` | what everything a person asks a model for shares: one at a time, the day's limit, how a run goes on after its route has answered, and how it ends |
 | `postings` | which postings count for a person, which are one job listed on several boards, which are left to rate, which a rating, a mark, a star or a writing covers, and the text of one as a model reads it |
 | `profiles` | what a person says of their work and of the job they want: what each section may hold, the one document that keeps them all, and its text as a model reads it |
-| `provider_choice` | what a person is shown when they choose a model provider: whose keys they can save, about what each use of one would cost, and the most that a day can ask of it |
+| `provider_choice` | what a person is shown when they choose a model provider: whose keys they can save, about what each use of one would cost, and how many ratings, questions, briefs and tailored resumes a day may have |
 | `providers` | everything the service knows of each model provider: client, model, prices, failures, refused settings |
 | `questions` | answers a question about a person's leads, with tools that only read |
 | `resumes` | reads one PDF as it is uploaded, and keeps its text and the person's check of it |

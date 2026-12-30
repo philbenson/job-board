@@ -79,8 +79,9 @@ A person's provider is read from their key's own row, never from a constant. The
 6. **A failure no other provider has**, if there is one: in `RunFailure` in `table_codes.py`, with a migration, since three tables' checks are made from it, and in the web app's sentences in `frontend/src/components/wording/modelFailures.ts`, which the type check asks for. Two more lists in `table_codes.py` are about the key, and the table of keys has a check made from each, which the migration then changes too. A failure in either has its code in `frontend/src/api/modelKey.ts`, which the type check asks for, and a sentence in `frontend/src/components/modelKey/`. Nothing notices a failure that belongs in one of them and was left out:
    - `KeyFailure`, if the key itself no longer works. The provider's module returns it beside the reason, and nothing more is asked on that key. Its sentence is in `modelKeyWords.ts`, and the type check asks for that too.
    - `ScoringStop`, if the key still works, but the failure stops the scoring and the key's owner can put it right. The reason goes in the docstring of `model_key/scoring_stop.py`, and the sentence in `ScoringStopped.tsx`, where nothing notices when it is missing.
-7. **The web app**: its code in `frontend/src/api/modelProviders.ts`, and its steps for getting a key in a file beside `frontend/src/components/modelKey/KeySetup.tsx`. The type check asks for both. Its name, addresses and costs come from the service.
-8. **The pages that name the companies**: `docs/personal-data.md` first, since it says where a person's words go. `git grep -i openai -- '*.md' render.yaml` finds the rest, with the memory figures in `render.yaml`, which are measured with every client loaded. It does not find [Design choices](design-choices.md#models-and-keys), which says how many companies there are and names none. Nothing notices when one is missing.
+7. **What is written from it again**: the [API description](../backend/README.md#the-api-description), which a test compares with the app, and the types made from it.
+8. **The web app**: its code in `frontend/src/api/modelProviders.ts`, and its steps for getting a key in a file beside `frontend/src/components/modelKey/KeySetup.tsx`. With the new types, the type check asks for both. Its name, addresses and costs come from the service.
+9. **The pages that name the companies**: `docs/personal-data.md` first, since it says where a person's words go. `git grep -i openai -- '*.md' render.yaml` finds the rest, with the memory figures in `render.yaml`, which are measured with every client loaded. It does not find [Design choices](design-choices.md#models-and-keys), which says how many companies there are and names none. Nothing notices when one is missing.
 
 These rules hold for every provider:
 
@@ -97,8 +98,8 @@ A brief is one kind, a tailored resume the other.
 1. **Its name** in `WritingKind` in `table_codes.py`. The table's check is made from it, so it needs a migration, and the test that compares the tables with the migrations fails until there is one.
 2. **Its package**, with a `Writing` that holds its limits, as `briefs/asking.py` does, its run, and its routes, included in `app.py`.
 3. **Its `listed.py`**, which `leads/listing.py` and `marks/reading.py` ask whether a job has one.
-4. **Its lines in the test of [who imports whom](#where-a-new-module-goes)**: the package in `FEATURES`, and in `TIES` that `leads` and `marks` import it, and `provider_choice` too once the next step is done.
-5. **[Its purpose of usage](#adding-a-purpose-of-usage)**, with what it is likely to cost.
+4. **[Its purpose of usage](#adding-a-purpose-of-usage)**, with what it is likely to cost.
+5. **Its lines in the test of [who imports whom](#where-a-new-module-goes)**: the package in `FEATURES`, and in `TIES` that `leads`, `marks` and `provider_choice` import it.
 6. **The web app**: its requests in `frontend/src/api/`, and its panel in `frontend/src/components/writings/`, where `LeadWritings.tsx` and `useLeadWritings.ts` name each kind.
 7. **What an obeyed posting could do to it**, a row in [that table](design-choices.md#what-an-obeyed-posting-can-do).
 8. **The sentences that name each kind**, in these places:
@@ -210,8 +211,9 @@ The search and [the title filters](what-it-does.md#title-filters) both read `tit
 1. **Its name** in `Purpose` in `table_codes.py`, with a migration, since the table's check is made from it.
 2. **The request** goes inside `counted(...)`, before anything reads its reply.
 3. **The module that asks**, in `COUNTED_BY` in `tests/test_usage_counting.py`, with the one that counts it. The test fails until it is there, but it looks at whole files. A second, uncounted request in a module already named passes it.
-4. **The web app's words for it**, in `frontend/src/api/usage.ts` and `frontend/src/components/modelKey/UsagePanel.tsx`. The type check asks for them.
-5. **What it is likely to cost**, in `Estimates` in `provider_choice/cost_estimates.py`: most often, and at the longest. The same names go in `LikelyCosts` in `provider_choice/routes.py`, and `KeyCosts` in `frontend/src/components/modelKey/KeyStepParts.tsx` shows them. A test asks for each of the three. A daily limit goes beside them in `ProvidersToChoose` and in the same line of the page, which nothing asks for. When `provider_choice` imports a feature for the first time, the two go in [`TIES`](#where-a-new-module-goes).
+4. **What it is likely to cost**, in `Estimates` in `provider_choice/cost_estimates.py`: most often, and at the longest. The same names go in `LikelyCosts` in `provider_choice/routes.py`. A test asks for both. A daily limit goes beside them in `ProvidersToChoose`, which nothing asks for. When `provider_choice` imports a feature for the first time, the two go in [`TIES`](#where-a-new-module-goes).
+5. **What is written from it again**: the [API description](../backend/README.md#the-api-description), which a test compares with the app, and the types made from it.
+6. **The web app**: its words in `frontend/src/api/usage.ts` and `frontend/src/components/modelKey/UsagePanel.tsx`, which the type check asks for once the types are new. `KeyCosts` in `frontend/src/components/modelKey/KeyStepParts.tsx` shows what it is likely to cost, which a test asks for. A daily limit goes in the same line of the page, which nothing asks for.
 
 An estimate comes from the service's own limits and texts, and replies of an assumed length. A model is priced once, in its provider's module, and the pages hold no price.
 
