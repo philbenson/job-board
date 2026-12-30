@@ -18,7 +18,8 @@ from sqlalchemy import func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.links.addresses import PostingAddress
-from job_board.models import PastedLink, Person
+from job_board.models import PastedLink
+from job_board.person_row import take_turn
 
 MOST_LIVE_LINKS = 25
 MOST_IN_A_DAY = 50  # removed ones included
@@ -46,9 +47,7 @@ async def add_link(
     One already there is answered as it is, counts as nothing new, and is found
     before the caps are asked, so it is never refused. Commits.
     """
-    await session.execute(
-        select(Person.id).where(Person.id == person_id).with_for_update(key_share=True)
-    )
+    await take_turn(session, person_id)
     there = await session.scalar(
         select(PastedLink.id).where(
             PastedLink.person_id == person_id,

@@ -17,7 +17,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.duplicates import mark_to_answer_with, marks_of_job
 from job_board.leads import lead_now
-from job_board.models import ApplicationUpdate, LeadMark, Person, Posting
+from job_board.models import ApplicationUpdate, LeadMark, Posting
+from job_board.person_row import take_turn
 from job_board.table_codes import MarkKind
 
 
@@ -43,19 +44,6 @@ class WouldLoseUpdates(Exception):
     def __init__(self, updates: int) -> None:
         super().__init__(updates)
         self.updates = updates  # how many there are
-
-
-async def take_turn(session: AsyncSession, person_id: int) -> None:
-    """Hold the person's own row until the transaction ends, so that whatever else takes it waits.
-
-    A change of a mark or its updates takes it, and so do a link they paste, anything they ask a
-    model to write, the keeping or the throwing away of a brief or a tailored resume, and the
-    deletion of their data. So does the reading of what they did about a job
-    (``job_board/standing.py``), which waits for a change under way. A star does not.
-    """
-    await session.execute(
-        select(Person.id).where(Person.id == person_id).with_for_update(key_share=True)
-    )
 
 
 async def mark_on_job(session: AsyncSession, person_id: int, posting_id: int) -> LeadMark | None:

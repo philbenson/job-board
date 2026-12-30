@@ -109,7 +109,7 @@ Each table has one owner, which answers what others ask about it. That is the pa
 
 Another part asks the owner, by calling one of its functions, or by joining on a condition that it offers. A part whose statement has to join the tables of several owners, as the list of leads does, may read them itself, and the test names it with the reason. One shared part, `duplicates`, reads the tables of several features for all the others, to say which postings a rating, a mark or a writing covers. Never replace one statement with one for each lead in order to keep this rule.
 
-The table of people, `Person`, is the exception. Its owner is `web`, which only a web file or a start may import, so the rest of the code reads that table itself, and the test names what does. Naming `Person` only as the type of the signed-in person does not count as using the table.
+The table of people, `Person`, is the one whose owner does not write it: `web` adds a person's row as they first sign in, and `deletion` removes it. Its owner is `person_row`, a module that locks the row while something of the person's changes, and says whether the row is still there. Naming `Person` only as the type of the signed-in person does not count as using the table.
 
 `backend/tests/test_who_reads_which_table.py` holds this rule, and names each table's owner. It does not tell reading from writing, and it does not see the fetcher.
 

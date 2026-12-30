@@ -38,6 +38,7 @@ GROUND: Order = {
     "process_memory": [],
     "database": [],
     "models": ["company_names", "table_codes", "writing_kinds"],
+    "person_row": ["models"],
 }
 SHARED: Order = {
     **GROUND,
@@ -53,9 +54,17 @@ SHARED: Order = {
     "resumes": ["database", "models", "text"],
     "searches": ["company_names", "profile_sections", "profiles", "text", "titles"],
     # Asking a model.
-    "model_runs": ["duplicates", "model_key", "models", "providers", "settings", "text"],
-    "usage": ["database", "models", "providers"],
-    "writings": ["duplicates", "models", "model_runs", "writing_kinds"],
+    "model_runs": [
+        "duplicates",
+        "model_key",
+        "models",
+        "person_row",
+        "providers",
+        "settings",
+        "text",
+    ],
+    "usage": ["database", "models", "person_row", "providers"],
+    "writings": ["duplicates", "models", "model_runs", "person_row", "writing_kinds"],
 }
 FEATURES: Parts = [
     "briefs",
@@ -123,7 +132,7 @@ STILL_TO_GO: Mapping[str, Collection[str]] = {
     ],
     "briefs.copied_words": ["profiles", "scoring.profile_text"],
     "briefs.prompt": ["scoring.posting_text"],
-    "briefs.routes": ["marks.routes", "marks.saving"],
+    "briefs.routes": ["marks.routes"],
     "duplicates": ["scoring.unrated_requests"],
     "evaluation.interview": ["profiles"],
     "evaluation.people.back_end_engineer": ["profiles"],
@@ -148,7 +157,6 @@ STILL_TO_GO: Mapping[str, Collection[str]] = {
         "tailoring.limits",
         "usage.estimates",
     ],
-    "model_runs.asking": ["marks.saving"],
     "models": [
         "links.addresses",
         "model_key.failure",
@@ -175,13 +183,11 @@ STILL_TO_GO: Mapping[str, Collection[str]] = {
     "standing": ["marks.routes"],
     "stars": ["marks.routes"],
     "tailoring.asking": ["scoring.batch", "scoring.selection"],
-    "tailoring.editing": ["marks.saving"],
     "tailoring.prompt": ["scoring.posting_text"],
     "tailoring.routes": ["marks.routes", "resumes.text_routes"],
     "text.written_by_models": ["resumes.text_rules"],
     "title_filters.checks": ["profiles"],
     "title_filters.routes": ["profiles", "scoring.selection"],
-    "usage.counting": ["web.writes_after_deletion"],
     "usage.estimates": [
         "briefs.draft",
         "briefs.model",
@@ -202,7 +208,6 @@ STILL_TO_GO: Mapping[str, Collection[str]] = {
         "tailoring.model",
         "tailoring.prompt",
     ],
-    "writings.store": ["marks.saving"],
 }
 
 LISTS = (GROUND, SHARED, FEATURES, TIES, WEB, STARTS)
