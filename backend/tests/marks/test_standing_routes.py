@@ -240,7 +240,7 @@ async def test_a_mark_waits_for_its_turn_past_the_limit_of_the_question(
 
 
 def test_waits_less_than_the_page_does() -> None:
-    """The page gives the question so long, its session token included."""
+    """The page's limit includes getting its session token."""
     clients = REPOSITORY / "frontend" / "src" / "api"
     assert "limitMs" not in (clients / "standing.ts").read_text()  # so it has the usual limit
     usual = (clients / "request.ts").read_text()

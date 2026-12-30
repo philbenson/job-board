@@ -59,7 +59,7 @@ async def test_finds_leads_by_where_the_work_is_done(planted: Planted) -> None:
     # Only the rating says so, as the page shows it.
     hybrid = planted.posting(title="Harbour Pilot")
     planted.score(reader, hybrid, score=3, workplace="hybrid")
-    lead(planted, reader)  # nothing says where
+    lead(planted, reader)
 
     assert await found(planted, reader, workplaces=["remote"]) == [remote]
     assert await found(planted, reader, workplaces=["hybrid"]) == [hybrid]
@@ -122,7 +122,7 @@ async def test_finds_a_company_whatever_its_accents_and_apostrophes(planted: Pla
     assert await found(planted, reader, company="cafe lumiere") == [accented]
     assert await found(planted, reader, company="CAFÉ") == [accented]
     assert await found(planted, reader, company="o'hara") == [curly]
-    # Nothing is left of it to look for.
+    # Nothing of it is left to look for.
     assert await found(planted, reader, company="'") == []
 
 
@@ -315,7 +315,7 @@ async def test_reaches_every_lead_a_page_at_a_time(planted: Planted) -> None:
         lead(planted, reader, company="Oil" if number % 2 else "Lamps")
     other = planted.person()
     lead(planted, other)
-    # Last of them all without its star: the lowest rated.
+    # The lowest rated, so last of them all without its star.
     starred = lead(planted, reader, company="Lamps", score=1)
     star(planted, reader, starred)
     everyone = {*planted.postings[:103], starred}

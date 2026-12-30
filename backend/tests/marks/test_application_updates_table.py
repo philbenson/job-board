@@ -7,7 +7,6 @@ from table_rows import new_person, new_posting
 
 
 def application(connection: Connection) -> int:
-    """A mark that says a person applied for a job."""
     person = new_person(connection)
     posting = new_posting(connection)
     mark: int = connection.execute(

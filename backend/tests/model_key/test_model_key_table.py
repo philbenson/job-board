@@ -53,7 +53,8 @@ def test_no_unique_index_but_the_one_a_save_answers_for_can_refuse_a_second_key(
 ) -> None:
     """A save names the constraint on the person alone: another would raise from its write.
 
-    A unique constraint has an index of its name, and an index may be unique with no constraint.
+    Indexes are read, since a unique constraint has one of its name, and an index may be unique with
+    no constraint.
     """
     unique = text(
         "SELECT indexrelid::regclass::text FROM pg_index "

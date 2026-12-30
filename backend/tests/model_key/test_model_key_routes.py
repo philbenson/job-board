@@ -76,7 +76,7 @@ def fake_key() -> str:
 
 @dataclass
 class FakeChecker:
-    """Stands in for the key's provider: answers as told and keeps the keys it was asked about."""
+    """Stands in for the key's provider, and keeps the keys it was asked about."""
 
     outcome: CheckOutcome = "accepted"
     asked: list[str] = field(default_factory=list)
@@ -111,8 +111,8 @@ async def service_for(database_url: str) -> AsyncIterator[Service]:
     sessions: list[AsyncSession] = []
 
     async def recorded_session(request: Request) -> AsyncIterator[AsyncSession]:
-        # The session get_session gives, opened here rather than by iterating
-        # get_session, which would leave its session open when a route refuses.
+        # What get_session gives, opened here: to iterate over get_session would leave its session
+        # open when a route refuses.
         async with request.app.state.sessionmaker() as session:
             sessions.append(session)
             yield session
@@ -141,7 +141,6 @@ def save(key: str, provider: str = "anthropic") -> dict[str, Any]:
 
 
 def stored_rows(database_url: str, headers: dict[str, str]) -> list[Any]:
-    """The model key rows of the person whose session token is in these headers."""
     token = headers["Authorization"].removeprefix("Bearer ")
     user = jwt.decode(token, options={"verify_signature": False})["sub"]
     engine = create_engine(database_url)
@@ -189,7 +188,7 @@ async def test_saves_a_checked_key_sealed_to_its_owner_and_shows_only_its_last_f
     assert saved.json()["usable"] is True
     assert saved.json()["last_four"] == key[-4:]
     assert datetime.fromisoformat(saved.json()["checked_at"]).tzinfo is not None
-    assert service.checker.asked == [key]  # checked without its surrounding whitespace
+    assert service.checker.asked == [key]  # without its surrounding whitespace
 
     (row,) = stored_rows(migrated_database_url, person)
     assert key.encode() not in row.sealed_key
@@ -220,7 +219,7 @@ async def test_reads_a_key_sealed_under_another_service_key_as_unusable(
 
 
 def fail_the_key(database_url: str, person_id: int, failure: str) -> None:
-    """Record a failure on the key, as a request on it does when its provider refuses it."""
+    """Records a failure on the key, as a request on it does when its provider refuses it."""
     engine = create_engine(database_url)
     with engine.begin() as connection:
         connection.execute(
@@ -333,7 +332,9 @@ async def a_save_held_at_its_write(
 async def test_a_save_takes_the_place_of_a_key_of_any_provider_saved_at_the_same_instant(
     provider: str, service: Service, migrated_database_url: str
 ) -> None:
-    """Two pages of one person, or a build that a deploy is replacing beside the one after it."""
+    """As from two pages of one person, or from a build that a deploy is replacing and the one after
+    it.
+    """
     person = new_person()
     key = fake_key()
     async with a_save_held_at_its_write(
@@ -386,7 +387,7 @@ async def test_removes_a_saved_key_and_answers_alike_when_there_is_none(
 async def test_a_key_being_checked_is_never_saved_after_a_removal_said_it_was_done(
     service: Service, migrated_database_url: str
 ) -> None:
-    """The page was loaded again, or is open twice, while the provider was slow to answer."""
+    """As when the page is loaded again, or open twice, while the provider is slow to answer."""
     person, other = new_person(), new_person()
     earlier, checked = fake_key(), fake_key()
     await service.client.put("/model-key", headers=person, json=save(earlier))
@@ -638,7 +639,7 @@ async def test_refuses_a_second_check_while_the_first_runs(service: Service) -> 
     service.checker.hold.set()  # the first check ends whatever the second did
     second = await second_sent
 
-    assert answered == {second_sent}  # answered while the first check still ran
+    assert answered == {second_sent}  # while the first check still ran
     assert second.status_code == 429
     assert second.json() == {"detail": CHECK_RUNNING, "reason": "check-running"}
     assert (await first).status_code == 200
@@ -732,8 +733,8 @@ def broken_bodies(key: str) -> list[Any]:
 
 
 def unreadable_bodies(key: str) -> list[tuple[bytes, str]]:
-    """Bodies that FastAPI cannot read as a JSON object, one broken off and one sent as
-    plain text, each carrying the key, with their content type.
+    """Bodies that FastAPI cannot read as a JSON object, one broken off and one sent as plain text,
+    each carrying the key, with their content type.
     """
     whole = f'{{"provider":"anthropic","key":"{key}"}}'.encode()
     return [(whole[:-1], "application/json"), (whole, "text/plain")]

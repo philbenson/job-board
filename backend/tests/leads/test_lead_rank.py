@@ -1,8 +1,7 @@
 """The rank of a lead, each case worked by hand and run through the query.
 
-One person's lead is planted for each case, and the rank is read back as the
-statement computes it, before it is rounded for showing. Weights of 1 and 0
-single out one part; every amount, city and company here is invented.
+The rank is read back as the statement computes it, before it is rounded for showing. Weights of 1
+and 0 single out one part. Every amount, city and company here is invented.
 """
 
 import json
@@ -30,7 +29,7 @@ PLACE = LeadWeights(fit=0, newness=0, pay=0, place=1)
 
 @dataclass(frozen=True)
 class Posted:
-    """The posting and its rating: what a case says, the rest unremarkable."""
+    """What a case says of a posting and its rating, the rest unremarkable."""
 
     score: int = 3
     fit: int | None = 50
@@ -46,15 +45,13 @@ class Posted:
 
 @dataclass(frozen=True)
 class Asker:
-    """The person's own answers, none by default."""
-
     pay: Pay | None = None
     places: Places | None = None
     weights: LeadWeights = field(default_factory=lambda: DEFAULT_WEIGHTS)
 
 
 def read(posted: Posted, places: Places | None) -> PlacesRead | None:
-    """The answer about places as the route reads it, against this one posting."""
+    """As the route reads the answer about places, against this one posting."""
     if places is None:
         return None
     locations = [posted.location] if posted.location is not None else []
@@ -256,8 +253,8 @@ def test_a_company_to_move_for_is_known_by_the_table_the_search_is_held_to(
     [
         ("remote", None, "100"),
         ("remote", "on-site", "100"),
-        ("on-site", "remote", "55"),  # 0.8 less five days
-        ("hybrid", "on-site", "65"),  # 0.8 less three
+        ("on-site", "remote", "55"),  # less five days
+        ("hybrid", "on-site", "65"),  # less three
         ("hybrid", None, "65"),
         ("on-site", None, "55"),
         (None, "remote", "100"),
@@ -281,7 +278,6 @@ def test_the_job_boards_own_workplace_wins_over_the_ratings(
         ("Port  Example, OH", "Port Example", True),
         ("St. Example, OH", "St. Example", True),
         ("Élan-sur-Mer", "Élan-sur-Mer", True),
-        # Whole words: a city inside another word is not named.
         ("Fairviewtown, OH", "Fairview", False),
         ("New Fairview1", "Fairview", False),
         # The city is text, never a pattern.
@@ -292,8 +288,8 @@ def test_the_job_boards_own_workplace_wins_over_the_ratings(
         ("Lakeside", "(", False),
         ("Lakeside", "\\w+", False),
         ("Lakeside (East)", "(East)", True),
-        # What judging a town the list lacks by its name misses, kept here so
-        # that a change shows itself.
+        # What is missed by judging a town the list lacks by its name, kept here so that a change
+        # shows itself.
         ("New Fairview, OH", "Fairview", True),  # another city, counted as near
         ("Fairvw, OH", "Fairview", False),  # the same city, spelled short
     ],

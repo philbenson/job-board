@@ -7,7 +7,6 @@ from table_rows import new_person, new_posting
 
 
 def add(connection: Connection) -> tuple[int, int]:
-    """A person and a posting."""
     person = new_person(connection)
     posting = new_posting(connection)
     return person, posting

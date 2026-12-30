@@ -34,7 +34,6 @@ async def leads_for(planted: Planted, reader: Reader) -> dict[str, Any]:
 
 
 def answered_places(*cities: str, moving_for: tuple[str, ...] = ()) -> dict[str, Any]:
-    """A profile that answers the question about places alone."""
     return {
         "places": {
             "remote_ok": True,
@@ -150,12 +149,11 @@ async def test_orders_by_rank_then_score_then_newest_published_then_newest_seen_
     planted: Planted,
 ) -> None:
     reader = planted.person()
-    # A future date earns the same newness as today's, so with nothing else to
-    # tell them apart these dated postings tie on rank whenever the test runs.
+    # A future date earns the same newness as today's, so with nothing else to tell them apart these
+    # dated postings tie on rank whenever the test runs.
     today = datetime.now(UTC) + timedelta(days=1)
-    # Planted out of order, so the answer's order cannot be the order of
-    # insertion, and each one seen later has the lower id, so only the time
-    # seen can put it first.
+    # Planted out of order, so the answer's order cannot be that of insertion. Each one seen later
+    # has the lower id, so only the time seen can put it first.
     undated_seen_later = planted.posting(published=None, seen=LATER)
     seen_later = planted.posting(published=today, seen=LATER)
     least_fit = planted.posting(published=today + timedelta(days=9))
@@ -270,7 +268,7 @@ async def test_others_are_answered_while_a_persons_leads_are_read(
 
     def slow(*values: Any) -> Any:
         reading.set()
-        in_time.append(answered.wait(timeout=5))  # on the service's own loop, nothing sets it
+        in_time.append(answered.wait(timeout=5))  # on the service's own loop, nothing would set it
         return read(*values)
 
     monkeypatch.setattr(listing, reads, slow)
@@ -396,9 +394,8 @@ async def test_lists_the_leads_of_someone_whose_profile_cannot_be_read(
 
 @pytest.mark.parametrize("sort", ["best", "newest", "pay"])
 def test_breaks_every_remaining_tie_by_the_highest_posting_id(sort: Sort) -> None:
-    # Read from the statement, not from an answer: at these sizes PostgreSQL
-    # may happen to list ties by id anyway, so no planted rows could show the
-    # key missing every time.
+    # Read from the statement, not from an answer: at these sizes PostgreSQL may happen to list ties
+    # by id anyway, so no planted rows could show the key missing every time.
     rank = lead_rank(DEFAULT_WEIGHTS, pay=None, places=None, now=START)
     statement = leads_statement(
         1, rank, LeadSearch(sort=sort), places=None, companies=None, now=START

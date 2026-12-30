@@ -66,7 +66,7 @@ def planted(migrated_database_url: str) -> Iterator[Planted]:
 
 @dataclass
 class Listed:
-    """What the lists say of one kind; of the others, planted by no test here, they say no."""
+    """What the lists say of one kind. Of the others, planted by no test here, they say no."""
 
     kind: WritingKind
 
