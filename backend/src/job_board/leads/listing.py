@@ -44,9 +44,9 @@ from job_board.job_search.places import FoundPlaces, found_for
 from job_board.leads.rank import WORKPLACE, PlacesRead, lead_rank, places_read
 from job_board.leads.search_request import LeadSearch, companies_named, conditions, order
 from job_board.leads.weights import weights_of
-from job_board.models import Posting, PostingForm, ProfileRow, Score
+from job_board.models import Posting, PostingForm, Score
 from job_board.postings.duplicates import leads_of, rating_read, stars_of_job
-from job_board.profiles.profile import Profile, stored_profile
+from job_board.profiles.profile import Profile, profile_of
 from job_board.profiles.sections import Places
 from job_board.table_codes import Workplace
 from job_board.tailoring.listed import has_resume
@@ -229,15 +229,10 @@ def leads_statement(
     return select(found).order_by(*together, standing).offset(search.offset).limit(limit)
 
 
-async def _profile_of(session: AsyncSession, person_id: int) -> Profile:
+async def _readable_profile(session: AsyncSession, person_id: int) -> Profile:
     """The person's profile, or an empty one when there is none or it cannot be read."""
-    document = await session.scalar(
-        select(ProfileRow.document).where(ProfileRow.person_id == person_id)
-    )
-    if document is None:
-        return Profile()
     try:
-        return stored_profile(document)
+        return await profile_of(session, person_id)
     except ValidationError:
         # The leads are still theirs to read. The error would quote the
         # document, so this names the person alone.
@@ -267,7 +262,7 @@ async def _rank_for(
     session: AsyncSession, person_id: int, named: Select[str | None, str], now: datetime
 ) -> ColumnElement[Decimal]:
     """The rank, by the person's weights and profile now, of the postings ``named`` is read from."""
-    profile = await _profile_of(session, person_id)
+    profile = await _readable_profile(session, person_id)
     weights = await weights_of(session, person_id)
     places = await _places_of(session, profile.places, named)
     return lead_rank(weights, pay=profile.pay, places=places, now=now)
