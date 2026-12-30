@@ -11,7 +11,7 @@ from sqlalchemy import ColumnElement, or_
 from job_board.duplicates import writings_of_job
 from job_board.model_runs.unfinished import being_made
 from job_board.models import LeadWriting, Posting
-from job_board.writing_kinds import WritingKind
+from job_board.table_codes import WritingKind
 
 
 def has_writing(person_id: int, kind: WritingKind, stale_after: timedelta) -> ColumnElement[bool]:

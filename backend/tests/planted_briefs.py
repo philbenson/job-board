@@ -12,7 +12,7 @@ from pydantic import Field
 from scripted_model import Hold, ScriptedModel
 from table_rows import run
 
-from job_board.writing_kinds import WritingKind
+from job_board.table_codes import WritingKind
 
 RESUME = "Mara Quill\nWrote Go at Quillfeather for six years.\nLed a team of eight."
 PROFILE: dict[str, Any] = {

@@ -39,6 +39,8 @@ from job_board.links.addresses import Source
 from job_board.resumes.text_rules import ReadState
 from job_board.table_codes import (
     INTERVIEW_FAILURES,
+    PURPOSES,
+    WRITING_KINDS,
     DropKind,
     KeyFailure,
     MarkKind,
@@ -48,8 +50,6 @@ from job_board.table_codes import (
     Workplace,
     is_one_of,
 )
-from job_board.usage.purposes import PURPOSES
-from job_board.writing_kinds import WRITING_KINDS
 
 # Constraint names are derived, not left to the database, so a migration can
 # name the constraint it drops and every database gets the same names. A
@@ -768,7 +768,7 @@ class LeadWriting(Base):
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
     person_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("people.id", ondelete="CASCADE"))
     posting_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("postings.id"))
-    kind: Mapped[str] = mapped_column(Text)  # one of writing_kinds'
+    kind: Mapped[str] = mapped_column(Text)  # one of ``WRITING_KINDS``
     asked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     failure: Mapped[str | None] = mapped_column(Text)  # one of ``INTERVIEW_FAILURES``

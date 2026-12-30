@@ -61,7 +61,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from job_board.models import ModelUsage
 from job_board.person_row import says_person_is_gone
 from job_board.providers.provider import Provider, TokenCounts
-from job_board.usage.purposes import Purpose
+from job_board.table_codes import Purpose
 
 logger = logging.getLogger(__name__)
 

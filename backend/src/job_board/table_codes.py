@@ -77,6 +77,14 @@ Stage = Literal[
     "no-response",
 ]
 
+# What a person's key is used for.
+Purpose = Literal["scoring", "interview", "questions", "briefs", "resumes"]
+PURPOSES: tuple[Purpose, ...] = get_args(Purpose)
+
+# What a model can write about one lead.
+WritingKind = Literal["brief", "resume"]
+WRITING_KINDS: tuple[WritingKind, ...] = get_args(WritingKind)
+
 # What dropped a posting: a word on the person's own list, a level below the
 # one they want, or a programming language they do not have.
 type DropKind = Literal["word", "level", "language"]

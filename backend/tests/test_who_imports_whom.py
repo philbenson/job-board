@@ -30,14 +30,13 @@ type Lists = tuple[Order, Order, Parts, Ties, Parts, Parts]
 GROUND: Order = {
     "__init__": [],
     "table_codes": [],
-    "writing_kinds": [],
     "text": [],
     "company_names": [],
     "settings": [],
     "logging_setup": [],
     "process_memory": [],
     "database": [],
-    "models": ["company_names", "table_codes", "writing_kinds"],
+    "models": ["company_names", "table_codes"],
     "person_row": ["models"],
 }
 SHARED: Order = {
@@ -64,15 +63,8 @@ SHARED: Order = {
         "table_codes",
         "text",
     ],
-    "usage": ["database", "models", "person_row", "providers"],
-    "writings": [
-        "duplicates",
-        "models",
-        "model_runs",
-        "person_row",
-        "table_codes",
-        "writing_kinds",
-    ],
+    "usage": ["database", "models", "person_row", "providers", "table_codes"],
+    "writings": ["duplicates", "models", "model_runs", "person_row", "table_codes"],
 }
 FEATURES: Parts = [
     "briefs",
@@ -168,7 +160,6 @@ STILL_TO_GO: Mapping[str, Collection[str]] = {
     "models": [
         "links.addresses",
         "resumes.text_rules",
-        "usage.purposes",
     ],
     "questions.answer": ["leads"],
     "questions.asking": ["leads"],

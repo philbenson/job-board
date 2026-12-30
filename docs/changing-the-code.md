@@ -82,7 +82,7 @@ These rules hold for every provider:
 
 A brief is one kind, a tailored resume the other.
 
-1. **Its name** in `WritingKind` in `writing_kinds.py`. The table's check is made from it, so it needs a migration, and the test that compares the tables with the migrations fails until there is one.
+1. **Its name** in `WritingKind` in `table_codes.py`. The table's check is made from it, so it needs a migration, and the test that compares the tables with the migrations fails until there is one.
 2. **Its package**, with a `Writing` that holds its limits, as `briefs/asking.py` does, its run, and its routes, included in `app.py`.
 3. **Its `listed.py`**, which `leads.py` and `marks/reading.py` ask whether a job has one.
 4. **Its lines in the test of [who imports whom](#where-a-new-module-goes)**: the package in `FEATURES`, and in `TIES` that `leads` and `marks` import it. Some of what `briefs` imports breaks the rules today. So do `usage/estimates.py`, which adds up what every feature costs, and `model_key/providers_route.py`, which gives their daily limits. The lines of the new kind go beside those of `briefs` on that test's `STILL_TO_GO`.
@@ -174,7 +174,7 @@ Title families, the titles that count as near one another, are in `searches/titl
 
 ## Adding a purpose of usage
 
-1. **Its name** in `Purpose` in `usage/purposes.py`, with a migration, since the table's check is made from it.
+1. **Its name** in `Purpose` in `table_codes.py`, with a migration, since the table's check is made from it.
 2. **The request** goes inside `counted(...)`, before anything reads its reply.
 3. **The module that asks**, in `COUNTED_BY` in `tests/test_usage_counting.py`, with the one that counts it. The test fails until it is there, but it looks at whole files. A second, uncounted request in a module already named passes it.
 4. **The web app's words for it**, in `frontend/src/api/usage.ts` and `UsagePanel.tsx`. The type check asks for them.
