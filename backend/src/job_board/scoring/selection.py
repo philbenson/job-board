@@ -2,17 +2,12 @@
 
 One fits when it is inside their search and their checks keep it.
 
-A posting outside their search, by its title or its place, is counted and not
-recorded: that is most of every board.
-
 Invariant: called under the person's scoring lock, in one transaction, so two
 selections never write one person's drops at once.
 
-Invariant: a posting the person pasted the link of is put to neither the search
-nor the checks, so nothing about its title or place keeps it out, and it is in
-no count of what is outside. It must still be left to rate, and it takes a
-place in the batch like any other. Its twins on other boards are out of this
-batch, with no row and no count, and read its rating afterwards.
+Invariant: a posting the person pasted the link of must still be left to rate,
+and it takes a place in the batch like any other. Its twins on other boards are
+out of this batch, with no row and no count.
 
 Invariant: afterwards the person's rows in ``dropped_postings`` are exactly the
 postings still to be rated, inside their search, that the checks drop, one to a
@@ -27,44 +22,26 @@ Invariant: a job is picked once, by the first board whose posting is inside the
 search and kept by the checks. So both come before the choice of a board, never
 after.
 
-What it costs: every open title still to be rated is read on each run, and put
-to the search and then the checks, so that the record is whole and a change to
-the rules shows on the next one. For 10,000 open postings, none yet rated, that
-is under two megabytes read, and half a second for a person with two titles and
-one office. For a full profile it is three quarters of a second: 40 titles, 20
-offices, 20 companies to move for, 100 skills and 50 words ruled out. Most of it
-is the search's reading of titles and places. Measured on a laptop, with the
-planner's statistics gathered and without. Descriptions, the bulk of a posting,
-are read for the postings chosen alone.
+Descriptions, the bulk of a posting, are read for the postings chosen alone.
 """
 
 from collections import Counter
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 from sqlalchemy import BigInteger, any_, delete, literal, select
 from sqlalchemy.dialects.postgresql import ARRAY, insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from job_board.job_search.search import Outside, search_for
+from job_board.job_search.search import Outside
 from job_board.models import DroppedPosting
 from job_board.postings.duplicates import one_board_each
-from job_board.postings.head import PostingHead
 from job_board.postings.left_to_rate import left_to_rate
 from job_board.postings.reading import ChosenPosting, whole_postings
 from job_board.profiles import Profile
-from job_board.title_filters.checks import (
-    Check,
-    Drop,
-    Seeker,
-    by_language,
-    by_level,
-    by_own_words,
-)
+from job_board.title_filters.checks import Drop
 from job_board.title_filters.own_words import stored_words
-
-# Every check, in the order they are asked; the first to drop a posting names why.
-CHECKS: tuple[Callable[[Seeker], Check], ...] = (by_own_words, by_level, by_language)
+from job_board.title_filters.search_and_checks import judged
 
 
 @dataclass(frozen=True)
@@ -73,55 +50,6 @@ class Selection:
 
     postings: Sequence[ChosenPosting]
     outside: Counter[Outside]
-
-
-@dataclass(frozen=True)
-class Judged[Head: PostingHead]:
-    """The postings to rate, before a board is picked for each job, and what keeps the rest out."""
-
-    pasted: list[Head]
-    kept: list[Head]
-    outside: Counter[Outside]
-    drops: dict[int, Drop]
-
-
-def drops_among(seeker: Seeker, postings: Iterable[PostingHead]) -> dict[int, Drop]:
-    """Each dropped posting's id, with the first reason to drop it."""
-    checks = [make(seeker) for make in CHECKS]
-    drops: dict[int, Drop] = {}
-    for posting in postings:
-        for check in checks:
-            drop = check(posting)
-            if drop is not None:
-                drops[posting.id] = drop
-                break
-    return drops
-
-
-def within_search[Head: PostingHead](
-    profile: Profile, postings: Iterable[Head]
-) -> tuple[list[Head], Counter[Outside]]:
-    """The postings the person's titles and places reach, and how many each left outside."""
-    search = search_for(profile)
-    inside: list[Head] = []
-    outside: Counter[Outside] = Counter()
-    for posting in postings:
-        reason = search.outside(posting.title, posting.company, posting.place, posting.workplace)
-        if reason is None:
-            inside.append(posting)
-        else:
-            outside[reason] += 1
-    return inside, outside
-
-
-def judged[Head: PostingHead](
-    profile: Profile, own_words: tuple[str, ...], *, pasted: Iterable[Head], others: Iterable[Head]
-) -> Judged[Head]:
-    """Puts ``others`` to the person's search and then their checks, and ``pasted`` to neither."""
-    inside, outside = within_search(profile, others)
-    drops = drops_among(Seeker(profile, own_words), inside)
-    kept = [head for head in inside if head.id not in drops]
-    return Judged(list(pasted), kept, outside, drops)
 
 
 async def _record(session: AsyncSession, person_id: int, drops: dict[int, Drop]) -> None:

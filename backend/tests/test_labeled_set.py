@@ -18,8 +18,8 @@ from job_board.evaluation.ratings.labeled_set import (
 from job_board.evaluation.ratings.runs import Plan
 from job_board.postings.head import PostingHead
 from job_board.postings.reading import text_to_rate
-from job_board.scoring.selection import drops_among
 from job_board.title_filters.checks import Drop, Seeker
+from job_board.title_filters.search_and_checks import drops_among
 
 REPOSITORY = Path(__file__).resolve().parents[2]
 

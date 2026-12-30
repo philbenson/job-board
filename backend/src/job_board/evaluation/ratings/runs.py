@@ -30,7 +30,7 @@ from job_board.postings.reading import text_to_rate
 from job_board.scoring.graph import NoRating, rate
 from job_board.scoring.model import Rating, RatingModel
 from job_board.scoring.profile_text import profile_text
-from job_board.scoring.selection import judged
+from job_board.title_filters.search_and_checks import judged
 
 # One failure may pass; this many together will not, and each could take the whole timeout.
 FAILURES_IN_A_ROW = 3

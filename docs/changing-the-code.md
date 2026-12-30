@@ -213,7 +213,7 @@ An estimate comes from the service's own limits and texts, and replies of an ass
 
 Measure a change to a check, to a list of words or to how a title is read, which is in `titles/`, with `tests/invented_titles.txt`. It holds made-up titles, each with what the rules of five made-up people should say of it, and a test fails for each title judged otherwise.
 
-1. **The check**, a function in `title_filters/checks.py` that takes a `Seeker` and returns a `Check`, and its place in `CHECKS` in `scoring/selection.py`. The checks are asked in that order, and the first to drop a posting gives the reason that the person reads.
+1. **The check**, a function in `title_filters/checks.py` that takes a `Seeker` and returns a `Check`, and its place in `CHECKS` in `title_filters/search_and_checks.py`. The checks are asked in that order, and the first to drop a posting gives the reason that the person reads.
 2. **Its name** in `DropKind` in `table_codes.py`, with a migration, since the table's check is made from it. `tests/test_schema_catalog.py` fails until there is one.
 3. **The two sentences in the code that list the kinds**: the comment above `DropKind`, and the description of `kind` in `title_filters/routes.py`. Nothing notices when they are out of date.
 4. **What is written from it again**: the [API description](../backend/README.md#the-api-description), which a test compares with the app, and the types made from it.

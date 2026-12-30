@@ -30,11 +30,11 @@ from job_board.postings.duplicates import shown_among
 from job_board.postings.head import PostingHead
 from job_board.postings.left_to_rate import left_to_rate
 from job_board.profiles import read_profile
-from job_board.scoring.selection import drops_among, within_search
 from job_board.table_codes import DropKind
 from job_board.title_filters.checks import Drop, Seeker
 from job_board.title_filters.own_words import FilterWords, save_words, stored_words
 from job_board.title_filters.preview_turns import PreviewBusy, PreviewTurns
+from job_board.title_filters.search_and_checks import drops_among, within_search
 from job_board.web.recognized_refusals import CHECKING_BUSY, TitleCheckBusy
 from job_board.web.request_state import get_session
 from job_board.web.signed_in_person import SIGN_IN_REQUIRED, current_person

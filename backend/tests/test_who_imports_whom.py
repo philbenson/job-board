@@ -155,7 +155,8 @@ STILL_TO_GO: Mapping[str, Collection[str]] = {
     "scoring.profile_text": ["profiles"],
     "scoring.selection": ["profiles"],
     "title_filters.checks": ["profiles"],
-    "title_filters.routes": ["profiles", "scoring.selection"],
+    "title_filters.routes": ["profiles"],
+    "title_filters.search_and_checks": ["profiles"],
     "usage.estimates": [
         "briefs.draft",
         "briefs.model",
