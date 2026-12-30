@@ -30,7 +30,7 @@ class ProvidersPage(BaseModel):
 
 
 class LikelyCosts(BaseModel):
-    """What each is likely to be billed to a person's key: see ``usage.estimates``."""
+    """What each is likely to be billed to a person's key."""
 
     hundred_ratings: Cents
     interview: Cents
