@@ -135,7 +135,7 @@ Work under way when a person goes ends quietly. The interview's run ends as one 
 4. **Its lines** in `profiles/profile_text.py`. A rating reads that text alone.
 5. **Its longest text**, in `LONGEST_PROFILE_CHARACTERS` in `usage/estimates.py`.
 6. **The web app**: its reading in `frontend/src/api/profile.ts`, its heading in `frontend/src/components/wording/sectionHeadings.ts`, and its part in `frontend/src/components/profile/ProfilePanel.tsx`.
-7. **An answer that gives it**, and what should be saved from that answer, for one of the made-up people in `evaluation/people/`. An interview is measured only on the sections that they give.
+7. **An answer that gives it**, and what should be saved from that answer, for the made-up engineer in `evaluation/people/back_end_engineer.py`, who answers every section. The interviewer is measured only on what the made-up people give.
 8. **The number of sections**, in `INSTRUCTIONS` in `interview/prompt.py` and in [what the job board does](what-it-does.md#the-profile), whose table gets a row for it.
 9. **What is written from it again**: the [API description](../backend/README.md#the-api-description) with the types made from it, and [what each provider is sent](#adding-a-model-provider) (step 5 there).
 
