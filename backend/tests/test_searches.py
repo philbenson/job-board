@@ -3,6 +3,7 @@
 import random
 
 import pytest
+import search_examples
 from pydantic import ValidationError
 from search_examples import EXAMPLES, Example, Posting
 
@@ -42,6 +43,15 @@ def test_reaches_the_postings_each_made_up_person_wants(
     example: Example, posting: Posting, reason: Outside | None
 ) -> None:
     assert outside(stored_profile(example.document), *posting) == reason
+
+
+def test_every_made_up_person_is_among_those_whose_postings_are_checked() -> None:
+    left_out = [
+        name
+        for name, value in vars(search_examples).items()
+        if isinstance(value, Example) and value not in EXAMPLES.values()
+    ]
+    assert left_out == []
 
 
 @pytest.mark.parametrize(
