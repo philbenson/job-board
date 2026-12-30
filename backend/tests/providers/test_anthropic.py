@@ -5,10 +5,11 @@ What every provider has to do the same is in ``test_every_provider.py``.
 
 import secrets
 
+import anthropic
 import httpx2
 import pytest
 from canned_anthropic import message
-from canned_server import canned_server
+from canned_server import Reply, canned_server
 from recorded_checks import MODEL as ENTRY
 from recorded_checks import Recorder, run_check
 from with_anthropic import anthropic_interviewer
@@ -76,3 +77,14 @@ async def test_what_the_environment_names_changes_nothing_of_a_request(
         received.headers.pop("host")  # each server has a port of its own
         sent.append(received)
     assert sent[0] == sent[1]
+
+
+async def test_a_redirect_is_not_followed_by_the_client_that_blocks_either() -> None:
+    """LangChain's model has two clients, and the service asks through the one that does not."""
+    with canned_server(message("Go on.")) as elsewhere:
+        moved = Reply(307, {}, {"Location": f"{elsewhere.url}/anywhere"})
+        with canned_server(moved) as server:
+            async with anthropic_interviewer("an invented key", base_url=server.url) as chat:
+                with pytest.raises(anthropic.APIStatusError):
+                    chat.invoke("Go on.")
+    assert (len(server.received), len(elsewhere.received)) == (1, 0)

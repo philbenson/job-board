@@ -1,13 +1,10 @@
 """Anthropic: all that is its own but the class of its chat model, in ``anthropic_chat``.
 
 Invariant: the key goes only to Anthropic's API, as the request's only
-credential. The address is set here over anything the environment says. A chat
-model is given the key only as ``api_key``, which LangChain keeps as a secret:
-out of the model's repr and its serialized form, which every callback is
-handed.
-
-Its client follows a redirect, unlike the other providers' as they are made here. To
-another address the key does not go along, but what the model was sent does.
+credential. The address is set here over anything the environment says, and no
+redirect from it is followed. A chat model is given the key only as ``api_key``,
+which LangChain keeps as a secret: out of the model's repr and its serialized
+form, which every callback is handed.
 """
 
 from collections.abc import Mapping, Sequence
@@ -134,7 +131,8 @@ async def _confirm_key(key: str, http_client: httpx2.AsyncClient | None) -> None
         timeout=CHECK_TIMEOUT_SECONDS,
         max_retries=CHECK_RETRIES,
         default_headers=_only_this_key(key),
-        http_client=http_client,
+        http_client=http_client
+        or anthropic.DefaultAsyncHttpxClient(timeout=CHECK_TIMEOUT_SECONDS, follow_redirects=False),
     ) as client:
         await client.models.retrieve(MODEL)
 
