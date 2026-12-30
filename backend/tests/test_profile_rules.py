@@ -4,7 +4,7 @@ from typing import Any
 import pytest
 from pydantic_core import PydanticCustomError
 
-from job_board.profile_rules import checked_text, distinct_and_capped, fold, sent_limit
+from job_board.text.short_text import checked_text, distinct_and_capped, fold, sent_limit
 
 
 def broken_rule(check: Callable[[Any], Any], sent: Any) -> tuple[str, str]:

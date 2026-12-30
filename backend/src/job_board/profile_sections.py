@@ -20,12 +20,12 @@ from typing import Annotated, Literal, get_args
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, ValidationInfo, field_validator
 from pydantic_core import PydanticCustomError
 
-from job_board.profile_rules import (
+from job_board.text.length_limits import LONGEST_TAKEN, Published, list_up_to
+from job_board.text.short_text import (
     checked_text,
     fold,
     sent_limit,
 )
-from job_board.published_lengths import LONGEST_TAKEN, Published, list_up_to
 
 # The validation context of a stored document, which tells the check of a text that nobody
 # is there to mend it: one it refused would make the whole profile unreadable.

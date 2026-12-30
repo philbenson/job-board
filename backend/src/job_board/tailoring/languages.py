@@ -7,7 +7,6 @@ is held to its own words like the rest.
 
 from collections.abc import Sequence
 
-from job_board.plain_words import plain
 from job_board.tailoring.word_lists import (
     ENGLISH_WORDS,
     SAID_ANYWHERE,
@@ -17,6 +16,7 @@ from job_board.tailoring.word_lists import (
     may_open_a_line,
 )
 from job_board.tailoring.wording import words_of
+from job_board.text.plain_words import plain
 
 # About one in four of the words in small letters of an English resume is an "and", an "of" or
 # another such. Other languages have a few that look like one, as Polish has "to".

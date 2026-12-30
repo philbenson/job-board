@@ -19,8 +19,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.marks.saving import take_turn
 from job_board.models import ApplicationUpdate, LeadMark
-from job_board.published_lengths import text_up_to
 from job_board.table_codes import Stage
+from job_board.text.length_limits import text_up_to
 
 MAX_NOTE_LENGTH = 500  # who it was with and what is next, not a diary
 MAX_UPDATES = 50  # far past any hiring process, and a page of marks carries them all

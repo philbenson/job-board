@@ -23,12 +23,12 @@ from job_board.on_request.runs import ChatModelFactory, RunServices
 from job_board.on_request.services import services_with
 from job_board.people import SIGN_IN_REQUIRED, Refused, current_person
 from job_board.providers.named import ANY_NAME
-from job_board.published_lengths import LONGEST_TAKEN, Published
 from job_board.questions.asking import Questions, questions_of, take_question
 from job_board.questions.limits import MAX_QUESTION_LENGTH, QUESTIONS_A_DAY
 from job_board.questions.runs import answer_question
 from job_board.questions.tools import LARGEST_ID
 from job_board.resumes.text_routes import TextRefused
+from job_board.text.length_limits import LONGEST_TAKEN, Published
 from job_board.told_apart import LeadNotThere
 
 NO_WORKING_KEY = f"A question needs a working {ANY_NAME} key saved first."

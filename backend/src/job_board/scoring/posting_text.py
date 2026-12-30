@@ -30,7 +30,7 @@ times not the company's at all.
 """
 
 from job_board.scoring.shown_words import shown_words
-from job_board.unseen_characters import as_seen
+from job_board.text.unseen_characters import as_seen
 
 # What is kept of a long description: its substance, at a bounded cost.
 KEPT_FROM_THE_START = 4500

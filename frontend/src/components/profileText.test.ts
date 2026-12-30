@@ -4,7 +4,7 @@ import { composed } from './profileText.ts'
 
 // Read as the test runs, never imported: the container image type-checks this
 // folder without the backend's beside it.
-const path = `${import.meta.dirname}/../../../backend/src/job_board/unseen_characters.py`
+const path = `${import.meta.dirname}/../../../backend/src/job_board/text/unseen_characters.py`
 const ranges = /_RANGES = \(([\s\S]*?)\n\)/.exec(readFileSync(path, 'utf8'))?.[1] ?? ''
 const unseen = [...ranges.matchAll(/\(0x([0-9A-F]+), 0x([0-9A-F]+)\)/g)].map(
   ([, first, last]) => [Number.parseInt(first, 16), Number.parseInt(last, 16)] as const,

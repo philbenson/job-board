@@ -13,9 +13,9 @@ from collections.abc import Iterator
 from decimal import Decimal
 from typing import NamedTuple
 
-from job_board.plain_words import plain
 from job_board.tailoring.word_lists import SAID_ANYWHERE, separate
 from job_board.tailoring.wording import stem, stretches
+from job_board.text.plain_words import plain
 
 NOW = "now"
 

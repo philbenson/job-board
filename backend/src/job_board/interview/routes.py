@@ -49,9 +49,9 @@ from job_board.on_request.runs import ChatModelFactory
 from job_board.people import SIGN_IN_REQUIRED, Refused, current_person, get_settings
 from job_board.profiles import profile_of
 from job_board.providers.named import ANY_NAME
-from job_board.published_lengths import LONGEST_TAKEN, Published
 from job_board.resumes.text_routes import TextRefused
 from job_board.settings import Settings
+from job_board.text.length_limits import LONGEST_TAKEN, Published
 
 NO_INTERVIEW = "No interview started."
 ALREADY_STARTED = "Your interview has already started."

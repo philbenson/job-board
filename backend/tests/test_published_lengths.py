@@ -5,8 +5,8 @@ from typing import Annotated, Any
 import pytest
 from pydantic import BaseModel, Field, TypeAdapter, ValidationError
 
-from job_board.profile_rules import fold
-from job_board.published_lengths import LONGEST_TAKEN, MOST_TAKEN, list_up_to, text_up_to
+from job_board.text.length_limits import LONGEST_TAKEN, MOST_TAKEN, list_up_to, text_up_to
+from job_board.text.short_text import fold
 from job_board.tool_calls import input_schema
 
 Word = Annotated[str, text_up_to("a word", 5)]

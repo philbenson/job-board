@@ -11,12 +11,14 @@ the words "experience with Go", and "I excel at" holds "Excel". The page shows t
 beside what is made of them, and the person judges.
 
 A fit that is refused was paid for, so what only the laying out of a page changes is no
-difference (see ``job_board.plain_words``).
+difference (see ``job_board.text.plain_words``).
 """
 
 from typing import Literal
 
-from job_board.plain_words import (
+from job_board.profiles import Profile
+from job_board.scoring.profile_text import profile_text
+from job_board.text.plain_words import (
     holds,
     holds_over_breaks,
     in_a_word,
@@ -25,8 +27,6 @@ from job_board.plain_words import (
     plain,
     with_breaks_marked,
 )
-from job_board.profiles import Profile
-from job_board.scoring.profile_text import profile_text
 
 Source = Literal["resume", "profile"]
 

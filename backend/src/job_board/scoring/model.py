@@ -26,11 +26,11 @@ from pydantic import (
     model_validator,
 )
 
-from job_board.profile_rules import DIRECTION_CONTROLS
 from job_board.profile_sections import MAX_PAY_USD, Pay
 from job_board.providers.provider import ChatLimits, Effort, Provider
 from job_board.table_codes import Workplace
-from job_board.unseen_characters import without_hidden
+from job_board.text.short_text import DIRECTION_CONTROLS
+from job_board.text.unseen_characters import without_hidden
 
 MIN_SCORE = 1
 MAX_SCORE = 5

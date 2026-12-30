@@ -15,7 +15,7 @@ from typing import Any
 from pydantic import AfterValidator, GetJsonSchemaHandler
 from pydantic_core import CoreSchema
 
-from job_board.profile_rules import checked_text, distinct_and_capped
+from job_board.text.short_text import checked_text, distinct_and_capped
 
 LONGEST_TAKEN = "x-longest-taken"  # characters, as the text is stored
 MOST_TAKEN = "x-most-taken"  # items, no two alike

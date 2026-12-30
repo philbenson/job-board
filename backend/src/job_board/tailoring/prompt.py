@@ -2,7 +2,7 @@
 
 Invariant: nothing the person or an employer wrote can close or open a block. The resume
 and the posting each go between their own tags, with every ``<resume>`` and ``<posting>``
-tag inside them broken first (see ``job_board.prompt_data``).
+tag inside them broken first (see ``job_board.text.prompt_blocks``).
 
 The person's profile is not sent: nothing of it may stand in a resume, and the posting
 says what matters for the job.
@@ -16,11 +16,11 @@ from collections.abc import Sequence
 
 from langchain_core.messages import BaseMessage, HumanMessage
 
-from job_board.prompt_data import tag_breaker
 from job_board.providers.provider import Provider
 from job_board.scoring.posting_text import UNREAD_PART
 from job_board.tailoring.draft import MOST_SOURCES
 from job_board.tailoring.headings import PLAIN_HEADINGS
+from job_board.text.prompt_blocks import tag_breaker
 
 ASKED_LINE_LENGTH = 200  # a line and a half of a page, which is read at a glance
 ASKED_LINES = 60  # two pages

@@ -42,7 +42,6 @@ own, and to look for a degree, a title or an employer they never had.
 import re
 from typing import Literal
 
-from job_board.plain_words import holds, on_one_line, plain, unbroken
 from job_board.tailoring.languages import english_over_others
 from job_board.tailoring.quantities import (
     Quantity,
@@ -70,6 +69,7 @@ from job_board.tailoring.wording import (
     words_of,
     written_out,
 )
+from job_board.text.plain_words import holds, on_one_line, plain, unbroken
 
 type Added = Literal["contact", "number", "unread", "title", "name", "negation", "claim", "nothing"]
 

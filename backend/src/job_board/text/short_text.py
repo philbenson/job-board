@@ -18,7 +18,7 @@ from collections.abc import Callable, Hashable
 
 from pydantic_core import PydanticCustomError
 
-from job_board.unseen_characters import UNSEEN
+from job_board.text.unseen_characters import UNSEEN
 
 # A list may carry this many times its cap, counted before any item is checked,
 # so a huge list is refused at once. Repeats are dropped after this count, so it

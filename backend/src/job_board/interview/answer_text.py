@@ -14,8 +14,8 @@ from collections.abc import Callable
 
 from pydantic_core import PydanticCustomError
 
-from job_board.profile_rules import DIRECTION_CONTROLS, composed, shows_something, trimmed
 from job_board.resumes.text_rules import is_refused_control, unified_line_breaks
+from job_board.text.short_text import DIRECTION_CONTROLS, composed, shows_something, trimmed
 
 # Room for an answer that covers several sections at once, and a bound on what
 # one answer adds to every later request of the interview. It counts the

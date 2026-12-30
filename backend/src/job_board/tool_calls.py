@@ -9,7 +9,7 @@ from typing import Any
 from langchain_core.messages import AIMessage, ToolCall, ToolMessage
 from pydantic import BaseModel, ValidationError
 
-from job_board.published_lengths import LONGEST_TAKEN, MOST_TAKEN
+from job_board.text.length_limits import LONGEST_TAKEN, MOST_TAKEN
 
 NO_SUCH_TOOL = "No tool has that name; the tools are the ones listed."
 
@@ -17,7 +17,7 @@ NO_SUCH_TOOL = "No tool has that name; the tools are the ones listed."
 def input_schema(body: type[BaseModel]) -> dict[str, Any]:
     """The model's schema with each ``$ref`` replaced by the definition it names, and no ``$defs``.
 
-    It is without the names of this service's own that ``job_board.published_lengths`` adds,
+    It is without the names of this service's own that ``job_board.text.length_limits`` adds,
     which mean nothing to a provider. For models that never refer to themselves, so the
     replacing ends.
     """

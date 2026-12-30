@@ -10,8 +10,8 @@ from collections.abc import Hashable
 
 from job_board.evaluation.marking import Expected, Found, KeyWords
 from job_board.evaluation.person import MadeUpPerson
-from job_board.profile_rules import fold
 from job_board.profiles import Profile
+from job_board.text.short_text import fold
 
 # Sentences in a person's own words, which the interviewer may put differently.
 FREE_TEXT = frozenset({"gaps.apply_with", "gaps.trade_offs", "own_rules.rules"})

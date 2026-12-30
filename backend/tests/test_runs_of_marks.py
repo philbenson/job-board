@@ -7,8 +7,8 @@ from unicodedata import normalize
 import pytest
 
 from job_board.interview.answer_text import checked_answer
-from job_board.profile_rules import checked_text
 from job_board.resumes.text_rules import checked_resume_text, cleaned
+from job_board.text.short_text import checked_text
 
 type Check = Callable[[str], str]
 

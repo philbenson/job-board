@@ -2,8 +2,8 @@
 
 import pytest
 
-from job_board.model_words import keepable
-from job_board.unseen_characters import UNSEEN
+from job_board.text.unseen_characters import UNSEEN
+from job_board.text.written_by_models import keepable
 
 DRAWN_AS_A_SPACE = "\u2800\u3164\uffa0"
 AROUND_A_NOTE_BETWEEN_LINES = "\ufff9\ufffa\ufffb"

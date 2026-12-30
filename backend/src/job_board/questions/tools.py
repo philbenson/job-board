@@ -42,8 +42,8 @@ from job_board.questions.prompt import as_data, found_block, job_block
 from job_board.scoring.batch import read_apart, text_to_rate
 from job_board.scoring.selection import whole_postings
 from job_board.table_codes import MarkKind
+from job_board.text.unseen_characters import as_seen
 from job_board.tool_calls import NO_SUCH_TOOL, call_id, input_schema, problems, refused
-from job_board.unseen_characters import as_seen
 
 LARGEST_ID = 2**63 - 1  # PostgreSQL's own
 MOST_LISTED = 25  # far past what a short answer names, and about a fifth of MAX_TEXT_READ
