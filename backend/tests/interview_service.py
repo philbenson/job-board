@@ -30,8 +30,9 @@ from job_board.model_runs.tasks import ModelRuns
 
 SERVICE_KEY = base64.urlsafe_b64decode(MODEL_KEY_ENCRYPTION_KEY)
 KEY = f"sk-ant-api03-{secrets.token_urlsafe(48)}"
-# A sentinel: it may reach no log line.
+# Sentinels: neither may reach a log line.
 RESUME_SENTINEL = "resume-sentinel-5f0c"
+REPLY_SENTINEL = "reply-sentinel-3d7a"
 RESUME = f"Staff engineer at Example Co since 2019, writing Python and Go. {RESUME_SENTINEL}"
 FIRST_QUESTION = "Your resume shows staff work in Python and Go. Which titles are you after?"
 NEXT_QUESTION = "Saved. Where will you work?"
