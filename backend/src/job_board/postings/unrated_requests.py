@@ -10,12 +10,12 @@ batch, and two such postings would keep all the others from ever being rated.
 Whether a posting is left to rate therefore depends on this record, which is why it
 stands here and not with the code that rates.
 
-So a request that was refused before the model started on it, for the key or for a
-limit, has no row: ``scoring.batch._cost_nothing`` says which those are. Every other
-has one, even when its rating came after the batch had lost the right to record it, or
-could not be written. Two things leave one uncounted: a process killed while it waited for
-the answer, and a database that takes neither the rating nor the row. A rating that
-was written just as the connection was lost may be counted twice.
+So a request has no row when it was refused before the model started on it, for the
+key or for a limit. One refused for its posting has a row, which makes the posting
+wait. So has every other, even when its rating came after the batch had lost the right
+to record it, or could not be written. Two things leave one uncounted: a process killed
+while it waited for the answer, and a database that takes neither the rating nor the
+row. A rating that was written just as the connection was lost may be counted twice.
 """
 
 from datetime import timedelta

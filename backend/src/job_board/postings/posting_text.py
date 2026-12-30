@@ -1,4 +1,4 @@
-"""The text of one posting as a model reads it.
+"""How a posting's fields are put in one text for a model: the labels, the lengths, what is cut.
 
 A posting's description arrives as HTML. The model gets only the words a reader
 sees (see ``visible_text.py``), with whitespace collapsed to single spaces.

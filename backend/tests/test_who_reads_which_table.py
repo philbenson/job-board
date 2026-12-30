@@ -60,7 +60,10 @@ READERS: Readers = {
     "lead_search": (["Posting", "Score"], "a search asks for things of both at once"),
     "leads": (["Posting", "PostingForm", "Score"], "a lead is a posting with its score"),
     "links": (["LeadMark", "Posting", "Score"], "a pasted link is shown with what became of it"),
-    "marks": (["Posting"], "a marked job is shown as it stands today"),
+    "marks": (
+        ["Posting"],
+        "a marked job is shown as it stands today, and a mark is found by its posting's job",
+    ),
     "model_runs": (["LeadQuestion", "LeadWriting"], "whether a run is over is told of both alike"),
     "postings": (
         ["LeadMark", "LeadStar", "LeadWriting", "PastedLink", "Score"],

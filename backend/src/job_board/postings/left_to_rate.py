@@ -41,7 +41,8 @@ async def left_to_rate(
     """The postings the person pasted that are to be rated, then those to be judged.
 
     Between them, every open posting left to rate for the person but the twins
-    of the pasted ones. Each list is newest first.
+    of the pasted ones. ``still_to_be_rated`` says which are left; this reads
+    them and sets the pasted ones apart. Each list is newest first.
     """
     left = [OpenPosting(*row) for row in await _unscored_postings(session, person_id)]
     named = await pasted_postings(session, person_id)
