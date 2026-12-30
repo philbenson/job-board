@@ -42,8 +42,9 @@ RefusalReason = Literal["too-long", "employer-page", "european-lever", "not-a-jo
 LONGEST_ADDRESS = 2048
 
 # A board's name as the fetcher's settings take one, by ``boardName`` in
-# fetcher/internal/settings/settings.go. No name begins with a dot, so none is
-# "." or "..", and it stays one segment of the address the fetcher asks for.
+# fetcher/internal/settings/settings.go: a test compares them. No name begins with
+# a dot, so none is "." or "..", and it stays one segment of the address the
+# fetcher asks for. The fetcher does not check a link's board again.
 BOARD = r"(?P<board>[A-Za-z0-9][A-Za-z0-9._-]{0,99})"
 UUID = r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
 # A Greenhouse number, positive and without leading zeros, so one job has one spelling.

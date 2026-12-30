@@ -1,6 +1,10 @@
+import re
+from pathlib import Path
+
 import pytest
 
 from job_board.links.addresses import (
+    BOARD,
     LONGEST_ADDRESS,
     AddressRefused,
     PostingAddress,
@@ -14,6 +18,7 @@ ASHBY_ID = "7c9e6679-7425-40de-944b-e07fc1f90ae7"
 # An invented name and password, as an address carries them before its host. Kept
 # apart from the host because the two together read as an email address.
 SIGNED_IN = "someone:secret@"
+REPOSITORY = Path(__file__).resolve().parents[2]
 
 
 def refusal(pasted: str) -> RefusalReason:
@@ -166,6 +171,13 @@ def test_a_european_lever_address_is_refused_by_name_since_the_fetcher_never_ask
     assert refusal(f"https://jobs.eu.lever.co/larkspur/{LEVER_ID}") == "european-lever"
     assert refusal("https://jobs.eu.lever.co/") == "european-lever"
     assert refusal("https://jobs.eu.lever.co.example.com/larkspur") == "not-a-job-address"
+
+
+def test_a_link_may_name_the_boards_that_the_fetcher_s_settings_may() -> None:
+    settings = REPOSITORY / "fetcher" / "internal" / "settings" / "settings.go"
+    [name] = re.findall(r"boardName += regexp\.MustCompile\(`\^(.+)\$`\)", settings.read_text())
+
+    assert f"(?P<board>{name})" == BOARD
 
 
 def test_says_why_an_employer_s_own_page_with_a_greenhouse_number_is_not_enough() -> None:

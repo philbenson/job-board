@@ -15,7 +15,8 @@ import (
 const databaseURLForm = "postgresql://user:password@host:port/database"
 
 // infra/app/variables.tf repeats both patterns, to refuse a name before it is
-// deployed, and BOARD in the backend's links/addresses.py repeats the first.
+// deployed, and BOARD in the backend's links/addresses.py repeats the first. A
+// test of each compares it with these.
 var (
 	// boardName keeps a board a single path segment of its feed's URL. No name
 	// begins with a dot, so none is "." or "..", which a URL reads as a folder.
