@@ -1,8 +1,9 @@
 import time
+from importlib import import_module
 
 import pytest
+from module_imports import SOURCE
 
-from job_board.briefs.prompt import INSTRUCTIONS as brief_prompt
 from job_board.postings.posting_text import (
     LEFT_OUT,
     MAX_DESCRIPTION_CHARACTERS,
@@ -13,9 +14,6 @@ from job_board.postings.posting_text import (
     plain_text,
     posting_text,
 )
-from job_board.questions.prompt import INSTRUCTIONS as question_prompt
-from job_board.scoring.prompt import INSTRUCTIONS as scoring_prompt
-from job_board.tailoring.prompt import INSTRUCTIONS as tailoring_prompt
 
 MEGABYTE = 1024 * 1024
 
@@ -248,12 +246,16 @@ def test_the_text_that_a_rating_reads_is_cut_from_the_longer_one(length: int, ti
 
 
 @pytest.mark.parametrize(
-    "instructions", [scoring_prompt, question_prompt, brief_prompt, tailoring_prompt]
+    "package",
+    # Of all that ask a model by a prompt of their own, the interviewer alone reads no posting.
+    sorted({path.parent.name for path in SOURCE.glob("*/prompt.py")} - {"interview"}),
 )
-def test_every_model_that_reads_a_posting_is_told_what_the_mark_stands_for(
-    instructions: str,
-) -> None:
-    assert instructions.count(f'"{LEFT_OUT}"') == 1
+def test_every_model_that_reads_a_posting_is_told_what_the_mark_stands_for(package: str) -> None:
+    instructions = import_module(f"job_board.{package}.prompt").INSTRUCTIONS
+    assert instructions.count(f'"{LEFT_OUT}"') == 1, (
+        f"INSTRUCTIONS in {package}/prompt.py should have UNREAD_PART of postings/posting_text.py "
+        "in it, once. Without it the model takes what was cut from a long posting for not said"
+    )
 
 
 def test_keeps_a_description_of_the_longest_length_whole() -> None:
