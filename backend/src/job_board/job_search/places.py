@@ -29,9 +29,11 @@ What this gets wrong:
   lies in.
 - Abroad, a town not listed reads as anywhere in its country. Beside a code that is a
   state's too, it may be in either: "Walldorf, DE" is in Germany or in Delaware.
-- A limit in words ("Pacific time", "within 50 miles") is not read. PT, MT and CT beside
-  "remote" are a time zone as often as a place, so "Remote, CT" is Connecticut or anywhere
-  in the United States.
+- A city the person typed that ``place_names`` does not know is compared by its name alone,
+  unless they typed its state or listed states they can work from.
+- A limit in words ("Pacific time", "within 50 miles") is not read, nor is one given only in
+  the posting's description. PT, MT and CT beside "remote" are a time zone as often as a
+  place, so "Remote, CT" is Connecticut or anywhere in the United States.
 - A list can be read as one place: "US, CA" is California, and "Boston, Texas" a Boston in
   Texas.
 - A state before the city, or one whose name is a city too, does not say which town it is:
