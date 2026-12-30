@@ -5,8 +5,8 @@ import { describe, expect, it } from 'vitest'
 import { STATE_NAMES, type StateCode } from '../../api/profile.ts'
 import { wholeNumberFrom } from '../wording/textAndNumbers.ts'
 import { ChoiceSet } from './ChoiceSet.tsx'
-import { STATE_CHOICES } from './profileChoices.ts'
-import { ChoiceField, WholeNumberField, YesNoField } from './ProfileFields.tsx'
+import { STATE_CHOICES } from '../profile/profileChoices.ts'
+import { ChoiceField, WholeNumberField, YesNoField } from './Fields.tsx'
 
 function States({ initial, held = false }: { initial: StateCode[]; held?: boolean }) {
   const [states, setStates] = useState(initial)

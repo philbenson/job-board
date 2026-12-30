@@ -1,9 +1,9 @@
 import { useId, useState, type FormEvent } from 'react'
+import type { Choice } from '../controls/Fields.tsx'
+import { ignoreHeldEnter } from '../controls/ignoreHeldEnter.ts'
+import { useUnadded } from '../controls/unaddedText.ts'
+import { useRemoveFocus } from '../controls/useRemoveFocus.ts'
 import { composed } from '../wording/textAndNumbers.ts'
-import { ignoreHeldEnter } from './ignoreHeldEnter.ts'
-import type { Choice } from './profileChoices.ts'
-import { useUnadded } from './unaddedText.ts'
-import { useRemoveFocus } from './useRemoveFocus.ts'
 
 // A row's own key: its exact fields. Two stored items can share `keyOf`
 // where this browser folds case further than the backend, which kept them

@@ -4,9 +4,7 @@ import {
   type CompanySize,
   type StateCode,
 } from '../../api/profile.ts'
-
-/** A value a control sends, with the words it shows for it. */
-export type Choice<Value extends string> = readonly [Value, string]
+import type { Choice } from '../controls/Fields.tsx'
 
 export const STATE_CHOICES: readonly Choice<StateCode>[] = (
   Object.entries(STATE_NAMES) as [StateCode, string][]

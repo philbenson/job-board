@@ -7,8 +7,7 @@ import {
 } from '../../api/applicationUpdates.ts'
 import { MAX_NOTE_LENGTH } from '../../api/serviceLimits.ts'
 import { ignoreHeldEnter } from '../controls/ignoreHeldEnter.ts'
-import type { Choice } from '../controls/profileChoices.ts'
-import { ChoiceField } from '../controls/ProfileFields.tsx'
+import { type Choice, ChoiceField } from '../controls/Fields.tsx'
 import { type OnUnsent, useUnsent } from '../controls/useUnsent.ts'
 import { todayHere } from '../wording/dayText.ts'
 

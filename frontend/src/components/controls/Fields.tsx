@@ -1,9 +1,11 @@
 import { useId } from 'react'
-import type { Choice } from './profileChoices.ts'
 
 // Each field is held like the lists: aria-disabled and a guarded handler, never
 // disabled, which would drop keyboard focus. A held box or list is drawn again from its
 // value, unchanged.
+
+/** A value a control sends, with the words it shows for it. */
+export type Choice<Value extends string> = readonly [Value, string]
 
 type FieldProps<Value> = {
   label: string

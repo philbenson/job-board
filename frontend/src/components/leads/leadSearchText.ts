@@ -1,5 +1,5 @@
 import { type LeadQuery, WORKPLACE_NAMES } from '../../api/leads.ts'
-import type { Choice } from '../controls/profileChoices.ts'
+import type { Choice } from '../controls/Fields.tsx'
 
 /** How far back to look, in days, as text, since a select holds nothing else. */
 export const WITHIN_CHOICES: readonly Choice<string>[] = [
