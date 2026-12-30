@@ -70,8 +70,10 @@ const saidText = (said: Said, noun: string): string =>
  *
  * The status and alert lines stay while it is open, for the reason `StatusLine` gives.
  * The button that asks for one to be written stays too, held while one is being
- * written. When what was written is thrown away focus goes to the heading, and not to
- * that button: Enter pressed again would have another written, which is paid for.
+ * written. A held control has `aria-disabled`, since `disabled` would drop keyboard
+ * focus. That stops no press, so its handler must do nothing too. When what was written
+ * is thrown away focus goes to the heading, and not to that button: Enter pressed again
+ * would have another written, which is paid for.
  *
  * Throwing away is asked about first. So is writing it again where `losesTheirs` says
  * the person changed it, in the place of that button, and both questions then say that

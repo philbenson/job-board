@@ -60,7 +60,9 @@ const LOOK_BELOW =
  *
  * Retry, for a last question that could not be read, hands focus to the heading as it
  * goes. The status and alert lines stay on the page, for the reason `StatusLine` gives.
- * The box and its button are held while a question is out or being answered.
+ * The box and its button are held while a question is out or being answered. A held
+ * control has `aria-disabled`, since `disabled` would drop keyboard focus. That stops
+ * no press, so its handler must do nothing too.
  */
 export function QuestionPanel({
   box,
