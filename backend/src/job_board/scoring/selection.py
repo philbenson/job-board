@@ -10,7 +10,7 @@ and it takes a place in the batch like any other. Its twins on other boards are
 out of this batch, with no row and no count.
 
 Invariant: a job is picked once, by the first board whose posting is inside the
-search and kept by the checks.
+search and kept by the checks, so both come before the choice of a board.
 
 Descriptions, the bulk of a posting, are read for the postings chosen alone.
 """

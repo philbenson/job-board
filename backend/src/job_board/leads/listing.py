@@ -157,7 +157,7 @@ QUICK_APPLY = PostingForm.quick_apply
 
 
 def is_starred(person_id: int) -> ColumnElement[bool]:
-    """Over ``postings``."""
+    """An expression over ``postings``."""
     return stars_of_job(person_id, Posting.job_key).correlate(Posting).exists()
 
 

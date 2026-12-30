@@ -117,7 +117,7 @@ async def _application(session: AsyncSession, person_id: int, posting_id: int) -
 async def add_update(
     session: AsyncSession, person_id: int, posting_id: int, to_write: UpdateToWrite
 ) -> Update:
-    """Commits."""
+    """This commits."""
     await take_turn(session, person_id)
     mark = await _application(session, person_id, posting_id)
     there = await session.scalar(
@@ -158,7 +158,7 @@ async def correct_update(
 async def remove_update(
     session: AsyncSession, person_id: int, posting_id: int, update_id: int
 ) -> None:
-    """Commits."""
+    """This commits."""
     await take_turn(session, person_id)
     mark = await _application(session, person_id, posting_id)
     removed = await session.scalar(

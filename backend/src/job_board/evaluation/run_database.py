@@ -64,9 +64,9 @@ def _drop_stale_databases(connection: Connection, prefix: str, now: datetime) ->
 def run_database(server: URL, prefix: str) -> Iterator[str]:
     """Make ``<prefix><UTC time>_<random hex>``, yield its URL, then drop it.
 
-    ``server`` names the database to connect to meanwhile, where nothing else is read or
-    written. ``prefix`` is lower-case letters and underscores, and names this kind of run
-    alone.
+    ``server`` names the database to connect to while making and dropping it, where nothing
+    else is read or written. ``prefix`` is lower-case letters and underscores, and names this
+    kind of run alone.
     """
     now = datetime.now(UTC)
     name = f"{prefix}{now:{TIMESTAMP_FORMAT}}_{secrets.token_hex(6)}"
