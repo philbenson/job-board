@@ -1,13 +1,12 @@
 """What the model that writes a brief is sent: the instructions, then the three texts it reads.
 
-Invariant: nothing the person or an employer wrote can close or open a block. The
-posting, the profile and the resume each go between their own tags, with every
-``<posting>``, ``<profile>`` and ``<resume>`` tag inside them broken first (see
+Invariant: nothing the person or an employer wrote can close or open a block: the tags
+that set the three texts apart are broken wherever they stand inside one (see
 ``job_board.text.prompt_blocks``).
 
-The instructions keep a posting from being obeyed as far as words can. What holds
-whatever the model does is around them: it is given no tool, what it writes is read as
-lines of plain text, and they are shown to the one person they were written for.
+The instructions keep a posting from being obeyed as far as words can. What holds whatever
+the model does: it is given no tool, what it writes is read as lines of plain text, and
+they are shown only to the person they were written for.
 """
 
 from langchain_core.messages import BaseMessage, HumanMessage

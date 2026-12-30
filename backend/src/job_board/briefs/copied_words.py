@@ -1,14 +1,11 @@
 """Whether words a model says it copied from a person's resume or profile are there.
 
-A brief says where a person fits a job and gives the words it rests on. This is the
-plain check that the words are theirs, so that what they lack is not written up as
-something they have on the word of the model alone. A fit may rest on the resume or on
-the skills in the profile. No other part of the profile says what a person has: the
-rest is what they look for, lack or refuse.
+A model's word alone does not make something they lack into something they have. A fit may
+rest on the resume or on the skills in the profile. No other part of the profile says what
+a person has: the rest is what they look for, lack or refuse.
 
 It is a check of the words, not of what is made of them: "no experience with Go" holds
-the words "experience with Go", and "I excel at" holds "Excel". The page shows the words
-beside what is made of them, and the person judges.
+the words "experience with Go". The page shows both, and the person judges.
 
 A fit that is refused was paid for, so what only the laying out of a page changes is no
 difference (see ``job_board.text.plain_words``).
@@ -30,8 +27,8 @@ from job_board.text.plain_words import (
 
 Source = Literal["resume", "profile"]
 
-# Words that say nothing alone. The list is short and English, so such a word of another
-# language is let through. "It" and "us" are not on it, since IT and US do say something.
+# Words that say nothing alone. The list is English, so such a word of another language is
+# let through. "It" and "us" are not on it, since IT and US do say something.
 _SAY_NOTHING = frozenset(
     {
         "a", "an", "and", "are", "as", "at", "be", "by", "for", "from", "had", "has", "have",
@@ -44,16 +41,13 @@ _SAY_NOTHING = frozenset(
 def skill_lines(profile: Profile) -> str:
     """The skills in a profile, as the model is sent them: all of it that a fit may rest on.
 
-    They are named here as what is let in, so any other section stays out, and so does one
-    the profile gains, until it is added here and in what the model is told.
+    A section that the profile gains stays out until it is added here and in ``prompt.py``.
     """
     skills = profile_text(Profile(skills=profile.skills)).splitlines()
-    return "\n".join(skills[1:])  # the first line is a heading, which is this service's own
+    return "\n".join(skills[1:])  # the first line is this service's own heading
 
 
 class OwnWords:
-    """The resume and the skills of one person, read once for all the words held to them."""
-
     def __init__(self, *, resume: str, skills: str) -> None:
         self._resume = with_breaks_marked(plain(resume))
         self._skills = on_one_line(plain(skills))
@@ -71,8 +65,7 @@ class OwnWords:
 def _without_what_is_around(words: str) -> str:
     """The words without the quotes, brackets and marks a model may put around them.
 
-    What is written onto a word stays: the full stop of .NET, the sign of $3 or 40%, and the
-    end of C++ and C#.
+    What is written onto a word stays: .NET, $3, 40%, C++ and C#.
     """
     inside = [place for place, character in enumerate(words) if in_a_word(character)]
     if not inside:
