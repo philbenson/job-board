@@ -3,6 +3,7 @@
 import re
 
 import pytest
+from pydantic import BaseModel
 
 from job_board.evaluation.marking import Found, KeyWords, mark
 from job_board.evaluation.people import PEOPLE
@@ -28,7 +29,7 @@ def texts_in(value: object) -> list[str]:
         return [text for part in value.values() for text in texts_in(part)]
     if isinstance(value, list):
         return [text for item in value for text in texts_in(item)]
-    if isinstance(value, bool):  # said in words of the person's own
+    if value is None or isinstance(value, bool):  # left out, or said in the person's words
         return []
     return [f"{value:,}" if isinstance(value, int) else str(value)]
 
@@ -147,6 +148,28 @@ def test_fields_are_folded_as_the_profile_folds_them_and_an_empty_section_still_
     }
     assert found_fields(profile) == fields
     assert found_fields(Profile()) == {}
+
+
+class Talk(BaseModel):
+    title: str
+    year: int | None = None
+
+
+class Talks(BaseModel):
+    given: list[Talk]
+
+
+class ProfileWithTalks(Profile):
+    """With a section whose entries may leave a part out."""
+
+    talks: Talks
+
+
+def test_an_entry_may_leave_a_part_out() -> None:
+    profile = ProfileWithTalks(talks=Talks(given=[Talk(title="Tide TABLES")]))
+    assert found_fields(profile) == {
+        "talks.given": frozenset({(("title", "tide tables"), ("year", None))})
+    }
 
 
 def test_free_text_is_expected_by_key_words_and_the_rest_by_value() -> None:
