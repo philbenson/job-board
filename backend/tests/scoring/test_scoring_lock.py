@@ -107,12 +107,12 @@ async def test_a_session_that_does_not_hold_the_lock_is_told_apart_and_ended(
     async with engine.connect() as holder, engine.connect() as another:
         await holder.execute(TRY_LOCK, {"lock_class": LOCK_CLASS, "id": person})
         # Private names, since `score_person` opens the lock's session itself and takes none.
-        assert await batch._still_locked(holder, person)
-        assert not await batch._still_locked(another, person)
+        assert await batch._still_locked(holder, person)  # noqa: SLF001 (given the session)
+        assert not await batch._still_locked(another, person)  # noqa: SLF001 (given the session)
 
-        await batch._unlock(another, person)
+        await batch._unlock(another, person)  # noqa: SLF001 (given the session)
         assert another.invalidated
-        await batch._unlock(holder, person)
+        await batch._unlock(holder, person)  # noqa: SLF001 (given the session)
         assert not holder.invalidated
 
     assert [(record.levelname, record.message) for record in caplog.records] == [
@@ -129,12 +129,12 @@ async def test_a_session_that_does_not_hold_the_lock_asks_for_no_rating(
     async with engine.connect() as holder, engine.connect() as another:
         await holder.execute(TRY_LOCK, {"lock_class": LOCK_CLASS, "id": person})
         # Private names, since `score_person` opens the lock's session itself and takes none.
-        with pytest.raises(batch._Stopped, match="lost-the-lock"):
-            await batch._rate_batch(
+        with pytest.raises(batch._Stopped, match="lost-the-lock"):  # noqa: SLF001 (caught in batch)
+            await batch._rate_batch(  # noqa: SLF001 (given the session)
                 another,
                 make_sessionmaker(engine),
                 person,
-                batch._Tally(),
+                batch._Tally(),  # noqa: SLF001 (what it counts in)
                 service_key=SERVICE_KEY,
                 model_factory=fake,
                 time_left=None,

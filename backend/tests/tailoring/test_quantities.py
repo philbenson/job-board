@@ -10,15 +10,19 @@ from job_board.tailoring.quantities import changes_by_or_to, quantities
 
 WORDS = sorted(
     {
-        *reads._ONES,
-        *reads._TENS,
-        *reads._ORDINALS,
-        *reads._TIMES,
-        *reads._MAGNITUDES,
-        *reads._MONTHS,
-        *reads._UNITS,
-        *reads._SAID_WITHOUT_A_NUMBER,
-        *(word for words in reads._BOUNDS.values() for word in re.findall("[a-z]+", words)),
+        *reads._ONES,  # noqa: SLF001 (a copy would miss a new word)
+        *reads._TENS,  # noqa: SLF001 (a copy would miss a new word)
+        *reads._ORDINALS,  # noqa: SLF001 (a copy would miss a new word)
+        *reads._TIMES,  # noqa: SLF001 (a copy would miss a new word)
+        *reads._MAGNITUDES,  # noqa: SLF001 (a copy would miss a new word)
+        *reads._MONTHS,  # noqa: SLF001 (a copy would miss a new word)
+        *reads._UNITS,  # noqa: SLF001 (a copy would miss a new word)
+        *reads._SAID_WITHOUT_A_NUMBER,  # noqa: SLF001 (a copy would miss a new word)
+        *(
+            word
+            for words in reads._BOUNDS.values()  # noqa: SLF001 (a copy would miss a new word)
+            for word in re.findall("[a-z]+", words)
+        ),
         "hundred",
         "half",
         "fold",

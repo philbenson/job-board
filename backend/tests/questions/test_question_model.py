@@ -120,7 +120,7 @@ async def test_the_model_gives_up_in_its_own_time_goes_to_anthropic_and_hides_th
     key = f"sk-ant-api03-{secrets.token_urlsafe(48)}"
     async with anthropic_answerer(key) as model:
         assert isinstance(model, ChatAnthropic)
-        clients: list[Any] = [model._async_client, model._client]
+        clients: list[Any] = [model._async_client, model._client]  # noqa: SLF001 (no public name)
         assert [str(client.base_url) for client in clients] == [ANTHROPIC_API] * 2
         expected = anthropic.Timeout(reply_seconds(ANTHROPIC), connect=5.0)
         assert [client.timeout for client in clients] == [expected, expected]

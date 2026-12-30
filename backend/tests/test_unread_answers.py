@@ -158,7 +158,11 @@ async def no_wait_ends_out_of_turn(monkeypatch: pytest.MonkeyPatch) -> None:
     def time_of_the_loop() -> float:
         nonlocal held_up
         now = own_clock() - held_up
-        due: list[float] = [wait.when() for wait in loop._scheduled if not wait.cancelled()]  # type: ignore[attr-defined]
+        due: list[float] = [
+            wait.when()
+            for wait in loop._scheduled  # type: ignore[attr-defined]  # noqa: SLF001 (none public)
+            if not wait.cancelled()
+        ]
         late = max(0.0, now - min(due, default=now))
         held_up += late
         return now - late

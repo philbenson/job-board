@@ -176,7 +176,7 @@ async def test_a_deadlock_with_an_interviews_pruning_is_one_of_the_tries(
             prunings.append(asyncio.create_task(prune(begun)))
             await begun.wait()
 
-    remove_person = removal._remove_person
+    remove_person = removal._remove_person  # noqa: SLF001 (where each try begins)
 
     async def after_a_pruning_begins(session: AsyncSession, person_id: int) -> bool:
         await meet_a_pruning()

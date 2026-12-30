@@ -94,7 +94,10 @@ async def test_the_model_gives_up_connecting_after_five_seconds_and_reading_in_i
     async with anthropic_interviewer(fake_key(), base_url="http://127.0.0.1:9") as model:
         assert isinstance(model, ChatAnthropic)
         expected = anthropic.Timeout(reply_seconds(ANTHROPIC), connect=5.0)
-        assert [model._async_client.timeout, model._client.timeout] == [expected, expected]
+        assert [
+            model._async_client.timeout,  # noqa: SLF001 (no public name)
+            model._client.timeout,  # noqa: SLF001 (no public name)
+        ] == [expected, expected]
 
 
 def test_langchain_still_sends_through_the_two_clients_the_interviewer_replaces() -> None:

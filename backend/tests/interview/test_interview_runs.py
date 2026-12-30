@@ -109,7 +109,7 @@ async def test_a_run_whose_steps_will_not_prune_ends_as_it_would_have_and_says_s
 async def test_a_run_whose_claim_was_taken_over_as_it_ended_prunes_nothing(
     service: Service, ready: Someone, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    ran = runs._run
+    ran = runs._run  # noqa: SLF001 (where a claimed run begins and ends)
     taking_over = str(uuid.uuid4())
 
     async def taken_over_as_it_ends(*arguments: Any) -> Any:
@@ -230,7 +230,7 @@ async def test_a_run_whose_person_is_deleted_stops_leaves_nothing_and_is_called_
         return await ran(*arguments)
 
     await waiting_on_the_first_question(service, ready)
-    ran = runs._run
+    ran = runs._run  # noqa: SLF001 (where a claimed run begins and ends)
     monkeypatch.setattr(graph, "renew_claim", renewed_and_then_gone)
     if renewals == 0:
         monkeypatch.setattr(runs, "_run", gone_first)
@@ -264,7 +264,7 @@ async def test_a_person_deleted_before_a_key_that_will_not_open_is_tried_is_no_f
     person = someone.person_id()
     save_key(someone, sealed=seal(KEY, person, "anthropic", service_key=secrets.token_bytes(32)))
     save_resume_text(someone)
-    ran = runs._run
+    ran = runs._run  # noqa: SLF001 (where a claimed run begins and ends)
 
     async def gone_first(*arguments: Any) -> Any:
         run(someone.database_url, "DELETE FROM people WHERE id = :person", person=person)

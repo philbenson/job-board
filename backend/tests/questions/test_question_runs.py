@@ -266,7 +266,7 @@ async def test_with_every_reply_at_its_providers_slowest_the_last_that_fits_answ
         ahead += call_seconds(slow)
         return reply
 
-    replied = runs._reply
+    replied = runs._reply  # noqa: SLF001 (each request to the model)
     monkeypatch.setattr(runs, "_reply", slowest)
     looks = [calling(("find_leads", {"offset": n})) for n in range(requests - 1)]
     asking.model.script += [*looks, AIMessage("None of them say.")]
