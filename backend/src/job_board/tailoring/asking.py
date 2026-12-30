@@ -21,7 +21,7 @@ from job_board.model_runs.readiness import readiness
 from job_board.postings.reading import read_apart, text_to_write_from, whole_postings
 from job_board.tailoring.limits import RESUMES_A_DAY, STALE_AFTER
 from job_board.tailoring.own_lines import own_lines
-from job_board.tailoring.tailored import Tailored, as_text
+from job_board.tailoring.tailored_resume import Tailored, as_text
 from job_board.writings.state import WritingOfJob, state_of_job
 from job_board.writings.store import Document, Writing, finish, held, write_down
 

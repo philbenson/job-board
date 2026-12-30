@@ -7,7 +7,7 @@ from job_board.resumes.text_rules import checked_resume_text
 from job_board.tailoring import ranks
 from job_board.tailoring.draft import Draft
 from job_board.tailoring.own_lines import own_lines
-from job_board.tailoring.tailored import (
+from job_board.tailoring.tailored_resume import (
     LONGEST_TAILORED_LINE,
     MAX_CHARACTERS,
     MAX_CONTACT_LINES,
@@ -17,7 +17,7 @@ from job_board.tailoring.tailored import (
     as_text,
     tailored,
 )
-from job_board.tailoring.wording import stretches
+from job_board.tailoring.word_forms import stretches
 
 OWN = [
     "Mara Quill",  # 1

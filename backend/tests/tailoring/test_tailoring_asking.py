@@ -36,7 +36,7 @@ from job_board.tailoring.editing import (
     throw_resume_away,
 )
 from job_board.tailoring.limits import RESUMES_A_DAY
-from job_board.tailoring.tailored import tailored
+from job_board.tailoring.tailored_resume import tailored
 from job_board.writings.store import finish
 
 type Sessions = async_sessionmaker[AsyncSession]

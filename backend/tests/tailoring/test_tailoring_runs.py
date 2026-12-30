@@ -39,7 +39,7 @@ from job_board.tailoring.draft import Draft
 from job_board.tailoring.limits import RUN_SECONDS, STALE_AFTER
 from job_board.tailoring.model import reply_seconds
 from job_board.tailoring.runs import write_resume
-from job_board.tailoring.tailored import Tailored, tailored
+from job_board.tailoring.tailored_resume import Tailored, tailored
 
 
 @pytest.fixture

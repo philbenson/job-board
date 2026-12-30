@@ -18,7 +18,7 @@ from job_board.deletion import command
 from job_board.deletion.command import EXIT_DELETED, EXIT_NOT_DELETED, EXIT_REFUSED, main
 from job_board.deletion.removal import StillBeingSaved
 from job_board.logging_setup import LOGGER_NAME
-from job_board.scoring.people import eligible_people
+from job_board.scoring.who_is_scored import eligible_people
 from job_board.settings import sqlalchemy_url
 
 

@@ -65,8 +65,8 @@ from job_board.scoring.model import (
     rating_model,
     reply_seconds,
 )
-from job_board.scoring.people import Candidate, candidate, eligible_people
 from job_board.scoring.selection import select_batch
+from job_board.scoring.who_is_scored import Candidate, candidate, eligible_people
 from job_board.usage.counting import counted
 
 BATCH_SIZE = 25

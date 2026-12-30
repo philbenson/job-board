@@ -9,7 +9,7 @@ Invariants:
   scored, and nothing else tells the operator.
 - A person is queued while ``job_board.postings.duplicates.still_to_be_rated``
   has a posting for them, unless their profile changed within
-  ``job_board.scoring.people.SETTLED_AFTER``. What the batch then leaves out in
+  ``job_board.scoring.who_is_scored.SETTLED_AFTER``. What the batch then leaves out in
   plain code is not known here: the postings outside their search, those their
   title filters drop, and an old copy of a job on a board nobody reads any more.
   So someone with nothing else left is queued every time, for a run that asks the
@@ -41,7 +41,7 @@ from job_board.functions.function_settings import database_address
 from job_board.functions.parameters import AWS_LIMITS
 from job_board.functions.start import RunFailed, failing_by_kind, setting, start
 from job_board.postings.duplicates import still_to_be_rated
-from job_board.scoring.people import SETTLED_AFTER, people_on_schedule
+from job_board.scoring.who_is_scored import SETTLED_AFTER, people_on_schedule
 from job_board.text.number_with_noun import with_noun
 
 MESSAGES_PER_REQUEST = 10  # the most SendMessageBatch takes

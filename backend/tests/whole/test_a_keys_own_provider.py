@@ -38,7 +38,7 @@ from job_board.providers.named import PROVIDERS
 from job_board.providers.provider import ChatLimits, TokenCounts
 from job_board.scoring.batch import BatchResult, score_person
 from job_board.scoring.model import Rating
-from job_board.scoring.people import candidate, eligible_people
+from job_board.scoring.who_is_scored import candidate, eligible_people
 from job_board.table_codes import WRITING_KINDS, KeyFailure, ProviderCode
 
 SERVICE_KEY = base64.urlsafe_b64decode(MODEL_KEY_ENCRYPTION_KEY)

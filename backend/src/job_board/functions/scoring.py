@@ -38,7 +38,7 @@ from job_board.model_key.saved_key import sealed_keys_of
 from job_board.model_key.sealing import sealed_with
 from job_board.scoring.batch import NOT_SEALED_HERE, BatchResult, score_person
 from job_board.scoring.model import ModelFactory
-from job_board.scoring.people import eligible_people
+from job_board.scoring.who_is_scored import eligible_people
 
 # The reasons for stopping a batch that do not fail the run: a fault of the person's own key, or
 # one that passes by itself. Any other, one added later included, fails it, but for a lost
