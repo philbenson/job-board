@@ -1,6 +1,6 @@
 # Changing the code
 
-This page is for whoever is about to change the job board's code. It gives the rules each package of the backend holds to, [what a comment is for](#writing-a-comment), then every place to touch when you add something, and what happens if one is forgotten. Some of these have no test behind them, and the page says which.
+This page is for whoever is about to change the job board's code. It gives the rules each package of the backend holds to, [where a new module goes](#where-a-new-module-goes), [what a comment is for](#writing-a-comment), then every place to touch when you add something, and what happens if one is forgotten. Some of these have no test behind them, and the page says which.
 
 A path begins at `backend/src/job_board/`, or at `backend/` when it begins with `tests/`. A path into another part begins with that part's name, and a bare file name is in the package that its paragraph is about. [The packages](../backend/README.md#the-packages) says what each one is for, and [how the parts fit together](architecture.md) comes first if the project is new to you.
 
@@ -28,6 +28,23 @@ Each package holds to a few rules, and some have no test behind them.
 
 **`evaluation`.** It makes and drops a database of its own and reads no table of yours, which is why it alone may turn tracing on. The ratings may be measured on a real person's file, so that part turns tracing off around its calls, and sends LangSmith nothing. What it sends a model comes from the service's own functions, never a copy, and `tests/test_ratings_as_the_service.py` holds the two alike. `marking.py`, `report.py`, `data_set.py` and `experiment.py` know nothing of interviews, so that another part can be measured with them. `tests/test_evaluation_apart.py` fails when loading one of them loads a module of the interview, or another module of `evaluation`.
 
+## Where a new module goes
+
+It goes in the part whose job it does. [Inside the backend](architecture.md#inside-the-backend) says how the parts may use each other, and two tests hold it.
+
+- **What answers a request** goes in a file of its own, such as `routes.py`, and what the request does in another. Then other code can import the second.
+- **What two features need** goes in shared code. If one feature really builds on another, add the two to `TIES` in `tests/test_who_imports_whom.py`: first the one that imports, then the one it imports, with a reason that explains it to a newcomer.
+- **A new package, or a new module directly under `job_board/`**, goes in a list of that test, which fails until it does:
+  - `FEATURES` for a feature
+  - `SHARED` for shared code, after every part that it imports
+  - `WEB` for a web file that every route relies on
+  - `STARTS` for what is run by itself
+- **A new table** gets an owner in `OWNERS` in `tests/test_who_reads_which_table.py`, which fails until it has one.
+
+When one of the two tests fails, its message names the file, what it uses, and what to do. Move the code before you think of adding to a list. When the message says that a line is out of date, delete it in the same commit.
+
+`STILL_TO_GO`, in both tests, lists the files that broke the rules when the tests were written. Add to it only where a step on this page says so. A file that gets a new name keeps its line there, under that name.
+
 ## Writing a comment
 
 A comment is for the next person to change the code beside it. It gives what the code cannot show: a reason, a limit, or what a caller can rely on. No test notices a false one, so these rules hold in every part of the repository:
@@ -44,7 +61,7 @@ Two kinds of docstring are read outside the code. That of a route, or of the bod
 
 A person's provider is read from their key's own row, never from a constant. The rest of the service holds a `Provider` and asks it, so a new one is written in these places:
 
-1. **Its module**, `providers/<name>.py`: client, address, model, prices, failures and refused settings. Import its library inside the functions that need it, never at the top, since every process imports every module and pays for it in memory. What cannot be written without the library goes in a second module, as `anthropic_chat.py` does. If its model is dearer than the others, read again the reasons in `limits.py` of `briefs/`, `questions/` and `tailoring/`, which argue each daily limit from what the dearest costs.
+1. **Its module**, `providers/<name>.py`: client, address, model, prices, failures and refused settings. Import its library inside the functions that need it, never at the top, since every process imports every module and pays for it in memory. What cannot be written without the library goes in a second module, as `anthropic_chat.py` does. Every provider's module takes `KeyFailure` from `model_key/failure.py`, against the rules today, so the new one gets a line like theirs on `STILL_TO_GO` in `tests/test_who_imports_whom.py`. If its model is dearer than the others, read again the reasons in `limits.py` of `briefs/`, `questions/` and `tailoring/`, which argue each daily limit from what the dearest costs.
 2. **Its name**: a line in `providers/named.py`, and its code in `ProviderCode` in `table_codes.py`, with a migration, since the table's check is made from it. `tests/test_providers.py` compares the two lists.
 3. **Its library's name** in `CLIENTS` in `tests/test_provider_seam.py`, which fails until it is there. The same file fails when a module outside `providers/` imports a provider's library, or one provider's own module, which only `evaluation/settings.py` may.
 4. **Its canned answers**: a module like `tests/canned_openai.py`, named in `tests/canned_providers.py`. That puts it through every test the others pass.
@@ -68,15 +85,16 @@ A brief is one kind, a tailored resume the other.
 1. **Its name** in `WritingKind` in `writing_kinds.py`. The table's check is made from it, so it needs a migration, and the test that compares the tables with the migrations fails until there is one.
 2. **Its package**, with a `Writing` that holds its limits, as `briefs/asking.py` does, its run, and its routes, included in `app.py`.
 3. **Its `listed.py`**, which `leads.py` and `marks/reading.py` ask whether a job has one.
-4. **[Its purpose of usage](#adding-a-purpose-of-usage)**, with what it is likely to cost.
-5. **The web app**: its requests in `frontend/src/api/`, and its panel in `LeadWritings.tsx`.
-6. **What an obeyed posting could do to it**, a row in [that table](design-choices.md#what-an-obeyed-posting-can-do).
-7. **The sentences that name each kind**, in these places:
+4. **Its lines in the tests of [who imports whom](#where-a-new-module-goes)**: the package in `FEATURES`, and in `TIES` that `leads` and `marks` import it. Some of what `briefs` imports breaks the rules today. So do `usage/estimates.py`, which adds up what every feature costs, and `model_key/providers_route.py`, which gives their daily limits. The lines of the new kind go beside those of `briefs` on `STILL_TO_GO`, in both tests.
+5. **[Its purpose of usage](#adding-a-purpose-of-usage)**, with what it is likely to cost.
+6. **The web app**: its requests in `frontend/src/api/`, and its panel in `LeadWritings.tsx`.
+7. **What an obeyed posting could do to it**, a row in [that table](design-choices.md#what-an-obeyed-posting-can-do).
+8. **The sentences that name each kind**, in these places:
    - in `frontend/src/components/`: `WhatALimitStops` in `KeyStepParts.tsx`, `dailyLimit` in `ModelKeyPanel.tsx`, and what `DeleteMyDataPanel.tsx` and `ResumePanel.tsx` say is kept;
    - [personal data](personal-data.md): what is kept, the copies of the resume, and what is sent to a model;
    - [what the job board does](what-it-does.md), [how the parts fit together](architecture.md), the table of packages in [the backend's page](../backend/README.md#the-packages), [the web app's page](../frontend/README.md) and the [front page](../README.md).
 
-Nothing notices when step 3, 5, 6 or 7 is missing.
+Nothing notices when step 3, 6, 7 or 8 is missing.
 
 What was written is kept, and read back with today's model of it. So a new field takes a default, or a migration writes it into every one kept.
 
@@ -159,7 +177,7 @@ Title families, the titles that count as near one another, are in `searches/titl
 2. **The request** goes inside `counted(...)`, before anything reads its reply.
 3. **The module that asks**, in `COUNTED_BY` in `tests/test_usage_counting.py`, with the one that counts it. The test fails until it is there, but it looks at whole files. A second, uncounted request in a module already named passes it.
 4. **The web app's words for it**, in `frontend/src/api/usage.ts` and `UsagePanel.tsx`. The type check asks for them.
-5. **What it is likely to cost**, in `Estimates` in `usage/estimates.py`: most often, and at the longest. The same names go in `LikelyCosts` in `model_key/providers_route.py`, and `KeyCosts` in `frontend/src/components/KeyStepParts.tsx` shows them. A test asks for each of the three. A daily limit goes beside them in `ProvidersToChoose` and in the same line of the page, which nothing asks for.
+5. **What it is likely to cost**, in `Estimates` in `usage/estimates.py`: most often, and at the longest. The same names go in `LikelyCosts` in `model_key/providers_route.py`, and `KeyCosts` in `frontend/src/components/KeyStepParts.tsx` shows them. A test asks for each of the three. A daily limit goes beside them in `ProvidersToChoose` and in the same line of the page, which nothing asks for. What either file of the backend imports from a feature for this breaks the rules today, so it goes on that file's line of `STILL_TO_GO` in `tests/test_who_imports_whom.py`.
 
 An estimate comes from the service's own limits and texts, and replies of an assumed length. A model is priced once, in its provider's module, and the pages hold no price.
 

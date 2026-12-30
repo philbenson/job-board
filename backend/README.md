@@ -175,7 +175,7 @@ The second needs its generator [installed](../frontend/README.md#commands), and 
 
 ## The packages
 
-Under `src/job_board/`, each larger feature has a package. The modules beside them are what several share, such as `settings.py`, `models.py` for the tables, and `duplicates.py` for which boards count for a person and for a job listed on several of them.
+Under `src/job_board/`, the larger parts are packages and the smaller ones are modules, such as `settings.py`, `models.py` for the tables, and `duplicates.py` for which boards count for a person and for a job listed on several of them. Some parts are features and some are code that features share: [Inside the backend](../docs/architecture.md#inside-the-backend) says which may use which.
 
 | Package | What it is for |
 | --- | --- |

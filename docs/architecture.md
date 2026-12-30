@@ -1,6 +1,6 @@
 # How the parts fit together
 
-This page is for someone about to read the code. It says what each part of the job board is, what it hands to the next one, and what starts it.
+This page is for someone about to read the code. It says what each part of the job board is, what it hands to the next one, and what starts it. Then it says how the parts of the backend's own code [may use each other](#inside-the-backend).
 
 ```
                     Clerk, which keeps the accounts
@@ -21,7 +21,7 @@ This page is for someone about to read the code. It says what each part of the j
                                                (backend/)
 ```
 
-The fetcher, the service and scoring do not call each other: they meet only in the database. The web app asks the service alone, but for sign-in.
+While they run, the fetcher, the service and scoring do not call each other: they meet only in the database. The web app asks the service alone, but for sign-in.
 
 ## The parts
 
@@ -76,6 +76,42 @@ When the job board is deployed, the service hands out the built web app too, fro
 On AWS, a small function finds who has postings left and a profile that has not just changed, and puts one message for each in a queue. The scoring function takes one person from it at a time, with at most two running at once. [The scheduled functions](../infra/README.md) has their picture and their alarms.
 
 Run by hand, `python -m job_board.scoring` goes through everyone with postings left in turn, however new their profile, and exits. Both ways use the same batch, `scoring/batch.py`, and one person never has two at once.
+
+## Inside the backend
+
+In this section a part is a package, or a module on its own, directly under `backend/src/job_board/`. `scoring` is one, though it also runs by itself. Two rules say how these parts may use each other, so that you can read one knowing only the few that it rests on.
+
+Not all of the code keeps them yet. A test holds each rule, and lists under `STILL_TO_GO` the files that break it today. Anything new that breaks it fails the test, and so does a line of the list that is no longer true. An import that you find in the code may be on that list, so it is no proof that a new one like it is allowed.
+
+### Which part may import which
+
+The code is of four kinds:
+
+- **Features** stand beside each other, such as `briefs`, `interview` and `scoring`. A feature may import any shared code that is not a web file. It imports another feature only for a reason that the test gives, and never in a circle. Anything else that two features need is shared code.
+- **Shared code** is what several features need, and it imports none of them. Its parts stand in an order, and each imports only parts that stand before it. The order has four groups:
+  1. the ground: settings, the database and its tables, and rules for text
+  2. the model providers and each person's key
+  3. what the service is about, such as which postings are one job
+  4. what asking a model takes, such as counting what was used
+- **Web files** answer requests. They are kept apart so that what a part does can be used without a request, as the scheduled functions use `scoring`.
+  - A web file is one that imports FastAPI, or one of the few that every route relies on, such as `people.py`.
+  - Those few import only the ground and each other. Any other belongs to a feature or to shared code, and imports what that may, and the few as well.
+  - Only a web file or a start imports a web file, and only `app.py` imports one that makes a router.
+- **Starts** are run by themselves: `app.py`, the commands, the scheduled functions, the evaluation and a few modules. Routers aside, they may import anything, and only a start imports one.
+
+Three parts of the shared code are web files as well today. So only a web file or a start may import `database` and `model_runs`, and only `app.py` may import `profiles`.
+
+`backend/tests/test_who_imports_whom.py` holds this rule. Its lists name every part and, for each shared one, the parts it imports, so that a new import between two of them is added there on purpose.
+
+### Which part may use which table
+
+Each table has one owner, which answers what others ask about it. That is the part that writes it or, for the four tables that the fetcher writes, a part that answers for it in the backend.
+
+Another part asks the owner, by calling one of its functions, or by joining on a condition that it offers. A part whose statement has to join the tables of several owners, as the list of leads does, may read them itself, and the test names it with the reason. One shared part, `duplicates`, reads the tables of several features for all the others, to say which postings a rating, a mark or a writing covers. Never replace one statement with one for each lead in order to keep this rule.
+
+Naming `Person` only as the type of the signed-in person does not count as using the table.
+
+`backend/tests/test_who_reads_which_table.py` holds this rule, and names each table's owner. It does not tell reading from writing, and it does not see the fetcher.
 
 ## Where to read next
 
