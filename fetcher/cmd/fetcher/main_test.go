@@ -217,6 +217,36 @@ func TestReadsTheBoardsOnlyALinkNamesAfterTheSettingsOwn(t *testing.T) {
 	}
 }
 
+// The link holds the name as the backend writes it, in small letters for Ashby.
+func TestABoardWithADotIsAskedForAndReadOnceUnderTheNameItsLinkHas(t *testing.T) {
+	testdb.Paste(t, testdb.Connect(t), testdb.Link{Source: "ashby", Board: "quillfeather.example"})
+	clients := feeds(t)
+	var asked []string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		asked = append(asked, r.URL.String())
+		http.Error(w, "oops", http.StatusNotFound)
+	}))
+	defer server.Close()
+	clients.Greenhouse.BaseURL, clients.Lever.BaseURL, clients.Ashby.BaseURL = server.URL, server.URL, server.URL
+
+	var stderr bytes.Buffer
+	execute(context.Background(), environment(map[string]string{
+		"DATABASE_URL":      testdb.URL(),
+		"GREENHOUSE_BOARDS": "Ottermere.example",
+		"LEVER_BOARDS":      "Ferry.example",
+		"ASHBY_BOARDS":      "Quillfeather.example",
+	}), &stderr, clients)
+
+	want := []string{
+		"/v1/boards/ottermere.example/jobs?content=true",
+		"/v0/postings/Ferry.example?mode=json",
+		"/posting-api/job-board/quillfeather.example?includeCompensation=true",
+	}
+	if !slices.Equal(asked, want) {
+		t.Errorf("asked for %q, want %q; standard error:\n%s", asked, want, &stderr)
+	}
+}
+
 func TestExitsZeroWhenABoardOnlyALinkNamesFails(t *testing.T) {
 	testdb.Paste(t, testdb.Connect(t), testdb.Link{Source: "greenhouse", Board: "larkspur"})
 	var stderr bytes.Buffer
