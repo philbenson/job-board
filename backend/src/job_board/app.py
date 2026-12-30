@@ -36,8 +36,8 @@ from job_board.usage import routes as usage_routes
 from job_board.web import health, me
 from job_board.web.body_limit import BodyLimit
 from job_board.web.invalid_requests import answer_refused_requests
-from job_board.web.unreadable_stored_data import log_unreadable_data_unquoted
-from job_board.web.writes_after_deletion import answer_late_writes
+from job_board.web.unreadable_stored_data import keep_stored_text_unlogged
+from job_board.web.writes_after_deletion import answer_writes_after_deletion
 
 
 def create_app(settings: Settings | None = None, *, routes_page: bool = True) -> FastAPI:
@@ -101,8 +101,8 @@ def create_app(settings: Settings | None = None, *, routes_page: bool = True) ->
     app.state.database_probe = health.DatabaseProbe()
     app.add_middleware(BodyLimit)
     answer_refused_requests(app)
-    answer_late_writes(app)
-    log_unreadable_data_unquoted(app)
+    answer_writes_after_deletion(app)
+    keep_stored_text_unlogged(app)
     app.include_router(brief_routes.router)
     app.include_router(deletion_routes.router)
     app.include_router(filter_routes.router)

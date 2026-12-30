@@ -52,19 +52,19 @@ def person_is_gone(error: IntegrityError) -> bool:
     )
 
 
-async def answer_late_write(request: Request, error: Exception) -> JSONResponse:
+async def answer_write_after_deletion(request: Request, error: Exception) -> JSONResponse:
     assert isinstance(error, IntegrityError)  # registered for this class only
     if not person_is_gone(error):
         raise error
     return JSONResponse(status_code=status.HTTP_409_CONFLICT, content={"detail": NOT_SAVED})
 
 
-def answer_late_writes(app: FastAPI) -> None:
-    """Answers late writes on every route of the app, and has its description say so."""
-    app.add_exception_handler(IntegrityError, answer_late_write)
+def answer_writes_after_deletion(app: FastAPI) -> None:
+    """Answers such a write on every route of the app, and has its description say so."""
+    app.add_exception_handler(IntegrityError, answer_write_after_deletion)
     describe = app.openapi
 
-    def describe_with_late_writes() -> dict[str, Any]:
+    def describe_the_answer() -> dict[str, Any]:
         description = describe()
         for path, routes in description["paths"].items():
             if path in SAVE_NOTHING_NEW:
@@ -74,7 +74,7 @@ def answer_late_writes(app: FastAPI) -> None:
                     routes[method]["responses"].setdefault("409", _declared())
         return description
 
-    app.openapi = describe_with_late_writes  # type: ignore[method-assign]
+    app.openapi = describe_the_answer  # type: ignore[method-assign]
 
 
 def _declared() -> dict[str, Any]:
