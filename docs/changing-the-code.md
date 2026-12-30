@@ -111,7 +111,8 @@ A test or the type check fails while any of those is missing. Nothing notices th
 | Where | What |
 | --- | --- |
 | a file that names the kinds in several sentences | every sentence but one. In `frontend/src/components/modelKey/KeyStepParts.tsx`, the costs in `KeyCosts` hide the sentence in `WhatALimitStops` |
-| [what an obeyed posting can do](design-choices.md#what-an-obeyed-posting-can-do) | how many requests the sentence under the table counts, once the new one has its row |
+| [what an obeyed posting can do](design-choices.md#what-an-obeyed-posting-can-do) | its row, which says what a posting could make the model do, and how many requests the sentence under the table counts |
+| `paths` in `.github/workflows/backend.yml` | the pages and the components that the test of the names reads. With two kinds a page cannot fail it, and with three it can |
 | `tests/test_late_writes.py` and `tests/test_google.py` | its request, in `FOUND_GONE` of the first and among the models that the second asks |
 | the tests of the package and of the panel | the new kind's own cases |
 
@@ -219,7 +220,7 @@ The search and [the title filters](what-it-does.md#title-filters) both read `tit
 2. **The request** goes inside `counted(...)`, before anything reads its reply.
 3. **The module that asks**, in `COUNTED_BY` in `tests/test_usage_counting.py`, with the one that counts it. The test fails until it is there, but it looks at whole files. A second, uncounted request in a module already named passes it.
 4. **What it is likely to cost**, in `Estimates` in `provider_choice/cost_estimates.py`: most often, and at the longest. The same names go in `LikelyCosts` in `provider_choice/routes.py`, and how many a day may have in `ProvidersToChoose` beside it. A test asks for each. When `provider_choice` imports a feature for the first time, the two go in [`TIES`](#where-a-new-module-goes).
-5. **What is written from it again**: the [API description](../backend/README.md#the-api-description), which a test compares with the app, with the types made from it, and [what each provider is sent](#adding-a-model-provider) (step 5 there), where a test asks for a request of each purpose.
+5. **What is written from it again**: the [API description](../backend/README.md#the-api-description), which a test compares with the app, and the types made from it. Then [what each provider is sent](#adding-a-model-provider) (step 5 there), where a test asks for a request of each purpose.
 6. **The web app**: its words in `frontend/src/api/usage.ts` and `frontend/src/components/modelKey/UsagePanel.tsx`, which the type check asks for once the types are new. `KeyCosts` in `frontend/src/components/modelKey/KeyStepParts.tsx` shows what it is likely to cost, which a test asks for. How many a day may have goes in the same line of the page, which nothing asks for.
 
 An estimate comes from the service's own limits and texts, and replies of an assumed length. A model is priced once, in its provider's module, and the pages hold no price.
