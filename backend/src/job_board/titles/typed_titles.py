@@ -1,20 +1,17 @@
 """The titles in what a person typed as one.
 
-They may type a remark, or several titles in one box. The text in brackets is
-left out, and what a bar, a semicolon or the word "or" separates is read title
-by title: "Data Analyst (Remote) | Data Scientist" is two. A comma and a dash
-separate nothing, since "VP, Engineering" is one title.
+They may type a remark, or several titles in one box. The text in brackets is left out,
+and what a bar, a semicolon or the word "or" separates is read title by title. A comma and
+a dash separate nothing, since "VP, Engineering" is one title.
 
-A slash separates too, and a single word before one is most often short of the
-role that follows: "AI/ML Engineer" is an AI engineer and an ML engineer, and
-"VP/Director of Sales" two people in sales. It may as well be a whole role, as
-in "Paralegal/Legal Assistant", so it is given back beside them, to be looked
-for where a title ends with it. One that is a role beyond doubt, as "Nurse" and
-"RN" are, is a title of its own too. A level before a slash is left out, since
-"Lead/Senior Data Analyst" is one title.
+A slash separates too, and a single word before one is most often short of the role that
+follows: "AI/ML Engineer" is an AI engineer and an ML engineer. It may as well be a whole
+role, as in "Paralegal/Legal Assistant", so it is also given in ``Typed.alone``. One that is
+a role beyond doubt, as "Nurse" is, is a title of its own too. A level before a slash is
+left out, since "Lead/Senior Data Analyst" is one title.
 
-What this misses: two words before a slash are a title of their own, so
-"Machine Learning/AI Engineer" is anything in machine learning.
+What this misses: two words before a slash are a title of their own, so "Machine
+Learning/AI Engineer" is anything in machine learning.
 """
 
 import re
@@ -28,8 +25,8 @@ from job_board.titles.title_spelling import LEVELS, LEVELS_AT_AN_END, SMALL_WORD
 REMARK = re.compile(r"\([^()]*(?:\)|$)|\[[^\[\]]*(?:\]|$)")
 _BETWEEN_TITLES = re.compile(r"[|;]|\bor\b", re.IGNORECASE)
 _WHAT_IT_IS_OF = re.compile(r"\s(?:of|for|in|to|at)\s", re.IGNORECASE)
-# Of the words that end a role, those that as often come before one: "Executive
-# Chef", "Head Nurse", "Member Services".
+# Roles that as often come before another: "Executive Chef", "Head Nurse", "Member
+# Services".
 _BEFORE_ANOTHER = frozenset({"assistant", "chief", "executive", "head", "member", "partner"})
 # Those that say a rank and no work: a "VP" is one of anything.
 _RANKS = frozenset({"director", "head", "manager", "president"})
@@ -37,7 +34,7 @@ _RANKS = frozenset({"director", "head", "manager", "president"})
 
 @dataclass(frozen=True)
 class Typed:
-    """What one entry asks for: the person's own words, kept out of every repr."""
+    """What one entry asks for, kept out of every repr since a person wrote it."""
 
     titles: tuple[str, ...] = field(repr=False)
     # Single words before a slash, each a role only where a title ends with it.
@@ -45,7 +42,6 @@ class Typed:
 
 
 def _names_something(part: str) -> list[str]:
-    """The words of a part that are no level, as typed."""
     return [word for word in words(part) if not {*spelled(word)} <= LEVELS]
 
 
@@ -54,6 +50,7 @@ def _says_only_a_level(part: str) -> bool:
 
 
 def _is_one_word(part: str) -> bool:
+    # As typed or once spelled: "HR" is then two words, and "Front End" one.
     return len(_names_something(part)) == 1 or len({*spelled(part)} - LEVELS) == 1
 
 
@@ -75,7 +72,6 @@ def _names_its_field(title: str) -> bool:
 
 
 def _between_slashes(part: str) -> tuple[list[str], set[str]]:
-    """The titles that slashes separate, and the words that may be roles alone."""
     beside = [each for each in part.split("/") if _names_something(each)]
     beside = [each for each in beside if not _says_only_a_level(each)] or beside
     if any({*words(each)} <= SMALL_WORDS for each in beside):  # "A/B Testing"
@@ -85,12 +81,13 @@ def _between_slashes(part: str) -> tuple[list[str], set[str]]:
     following: str | None = None
     for each in reversed(beside):
         title = each
-        # None where it is two words that are a level together: "Mid Level".
+        # Empty where two words are a level together: "Mid Level".
         said = [word for word in spelled(each) if word not in LEVELS]
         if said and _is_one_word(each) and following is not None:
             title = _with_the_role_of(each.strip(), following)
             if not (said[-1] in _RANKS and _names_its_field(following)):
                 alone |= {said[-1]} if len(said) == 1 else set()  # "HR" is two, and no role
+                # "VP" is two words once spelled, and a role whatever follows it.
                 if said[-1] in (ROLES if len(said) > 1 else ROLES - _BEFORE_ANOTHER):
                     titles.append(each)
         elif not _is_one_word(each):
@@ -100,7 +97,6 @@ def _between_slashes(part: str) -> tuple[list[str], set[str]]:
 
 
 def read_typed(typed: str) -> Typed:
-    """Each title in what a person typed as one."""
     without_remarks = REMARK.sub(" ", typed)
     titles: list[str] = []
     alone: set[str] = set()

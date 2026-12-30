@@ -20,8 +20,6 @@ from job_board.titles.title_spelling import (
 
 @dataclass(frozen=True)
 class PostingHead:
-    """What a posting says at a glance, without its description."""
-
     id: int
     title: str
     company: str | None
@@ -36,9 +34,7 @@ class PostingHead:
     def role(self) -> str:
         """The part that names the role, after each part before it that says only how it is held.
 
-        "Senior - Software Engineer" is read as "Senior Software Engineer" is, and
-        "Remote - Senior, Contract - Software Engineer" as "Senior Contract Software
-        Engineer".
+        "Remote - Senior, Contract - Software Engineer" gives "Senior Contract Software Engineer".
         """
         role = role_of(self.title)
         before = takewhile(lambda part: words(part) != words(role), parts(self.title))
@@ -54,5 +50,4 @@ class PostingHead:
 
 
 def _is_level_or_engagement(part: str) -> bool:
-    """Whether a part of a title says a level or a kind of engagement and nothing else."""
     return {*one_spelling(part)} <= LEVELS | LEVELS_AT_AN_END | ENGAGEMENTS | SMALL_WORDS

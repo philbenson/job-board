@@ -1,26 +1,17 @@
 """Reading a resume's text, in a child process the service limits and checks.
 
-A PDF is a program of sorts: a hostile one can inflate a stream to gigabytes,
-nest objects until a parser runs out of stack, or loop. So the service never
-parses one itself. It starts ``job_board.resumes.text_child`` with nothing in
-its environment, hands it the file and limits on processor time and memory,
-waits at most ``wall_seconds``, and kills it past that.
+A PDF is a program of sorts: a hostile one can inflate a stream to gigabytes, nest objects
+until a parser runs out of stack, or loop. So the service never parses one itself: it starts
+``job_board.resumes.text_child`` with nothing in its environment and limits on processor time
+and memory, and kills it past ``wall_seconds``.
 
-One reading runs at a time, so a burst of uploads queues rather than
-multiplying the memory taken, and the queue is bounded too. An upload takes a
-place before any of its file is read and keeps it until its text is: there are a
-few places, a person has one at a time, and with none left the upload is refused
-as busy. So a burst holds at most a few files in memory, those still arriving
-among them. The wait for a turn has an end as well. It is outside the wall
-clock, which bounds the reading alone. A child that cannot be started is a
-refusal as busy too: the service is short of something, nothing is learned of
-the file, and a failed reading would take the place of an earlier resume's text.
+One reading runs at a time, and few uploads are under way at once: each takes a place before
+any of its file is read and keeps it until its text is, so that a burst holds at most a few
+files in memory. With no place left, the upload is refused as busy.
 
-The child's answer is checked as though anyone had written it: it must be one
-JSON object of exactly the state and the text, no longer than the longest
-answer the cap allows, with text the rules would leave unchanged. Anything
-else, an exit that is not clean, or a reading past its time is a reading that
-failed, logged by kind and never with the text.
+The child's answer is checked as though anyone had written it. One that breaks a rule, an
+exit that is not clean, or a reading past its time is a reading that failed, logged by kind
+and never with the text.
 """
 
 import asyncio
@@ -44,17 +35,13 @@ from job_board.resumes.text_rules import (
 logger = logging.getLogger(__name__)
 
 FAILED = Reading("failed", None)
-# Four bytes is the most UTF-8 spends on a character, and two the most JSON
-# escaping spends on one the rules keep; 64 holds the keys, the state and the
-# punctuation around them.
+# Four bytes is the most UTF-8 spends on a character, and two the most JSON escaping spends
+# on one the rules keep; 64 holds the keys, the state and the punctuation around them.
 LONGEST_ANSWER_BYTES = 64 + 4 * MAX_RESUME_TEXT_LENGTH
 CHUNK_BYTES = 64 * 1024
-# Uploads that may arrive or wait beside the one being read. Each holds up to
-# 5 MB meanwhile, so this bounds what a burst holds; two lets a few people
-# uploading at once each get a turn.
+# Uploads that may arrive or wait beside the one being read, each holding up to 5 MB.
 WAITING_READINGS = 2
-# How long an upload waits for its turn: a reading at its longest, so one
-# waiting behind it still gets one.
+# A reading at its longest, so that an upload waiting behind one still gets its turn.
 TURN_WAIT_SECONDS = 15
 
 
@@ -66,8 +53,8 @@ def _answer_of(answer: bytes) -> Reading | None:
     """The reading the child's answer gives, or None if the parent cannot vouch for it."""
     try:
         value = json.loads(answer)
-    # Brackets nested deep enough, within the answer's bound, run the parser
-    # out of stack, which it raises as RecursionError rather than ValueError.
+    # Brackets nested deep enough, within the answer's bound, run the parser out of stack,
+    # which it raises as RecursionError rather than ValueError.
     except ValueError, RecursionError:
         return None
     if not isinstance(value, dict) or value.keys() != {"state", "text"}:
@@ -87,8 +74,8 @@ def _answer_of(answer: bytes) -> Reading | None:
 
 
 async def _send(stdin: asyncio.StreamWriter, file: bytes | bytearray) -> None:
-    # A child that ends before it reads the whole file breaks the pipe; its
-    # exit says what happened, so the broken pipe says nothing more.
+    # A child that ends before it reads the whole file breaks the pipe; its exit says what
+    # happened.
     try:
         stdin.write(file)
         await stdin.drain()
@@ -126,9 +113,8 @@ def _ending(code: int) -> str:
 class ResumeTextReader:
     """Reads resumes' text one at a time, each in a child process under these limits.
 
-    Invariant: a person is in ``_people`` exactly while an upload of theirs has
-    a place, and there are never more than ``waiting_readings`` and one of them.
-    However the upload ends, its place is given back.
+    A person is in ``_people`` exactly while an upload of theirs has a place, and there are
+    never more than ``waiting_readings`` and one of them.
     """
 
     command: Sequence[str] = (sys.executable, "-I", "-m", "job_board.resumes.text_child")
@@ -147,8 +133,7 @@ class ResumeTextReader:
     def place(self, person: Hashable) -> Iterator[None]:
         """Holds a place for one upload of this person's, from before its file arrives.
 
-        Raises ``ReadingBusy``, logged with the bound that refused it, where
-        they have one already or none is left.
+        Raises ``ReadingBusy`` where they have one already or none is left.
         """
         if person in self._people:
             raise _busy("that person has an upload under way")
@@ -164,8 +149,8 @@ class ResumeTextReader:
     async def read(self, file: bytes | bytearray) -> Reading:
         """The file's text and what reading it gave; ``failed`` for a reading that went wrong.
 
-        It waits for its turn first. Raises ``ReadingBusy``, logged, when none
-        came in time, or when the reading could not be started.
+        It waits for its turn first. Raises ``ReadingBusy`` when none came in time, or when the
+        reading could not be started.
         """
         try:
             async with asyncio.timeout(self.turn_wait_seconds):
@@ -194,7 +179,9 @@ class ResumeTextReader:
                 stderr=asyncio.subprocess.DEVNULL,
                 env={},
             )
-        except OSError as error:  # such as no memory, or no process, to spare
+        except OSError as error:
+            # Busy, not failed: nothing is learned of the file, and a failed reading would take
+            # the place of an earlier resume's text.
             raise _busy(f"the reading could not be started: {error.strerror}") from None
         assert child.stdin is not None and child.stdout is not None
         sending = asyncio.create_task(_send(child.stdin, file))
@@ -207,8 +194,7 @@ class ResumeTextReader:
                 return FAILED
             code = await child.wait()
         finally:
-            # A timeout, a cancel or an answer past its bound leaves the child
-            # running: it is killed and waited for, so none outlives its reading.
+            # A timeout, a cancel or an answer past its bound leaves the child running.
             if child.returncode is None:
                 child.kill()
                 await child.wait()

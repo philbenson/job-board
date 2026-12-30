@@ -1,9 +1,8 @@
 """Titles that employers use for one kind of work, so that looking for one finds the rest.
 
-Each family lists the fewest words that name a title: every longer title that
-holds them all belongs too, so "client services" covers "Client Services
-Manager". A title that shares only a word with these is left to the person, who
-can list it among their nearby titles.
+Each family lists the fewest words that name a title: every longer title that holds them
+all belongs too, so "client services" covers "Client Services Manager". A title that shares
+only a word with these is left to the person, who can list it among their nearby titles.
 
 Left out on purpose, as other work: customer support from client services, and
 machine learning, data, sales and support engineers from software engineering.
@@ -15,8 +14,8 @@ from dataclasses import dataclass
 
 from job_board.titles.languages import FRAMEWORKS, SPELLINGS
 
-# Languages of other trades, consulting on SAP and control engineering, and a
-# framework that is a season: "Mechanical Engineer, Spring 2027".
+# Languages of other trades, consulting on SAP and control engineering, and a framework
+# that is a season: "Mechanical Engineer, Spring 2027".
 _OTHER_WORDS = frozenset({"abap", "matlab", "spring"})
 # "Rust Engineer", "React Developer": software work named by what it is written in.
 _NAMED_BY_A_TOOL = tuple(
@@ -29,12 +28,10 @@ _NAMED_BY_A_TOOL = tuple(
 
 @dataclass(frozen=True)
 class Family:
-    """One kind of work and the titles it goes by."""
-
     work: str
     titles: tuple[str, ...]
-    # Words that name this work when a title says nothing beside them but a
-    # level, as "Staff Engineer" does. Alone, such a word is every kind of it.
+    # Words that name this work when a title says nothing beside them but a level, as
+    # "Staff Engineer" does. Alone, such a word is every kind of engineer or developer.
     with_a_level: tuple[str, ...] = ()
 
 
