@@ -2,15 +2,20 @@
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from itertools import filterfalse
 
-from sqlalchemy import Row, select
+from sqlalchemy import Row, exists, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
-from job_board.models import Posting
-from job_board.postings.duplicates import asked_for_first, still_to_be_rated
+from job_board.models import Posting, Score
+from job_board.postings.duplicates import (
+    asked_for_first,
+    first_of_each_job,
+    still_to_be_rated,
+)
 from job_board.postings.head import PostingHead
 from job_board.postings.pasted import pasted_postings
+from job_board.table_codes import OWN
 
 # Postings with no date of publishing come last. The order is total, so that a batch
 # never depends on chance.
@@ -34,30 +39,46 @@ async def left_to_rate(
 ) -> tuple[list[OpenPosting], list[OpenPosting]]:
     """The postings the person asked for that are to be rated, then those to be judged.
 
-    They asked for one by pasting its link, or by adding its job with a text. Once a board
-    lists a job that they added, it is the board's posting that they asked for: the other
-    gives way to it, and is not left to rate.
+    They asked for one by pasting its link, or by adding its job with a text. When a board's
+    posting is left to rate for a job that they added, it is that one they asked for, since the
+    other gives way to it. A board can have several with those words. They asked for one, the
+    newest, and only while the job has no rating: the rest are to be judged, as any other is.
 
     Each list is newest first. A twin of a posting asked for is in neither, and reads its
     rating afterwards. Of any other job on several boards every posting left is here.
     """
     left = [OpenPosting(*row) for row in await _unscored_postings(session, person_id)]
     pasted = await pasted_postings(session, person_id)
-    added = await _jobs_added_with_a_text(session, person_id)
+    named = {one.id: one.job_key for one in left if one.id in pasted or one.source == OWN}
+    by_words = await _jobs_added_and_not_rated(session, person_id) - {*named.values()}
+    first = first_of_each_job(one for one in left if one.job_key in by_words)
+    asked_for = {*named, *(one.id for one in first.values())}
+    return asked_for_first(
+        (one for one in left if one.id in asked_for),
+        (one for one in left if one.id not in asked_for),
+    )
 
-    def asked_for(posting: OpenPosting) -> bool:
-        return posting.id in pasted or posting.job_key in added
 
-    return asked_for_first(filter(asked_for, left), filterfalse(asked_for, left))
+async def _jobs_added_and_not_rated(session: AsyncSession, person_id: int) -> frozenset[str]:
+    """The keys of the open jobs that the person added with a text and has no rating of.
 
-
-async def _jobs_added_with_a_text(session: AsyncSession, person_id: int) -> frozenset[str]:
-    """The keys of the open jobs that the person added and gave the text of."""
+    A rating of a posting that has closed is not looked at: a board can have listed the job
+    again since, and that posting would read no rating but its own.
+    """
+    rated = aliased(Posting)
+    has_a_rating = exists().where(
+        rated.job_key == Posting.job_key,
+        rated.closed_at.is_(None),
+        Score.posting_id == rated.id,
+        Score.person_id == person_id,
+        Score.outcome == "scored",
+    )
     keys = await session.scalars(
         select(Posting.job_key).where(
             Posting.person_id == person_id,
             Posting.closed_at.is_(None),
             Posting.content_html.is_not(None),
+            ~has_a_rating.correlate(Posting),
         )
     )
     return frozenset(keys)

@@ -121,6 +121,78 @@ async def test_it_gives_way_to_a_board_that_only_links_name_once_the_person_link
     assert await jobs.to_rate(person) == []
 
 
+@pytest.mark.parametrize("waits", [False, True], ids=["unreadable answer", "waits a day"])
+async def test_it_is_rated_when_the_boards_posting_cannot_be_which_then_shows_that_rating(
+    jobs: Jobs, waits: bool
+) -> None:
+    person = await jobs.person()
+    listed = await jobs.posting(FIRST)
+    if waits:
+        await jobs.make_wait(person, listed)
+    else:
+        await jobs.rate(person, listed, None)
+    assert await jobs.to_rate(person) == []
+
+    added = await jobs.added(person, found=FOUND)
+    assert await jobs.to_rate(person) == [added]
+    await jobs.rate(person, added, 4)
+    assert (await jobs.to_rate(person), await jobs.leads(person)) == ([], [(listed, 4)])
+
+
+async def test_it_is_not_rated_when_another_board_has_the_job_to_rate_or_none_would_show_it(
+    jobs: Jobs,
+) -> None:
+    person = await jobs.person()
+    unreadable = await jobs.posting(FIRST)
+    await jobs.rate(person, unreadable, None)
+    added = await jobs.added(person, found=FOUND)
+    another = await jobs.posting(SECOND)
+    assert await jobs.to_rate(person) == [another]
+
+    await jobs.close(another, at=FOUND)
+    assert await jobs.to_rate(person) == [added]
+    await jobs.close(unreadable, at=FOUND)
+    assert await jobs.to_rate(person) == []
+
+
+@pytest.mark.parametrize(
+    "linked", [None, 0, 1], ids=["no link", "to the older opening", "to the newer opening"]
+)
+async def test_a_job_added_asks_for_one_opening_the_newest_unless_a_link_names_another(
+    jobs: Jobs, linked: int | None
+) -> None:
+    person = await jobs.person()
+    await jobs.added(person, title="Chef")
+    openings = [
+        await jobs.posting(FIRST, title="Chef", published=START + timedelta(days=days))
+        for days in (0, 1)
+    ]
+    # The newest of all, on a board that is not the one picked.
+    await jobs.posting(SECOND, title="Chef", published=START + timedelta(days=2))
+    if linked is not None:
+        await jobs.link(person, openings[linked])
+    asked_for = openings[1 if linked is None else linked]
+
+    # The other opening is judged as any posting is, in this batch and in the next.
+    assert await jobs.batch(person) == Batch([asked_for], 1, [])
+    await jobs.rate(person, asked_for, 4)
+    assert await jobs.batch(person) == Batch([], 1, [])
+
+
+async def test_a_job_added_asks_for_the_next_opening_when_the_one_rated_has_closed(
+    jobs: Jobs,
+) -> None:
+    person = await jobs.person()
+    await jobs.added(person, title="Chef")
+    rated = await jobs.posting(FIRST, title="Chef")
+    await jobs.rate(person, rated, 4)
+    await jobs.close(rated)
+    again = await jobs.posting(FIRST, title="Chef", seen=THE_DAY)
+
+    assert await jobs.leads(person) == []
+    assert await jobs.to_rate(person) == [again]
+
+
 @pytest.mark.parametrize("rated", [False, True], ids=["never rated", "rated"])
 async def test_a_boards_posting_is_theirs_to_act_on_when_it_is_the_job_they_added(
     jobs: Jobs, rated: bool

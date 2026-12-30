@@ -164,6 +164,15 @@ class Jobs:
             reason=None if score is None else "A fair match.",
         )
 
+    async def make_wait(self, person: int, posting: int) -> None:
+        """As a request that brought no rating does, for a day."""
+        await self._run(
+            "INSERT INTO unrated_requests (person_id, posting_id, reason, posting_waits) "
+            "VALUES (:person, :posting, 'timeout', true) RETURNING id",
+            person=person,
+            posting=posting,
+        )
+
     async def mark(self, person: int, posting: int, kind: str = "passed") -> None:
         await self._run(
             "INSERT INTO lead_marks (person_id, posting_id, kind, lead) "

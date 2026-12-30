@@ -51,6 +51,7 @@ from sqlalchemy import (
     func,
     or_,
     select,
+    true,
     tuple_,
 )
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -132,8 +133,13 @@ def _lists_the_job_of(
     )
 
 
-def _giving_way(person_id: int) -> Select[int]:
+def _giving_way(person_id: int, *, for_rating: bool = False) -> Select[int]:
     """The ids of the postings that the person added and a board lists the job of.
+
+    With ``for_rating``, those to be rated in place of the board's posting are not among them:
+    each such posting still open has an answer that could not be read, or waits a day to be asked
+    about again, and it reads the rating of the added one. With none still open the added one
+    gives way all the same, since nothing would show its rating.
 
     Leave these out before the copies of a job are compared (``_fresh``). Nothing fetches an
     added posting again, so the time it was last seen stays at the day it was added. ``_fresh``
@@ -147,10 +153,21 @@ def _giving_way(person_id: int) -> Select[int]:
     and not a tenth of one.
     """
     added, listed = aliased(Posting), aliased(Posting)
-    return select(added.id).where(
-        added.person_id == person_id,
-        exists().where(_lists_the_job_of(listed, added, person_id)).correlate(added),
+    giving_way = (
+        select(added.id)
+        .join(listed, _lists_the_job_of(listed, added, person_id))
+        .where(added.person_id == person_id)
     )
+    if not for_rating:
+        return giving_way
+    unreadable = exists().where(
+        Score.person_id == person_id, Score.posting_id == listed.id, Score.outcome != "scored"
+    )
+    held_back = or_(
+        unreadable.correlate(listed), waits_a_day(person_id, listed.id).correlate(listed)
+    )
+    one_is_not = func.bool_or(~held_back).filter(listed.closed_at.is_(None))
+    return giving_way.group_by(added.id).having(func.coalesce(one_is_not, true()))
 
 
 # A posting that a person added and has not given the text of. A board's posting with no text is
@@ -338,8 +355,8 @@ def still_to_be_rated(person_id: int) -> Subquery:
     """The open postings that are left to rate for this person.
 
     Each counts for them, and has neither an answer for them nor a mark. One that they
-    added has a text to rate, and no board's posting that it gives way to. No twin of
-    it, open or closed since, has a rating for them, so long as the twin's board
+    added has a text to rate, and no board's posting to be rated instead (``_giving_way``).
+    No twin of it, open or closed since, has a rating for them, so long as the twin's board
     counts for them or is one they linked once. So a job rated on a board that the
     settings have lost is paid for again on another, once somebody else has linked the
     lost one: its row in ``settings_boards`` goes then, and nothing says that it was there.
@@ -385,7 +402,8 @@ def still_to_be_rated(person_id: int) -> Subquery:
             _fresh(Posting.last_seen_at, Posting.job_key).label("fresh"),
         )
         .where(Posting.closed_at.is_(None), _counts_for(person_id, Posting))
-        .where(Posting.id.not_in(_giving_way(person_id)), ~_WAITS_FOR_ITS_TEXT)
+        .where(Posting.id.not_in(_giving_way(person_id, for_rating=True)))
+        .where(~_WAITS_FOR_ITS_TEXT)
         .subquery()
     )
     open_one = listed.c
@@ -408,6 +426,19 @@ def still_to_be_rated(person_id: int) -> Subquery:
     )
 
 
+def first_of_each_job[Row: Listing](rows: Iterable[Row]) -> dict[str, Row]:
+    """By its job's key, the first posting in the order given of those on the job's first board.
+
+    A posting that is not fresh is here only when no posting of its job is.
+    """
+    first: dict[str, Row] = {}
+    for row in rows:
+        best = first.setdefault(row.job_key, row)
+        if (not row.fresh, _place_of(row)) < (not best.fresh, _place_of(best)):
+            first[row.job_key] = row
+    return first
+
+
 def one_board_each[Row: Listing](left: Iterable[Row]) -> list[Row]:
     """Of the postings left for each job, those on its first board, in the order given.
 
@@ -416,11 +447,8 @@ def one_board_each[Row: Listing](left: Iterable[Row]) -> list[Row]:
     a live copy too, since its board is one that nobody reads any more.
     """
     fresh = [row for row in left if row.fresh]
-    first: dict[str, tuple[bool, str, str]] = {}
-    for row in fresh:
-        place = _place_of(row)
-        first[row.job_key] = min(first.get(row.job_key, place), place)
-    return [row for row in fresh if first[row.job_key] == _place_of(row)]
+    first = first_of_each_job(fresh)
+    return [row for row in fresh if _place_of(first[row.job_key]) == _place_of(row)]
 
 
 def asked_for_first[Row: Listing](
@@ -433,11 +461,7 @@ def asked_for_first[Row: Listing](
     picked stays among the others.
     """
     asked = list(asked)
-    first: dict[str, tuple[bool, tuple[bool, str, str]]] = {}
-    for row in asked:
-        place = (not row.fresh, _place_of(row))
-        first[row.job_key] = min(first.get(row.job_key, place), place)
-    board = {job_key: place for job_key, (_, place) in first.items()}
+    board = {job_key: _place_of(row) for job_key, row in first_of_each_job(asked).items()}
 
     def on_its_board(row: Row) -> bool:
         here = _place_of(row)
