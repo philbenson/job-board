@@ -9,8 +9,7 @@ or the place that follows the role: "Account Executive, Sales". So a title they
 want is two things: its role, which must stand side by side in one part of a
 posting's title, and its other words, which may stand anywhere in that title.
 Neither half would do alone. The role of "VP, Engineering" is every vice
-president, and the whole of it is in no one part. The parts are those the
-search looks for a role in, since a title may put the team or the place first.
+president, and the whole of it is in no one part.
 
 Levels are kept, unlike in the search: someone who wants a senior role may rule
 out the word that every such role has.
@@ -27,7 +26,7 @@ from job_board.titles.typed_titles import REMARK, read_typed
 
 @dataclass(frozen=True)
 class WantedTitles:
-    """What a person asked for: their own words, kept out of every repr."""
+    """The person's own words, kept out of every repr."""
 
     # Each title's role, side by side, and its other words.
     titles: tuple[tuple[tuple[str, ...], frozenset[str]], ...] = field(repr=False)
@@ -57,7 +56,6 @@ def _role_and_the_rest(title: str, remarks: str) -> tuple[tuple[str, ...], froze
 
 
 def wanted_titles(typed: Iterable[str]) -> WantedTitles:
-    """What to look for, for everything a person typed as a title."""
     entries = [(read_typed(entry), " ".join(REMARK.findall(entry))) for entry in typed]
     return WantedTitles(
         tuple(

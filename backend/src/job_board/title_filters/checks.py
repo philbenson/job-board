@@ -1,8 +1,7 @@
-"""The checks that drop a posting by its title, each from a person to a verdict.
+"""The checks that drop a posting by its title.
 
-A check is made once for a person, which reads their words, titles and skills,
-and then asked about each posting, which costs a few microseconds. It answers
-the drop, naming its kind and the word that did it, or None.
+A check reads the person's words, titles and skills once, when it is made, and
+then answers for each posting.
 
 Invariant: only what a title says is read. A source's own level tag is wrong
 often enough, a staff role tagged entry level, that no check is given one.
@@ -38,15 +37,12 @@ class Drop:
 
 @dataclass(frozen=True)
 class Seeker:
-    """One person as the checks see them."""
-
     # The person's own words, kept out of every repr and so out of every traceback.
     profile: Profile = field(repr=False)
     own_words: tuple[str, ...] = field(repr=False)
 
     @cached_property
     def typed_titles(self) -> tuple[str, ...]:
-        """Each target and nearby title, as the person typed it."""
         nearby = self.profile.title_range.nearby_titles if self.profile.title_range else []
         return (*self.profile.target_titles, *nearby)
 
@@ -60,8 +56,7 @@ def by_own_words(seeker: Seeker) -> Check:
     "Senior" drops "Sr." too, and "engineer" "Engineers", as ``one_spelling`` says.
     Only ``PostingHead.role`` is read, so a team or a place named before the role
     or after it drops nothing. A posting that is one of their target or nearby
-    titles is what they asked for, whatever else its role says, and is kept;
-    ``wanted_titles`` says when it is.
+    titles, as ``wanted_titles`` tells, is kept whatever else its role says.
     """
     phrases = [(entry, words(entry), one_spelling(entry)) for entry in seeker.own_words]
     wanted = wanted_titles(seeker.typed_titles)
@@ -89,9 +84,9 @@ def by_level(seeker: Seeker) -> Check:
     Training is the lowest level and junior the next, so someone whose target
     or nearby title names training loses neither, and someone who wants junior,
     by such a title or by saying a role one level down is fine, loses training
-    alone. Junior waits for an answer on how far they will look: until there is
-    one, nothing says it is below them, and a job lost unseen is the worse
-    mistake. ``titles/levels.py`` says where a level's word is no level.
+    alone. So does someone who has not said how far they will look: nothing says
+    that junior is below them, and a job lost unseen is the worse mistake.
+    ``titles/levels.py`` says where a level's word is no level.
     """
     title_range = seeker.profile.title_range
     wanted = [words(title) for title in seeker.typed_titles]

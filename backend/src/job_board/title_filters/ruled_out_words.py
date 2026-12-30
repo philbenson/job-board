@@ -52,7 +52,6 @@ class FilterWords(Section):
 
 
 async def stored_words(session: AsyncSession, person_id: int) -> tuple[str, ...]:
-    """The person's saved list, empty when they never saved one."""
     found = await session.scalar(
         select(FilterWordsRow.words).where(FilterWordsRow.person_id == person_id)
     )
@@ -60,7 +59,7 @@ async def stored_words(session: AsyncSession, person_id: int) -> tuple[str, ...]
 
 
 async def save_words(session: AsyncSession, person_id: int, entries: list[str]) -> None:
-    """Replaces the person's list, already checked by ``FilterWords``."""
+    """``entries`` have been checked already, by ``FilterWords``."""
     new_row = insert(FilterWordsRow).values(person_id=person_id, words=entries)
     await session.execute(
         new_row.on_conflict_do_update(

@@ -7,8 +7,7 @@ scoring run does.
 
 A dropped posting is recorded as the last scoring run found it (see
 ``job_board.title_filters.dropped``), so a list just saved shows there after the
-next run. The preview judges the open titles when asked, one preview at a time
-(see ``preview_turns``), and records nothing.
+next run. The preview records nothing.
 """
 
 from typing import Annotated
@@ -87,9 +86,8 @@ async def preview_filter_words(
     profile = await profile_of(session, person.id)
     now = Seeker(profile, await stored_words(session, person.id))
     _, heads = await left_to_rate(session, person.id)
-    # Searching every title and judging it twice takes half a second or more at
-    # 10,000 of them: long enough to hold neither a database connection, while
-    # it waits for its turn too, nor the other requests.
+    # The judging takes half a second or more at 10,000 titles: too long to hold a database
+    # connection, while it waits for its turn too, or to keep the other requests waiting.
     person_id = person.id
     await session.close()
     turns: PreviewTurns = request.app.state.preview_turns
