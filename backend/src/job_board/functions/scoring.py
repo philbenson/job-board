@@ -8,8 +8,10 @@ connection to the model's provider ends well midway through a batch, where it is
 a passing fault. Before the provider has answered about any posting it fails the
 run: it may be that no run can reach the provider, which nothing else would tell
 the operator.
+
 A person whose data was deleted, before their message came or while it was
-worked on, ends the run well whatever else went wrong.
+worked on, ends the run well whatever else went wrong, unless the database will
+not say that they are gone.
 
 A person may have several messages at once, since dispatch does not know what is
 already queued. No posting is recorded twice for it: a message that finds the
@@ -38,8 +40,8 @@ from job_board.scoring.batch import NOT_SEALED_HERE, BatchResult, score_person
 from job_board.scoring.model import ModelFactory
 from job_board.scoring.people import eligible_people
 
-# The reasons a batch stops that are the person's own key's or that pass by
-# themselves. Any other, one added later included, fails the run, but for a lost
+# The reasons for stopping a batch that do not fail the run: a fault of the person's own key, or
+# one that passes by itself. Any other, one added later included, fails it, but for a lost
 # connection, which ``_fails_the_run`` judges by how far the batch had got.
 #
 # ``billing-or-country`` is left out on purpose. It may be the person's own billing, or a

@@ -29,4 +29,5 @@ def secret(parameter: str) -> str:
         kind = type(error).__name__
     else:
         return answer["Parameter"]["Value"]
+    # Raised outside the except blocks, so that AWS's message is not chained to it.
     raise RunFailed(f"could not read the parameter {parameter}: {kind}")

@@ -10,9 +10,11 @@ Invariants:
 - A person is queued while ``job_board.postings.duplicates.still_to_be_rated``
   has a posting for them, unless their profile changed within
   ``job_board.scoring.people.SETTLED_AFTER``. What the batch then leaves out in
-  plain code is not known here, so someone with nothing else left is queued every
-  time, for a run that asks the model nothing. So is someone at their daily limit,
-  whose run still records the postings dropped.
+  plain code is not known here: the postings outside their search, those their
+  title filters drop, and an old copy of a job on a board nobody reads any more.
+  So someone with nothing else left is queued every time, for a run that asks the
+  model nothing. So is someone at their daily limit, whose run still records the
+  postings dropped.
 - Nothing here looks at the queue, so a person still waiting in it, or whose runs
   are failing, is queued again. ``scoring.py`` says what that can cost them.
 - Someone whose every posting left waits a day, after a refusal or a request
