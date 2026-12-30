@@ -1,5 +1,3 @@
-"""What may be asked, when, and what is kept of a question once the next one is asked."""
-
 import asyncio
 from collections.abc import AsyncIterator, Iterator
 from datetime import UTC, datetime, timedelta

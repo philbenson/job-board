@@ -1,5 +1,3 @@
-"""What the question's tools give of one person's leads, and all that they refuse."""
-
 import json
 import threading
 from collections.abc import AsyncIterator, Iterator

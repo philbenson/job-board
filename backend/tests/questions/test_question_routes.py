@@ -1,5 +1,3 @@
-"""``/questions``: what a person may ask, what is refused, and what the answers say."""
-
 from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager, nullcontext
 from dataclasses import dataclass

@@ -1,9 +1,8 @@
 """The resume routes with the rows that another version of the service wrote or will find.
 
-``resumes.object_key`` is on its way out. An earlier version named the resume's
-file there, and a later one drops the column, while this one may still be
-running. So everything about a resume has to work both ways here, with nothing
-read from the column or written to it.
+``resumes.object_key`` is on its way out. An earlier version named the resume's file there, and a
+later one drops the column, perhaps while this one is still running. So every route has to work both
+ways here, neither reading the column nor writing it.
 """
 
 from collections.abc import AsyncIterator, Iterator

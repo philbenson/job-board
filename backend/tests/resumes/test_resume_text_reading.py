@@ -36,8 +36,8 @@ FAILED = Reading("failed", None)
 OURS = "job_board.resumes.text_reading"
 # As the reading process is told it.
 MEMORY_LIMIT = str(ResumeTextReader.address_space_bytes)
-# The modules the reading's process must never load: what it holds is the
-# file and the limits, and nothing that can reach the database or the secrets.
+# The reading's process holds the file and the limits, and must load nothing that can reach the
+# database or the secrets.
 NEVER_IMPORTED = ("fastapi", "starlette", "sqlalchemy", "pydantic", "pydantic_settings")
 
 
@@ -130,8 +130,7 @@ async def test_a_file_listing_one_page_twenty_thousand_times_reads_within_a_seco
 
 
 def text_before_the_page_cap(file: bytes) -> str:
-    """The text of a file read the plain way: every page joined to those before it,
-    and the whole cleaned again after each.
+    """The text read the plain way: all the pages so far joined and cleaned again after each.
 
     The reading cleans each page once, and must give the same text.
     """
@@ -148,10 +147,9 @@ def text_before_the_page_cap(file: bytes) -> str:
     return text
 
 
-# A page whose lines take the text within 70 characters of the cap: with the
-# line breaks around forty empty pages it passes the cap, which the cleaned
-# text, losing those blank lines, does not, so a reading stopping there stops
-# early and misses the last page.
+# A page whose lines take the text within 70 characters of the cap. The line breaks around forty
+# empty pages take it past, but not once it is cleaned, which drops those blank lines. A reading
+# that stopped there would miss the last page.
 NEAR_THE_CAP = [FILLER] * 237
 
 READ_BOTH_WAYS = {
@@ -369,8 +367,8 @@ async def test_an_answer_past_its_bound_is_not_read_on(caplog: pytest.LogCapture
 
 
 async def test_the_bound_holds_the_longest_answer_the_cap_allows() -> None:
-    # Four bytes is the most UTF-8 spends on a character, and JSON escapes a
-    # quote or a backslash into two.
+    # Four bytes is the most UTF-8 spends on a character, and JSON escapes a quote or a backslash
+    # into two.
     longest = "\U0001f600" * (MAX_RESUME_TEXT_LENGTH - 50) + "a" * 50
     spelled = json.dumps({"state": "found", "text": longest}, ensure_ascii=False)
     assert len(spelled.encode()) <= LONGEST_ANSWER_BYTES
@@ -429,7 +427,6 @@ async def test_two_readings_at_once_run_one_after_the_other(tmp_path: Path) -> N
 
 
 async def placed(reader: ResumeTextReader, person: str) -> Reading:
-    """A reading of the person's, in a place of theirs."""
     with reader.place(person):
         return await reader.read(A_FILE)
 
@@ -495,7 +492,7 @@ async def test_an_upload_given_no_turn_within_the_wait_is_refused(
 async def test_a_reading_that_cannot_be_started_is_refused_as_busy_and_gives_its_turn_back(
     caplog: pytest.LogCaptureFixture, tmp_path: Path
 ) -> None:
-    # The start fails with an OSError here, as it does with no memory or no process to spare.
+    # The start fails with an OSError, as it does with no memory or no process to spare.
     reader = ResumeTextReader(command=(str(tmp_path / "nothing here"),), turn_wait_seconds=0.2)
 
     with caplog.at_level(logging.WARNING, logger=OURS), pytest.raises(ReadingBusy):
@@ -512,8 +509,8 @@ async def test_the_wait_for_a_turn_is_not_counted_in_the_readings_wall_clock() -
     reader = HeldReader(wall_seconds=0.5, takes=0.3)
     reader.let_go.set()
 
-    # The second waits 0.3 s for its turn and reads for 0.3 s more: past the
-    # wall clock in all, within it for the reading alone.
+    # The second waits 0.3 s for its turn and reads for 0.3 s more: past the wall clock in all,
+    # within it for the reading alone.
     readings = [placed(reader, person) for person in ("first", "second")]
 
     assert await asyncio.gather(*readings) == [Reading("found", FILLER)] * 2
@@ -525,7 +522,6 @@ async def test_after_refusals_and_cancels_every_place_is_free_again() -> None:
     for person in ("first", "fourth"):  # one person twice, and one past the wait
         with pytest.raises(ReadingBusy):
             await placed(reader, person)
-    # The two waiting are given no turn; the one being read is cancelled.
     for refused in readings[1:]:
         with pytest.raises(ReadingBusy):
             await refused
@@ -533,7 +529,6 @@ async def test_after_refusals_and_cancels_every_place_is_free_again() -> None:
     with pytest.raises(asyncio.CancelledError):
         await readings[0]
 
-    # The same people, and as many, are read again, one at a time.
     reader.let_go.set()
     again = [placed(reader, person) for person in ("first", "second", "third")]
     assert await asyncio.gather(*again) == [Reading("found", FILLER)] * 3
@@ -541,8 +536,8 @@ async def test_after_refusals_and_cancels_every_place_is_free_again() -> None:
 
 async def test_the_reading_sees_no_environment(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("RESUME_TEXT_READING_TEST", "visible")
-    # Python sets LC_CTYPE itself when it starts with no locale at all, and
-    # macOS sets __CF_USER_TEXT_ENCODING in every process it starts.
+    # Python sets LC_CTYPE itself when it starts with no locale at all, and macOS sets
+    # __CF_USER_TEXT_ENCODING in every process it starts.
     program = (
         "import json, os, sys\n"
         "added = {'LC_CTYPE', '__CF_USER_TEXT_ENCODING'}\n"

@@ -62,9 +62,8 @@ async def service(migrated_database_url: str) -> AsyncIterator[Service]:
 class CountedBody:
     """A request body sent a chunk at a time, counting the chunks the service asked for.
 
-    Given the service, it also notes, as each chunk is asked for, whether the
-    request's session is in a transaction and how many pooled connections are
-    checked out.
+    Given the service, it also notes, as each is asked for, whether the request's session is in a
+    transaction and how many pooled connections are checked out.
     """
 
     chunks: list[bytes]
@@ -161,7 +160,6 @@ class HeldBody:
 async def half_uploaded(
     service: Service, person: Someone, body: HeldBody
 ) -> asyncio.Task[httpx.Response]:
-    """An upload under way, half of whose file is in."""
     headers = pdf_headers(person, **{"Content-Length": str(len(body.file))})
     sending = asyncio.create_task(service.client.put("/resume", headers=headers, content=body))
     async with asyncio.timeout(5):
@@ -389,8 +387,7 @@ async def test_stops_reading_at_the_first_bytes_that_are_not_a_pdf(
 async def test_refuses_a_body_that_ends_before_its_declared_length_keeping_nothing(
     service: Service, someone: Someone
 ) -> None:
-    # The body ends with more_body False, as a server that does not send a
-    # disconnect would end it.
+    # The body ends with more_body False, as from a server that sends no disconnect.
     body = CountedBody([A_PDF[:100]])
     headers = pdf_headers(someone, **{"Content-Length": "200"})
 
@@ -451,7 +448,7 @@ async def test_a_client_that_goes_away_mid_upload_leaves_nothing_and_frees_its_p
 
 @dataclass
 class WatchedReader(ResumeTextReader):
-    """The service's text reader, noting the request's database state as it is asked to read."""
+    """Notes the request's database state as it is asked to read."""
 
     service: Service | None = None
     seen: list[tuple[bool, int]] = field(default_factory=list)
