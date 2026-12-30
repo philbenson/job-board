@@ -13,8 +13,8 @@ Invariant: a section nobody has saved reads as unanswered, null, never as an
 empty answer; a saved section is an answer even when its lists are empty. The
 target titles are the exception: they read as an empty list until saved.
 
-Invariant: a write changes only its own section, and only in that person's
-row. It sets that one key inside the stored document in the database,
+Invariant: a write changes only its own section, and only in the row of the
+person it is given. It sets that one key inside the stored document in the database,
 in the same statement that adds the row when there is none, so a section
 written by another route, or by newer code, survives it untouched.
 """

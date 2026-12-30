@@ -194,7 +194,7 @@ class Places(Section):
 
     @field_validator("relocate_for")
     @classmethod
-    def _only_when_not_moving_anyway(cls, companies: list[str], info: ValidationInfo) -> list[str]:
+    def _none_when_moving_anyway(cls, companies: list[str], info: ValidationInfo) -> list[str]:
         # will_relocate is checked first, being declared first; when it was
         # refused it is missing here, and that refusal is the one answered.
         if companies and info.data.get("will_relocate") is True:
