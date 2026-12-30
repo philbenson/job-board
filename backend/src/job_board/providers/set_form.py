@@ -23,7 +23,11 @@ from job_board.providers.provider import AnswerForm, Ending
 def reading(
     form: AnswerForm, ending: Callable[[AIMessage], Ending]
 ) -> RunnableLambda[AIMessage, dict[str, Any]]:
-    """Raises nothing that the reply caused: ``parsing_error`` holds it."""
+    """Raises nothing that the reply caused: ``parsing_error`` holds it.
+
+    ``parsed`` can be half an answer with no error, since the parser mends JSON that ended
+    early: ask ``ending`` first.
+    """
     parser: BaseCumulativeTransformOutputParser[Any] = (
         JsonOutputParser() if isinstance(form, dict) else PydanticOutputParser(pydantic_object=form)
     )

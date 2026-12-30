@@ -14,19 +14,11 @@ Invariant: counting changes nothing for its caller. A count that is not written
 in WRITE_SECONDS is given up, and one that cannot be is a warning, naming only the
 kind of the failure since an error's text may quote what was sent. A person whose data
 was deleted meanwhile is not even warned of. A caller cancelled between a reply and its
-count is cancelled once the count is finished.
-
-When a database falls silent the driver goes on trying to end the statement for 10
-seconds more, so the caller does not wait for the write it gave up. A closing event
-loop does wait for it.
+count is cancelled once the count is finished or given up.
 
 Invariant: each token is in one kind alone. What a reply reports as its input or
 its output holds other kinds for some providers and not for others, so the
 provider's module reads the report.
-
-A reply that names another model than the one asked for is a warning too, since
-a provider can answer for a model it has retired with another, at another price,
-and say so nowhere else.
 """
 
 import asyncio
@@ -84,7 +76,7 @@ class _Gathered(BaseCallbackHandler):
 
     @property
     def ignore_chat_model(self) -> bool:
-        return True  # told of a request, LangChain would write its whole prompt out for this
+        return True  # or LangChain would write out the whole prompt, to tell this of a request
 
     def on_llm_end(self, response: LLMResult, **kwargs: Any) -> None:
         for generation in (one for several in response.generations for one in several):
@@ -95,6 +87,9 @@ class _Gathered(BaseCallbackHandler):
                     self._add(self._provider.token_counts(usage))
 
     def _tell_of_another_model(self, reply: AIMessage) -> None:
+        """A provider can answer for a model it has retired with another, at another price, and
+        say so nowhere else.
+        """
         asked, named = self._provider.model, reply.response_metadata.get("model_name")
         if named is None or named == asked:
             return
@@ -134,7 +129,8 @@ async def counted(
     purpose: Purpose,
     provider: Provider,
 ) -> AsyncIterator[None]:
-    """Counts what the replies to the requests made inside the block came to.
+    """Counts what the replies to the requests made inside the block came to. Every request
+    to a model on a person's key is made inside one.
 
     The count is kept under the name the code asks for its model by, which is the one its
     prices know.
@@ -153,7 +149,10 @@ async def counted(
 
 
 async def _in_time(write: Coroutine[Any, Any, None], person_id: int, purpose: Purpose) -> None:
-    """Awaits the write for WRITE_SECONDS at most, and warns if it may not have been made."""
+    """Awaits the write for WRITE_SECONDS at most, and warns if it may not have been made.
+
+    One given up while the database was committing it may count all the same.
+    """
     loop = asyncio.get_running_loop()
     limit = loop.time() + WRITE_SECONDS
     writing = asyncio.create_task(_failure_in(write))
@@ -187,9 +186,14 @@ async def _failure_in(write: Coroutine[Any, Any, None]) -> Exception | None:
 
 
 def _failure_of(writing: asyncio.Task[Exception | None]) -> BaseException | None:
-    """Gives up a write that has not ended."""
+    """Gives up a write that has not ended.
+
+    The caller does not wait for it to stop: under a database that has fallen silent, the
+    driver goes on trying to end the statement for 10 seconds more. An event loop that
+    closes does wait.
+    """
     if not writing.done():
-        # Cancelled while its statement is out, it never goes on to keep it.
+        # Cancelled while its statement is out, it never goes on to commit.
         writing.cancel()
         _given_up.add(writing)
         writing.add_done_callback(_given_up.discard)

@@ -13,7 +13,7 @@ import httpx2
 
 from job_board.providers.provider import KeyRefusal, Provider
 
-# The whole check, retries included: before one, the client waits for as long as the
+# The whole check, retries included. The client waits before each of them for as long as the
 # provider tells it to.
 CHECK_CEILING_SECONDS = 25.0
 
@@ -36,12 +36,12 @@ async def check_key(
     except Exception as failure:
         refusal = provider.key_refusal(failure)
         if refusal is None:
-            # Only the class is logged: a message may quote the request, which carries the key.
+            # Only the class is logged: a message may carry the key.
             logger.warning("model key check had no answer: %s", type(failure).__name__)
             return "unavailable"
         if refusal == "model-not-found":
-            # Every key is answered so when the model's name is wrong: the operator sees that
-            # as every check warning alike.
+            # A wrong name of the model gets this answer for every key, so the operator then
+            # sees this line at every check.
             logger.warning("model key check answered 404: %s", type(failure).__name__)
         if refusal == "country-refused":
             # Nobody can save a key of this provider's, so no run will fail and say it.
@@ -55,5 +55,7 @@ async def check_key(
 
 
 def get_key_checker() -> KeyChecker | None:
-    """None, for the check of the key's own provider; tests replace this with a checker."""
+    """None stands for ``check_key`` with the key's own provider. The tests put a checker in its
+    place.
+    """
     return None

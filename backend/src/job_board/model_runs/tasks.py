@@ -33,6 +33,7 @@ class ModelRuns:
         task.add_done_callback(self._tasks.discard)
 
     async def settle(self) -> None:
+        """Waits for every run to end. Only the tests call it."""
         if self._tasks:
             await asyncio.wait(set(self._tasks))
 

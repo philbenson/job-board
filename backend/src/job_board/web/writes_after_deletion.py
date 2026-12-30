@@ -41,7 +41,6 @@ async def answer_write_after_deletion(request: Request, error: Exception) -> JSO
 
 
 def answer_writes_after_deletion(app: FastAPI) -> None:
-    """Has the API's description say so too."""
     app.add_exception_handler(IntegrityError, answer_write_after_deletion)
     describe = app.openapi
 

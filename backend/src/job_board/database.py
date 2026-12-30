@@ -20,9 +20,12 @@ from sqlalchemy.ext.asyncio import (
 )
 
 # How long a connection waits on a host that has gone without closing it, where Linux
-# by itself goes on asking for some 15 minutes. 15 seconds of that, and 10 to connect
-# anew, end before SQLAlchemy refuses, at 30, a request that waits for a place in the
-# pool.
+# by itself goes on asking for some 15 minutes.
+#
+# ``tcp_user_timeout`` and ``connect_timeout`` stay under 30 seconds together: that is when
+# SQLAlchemy refuses a request that waits for a place in the pool. The keepalives are for a
+# connection that has nothing on its way and waits for an answer. They take up to 45, 30
+# and then 5 three times, so a request that waits meanwhile may be refused.
 #
 # A statement may still run for as long as it needs, since a living host acknowledges
 # what it was sent while its database works. A database that hangs on such a host is
@@ -42,7 +45,8 @@ def _hide_row_values(context: ExceptionContext) -> None:
 
     Those quote the values: the row a check refuses, the key that is there already.
     The errors are changed as they are, since a new one would be raised from the
-    driver's, which a traceback prints too.
+    driver's, which a traceback prints too. ``diag`` stays as it was, values and all: read
+    names from it, and never log it.
     """
     error = context.original_exception
     if not isinstance(error, Error) or error.sqlstate is None:

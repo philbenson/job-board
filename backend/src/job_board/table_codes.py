@@ -51,7 +51,6 @@ RunFailure = Literal[
 ]
 RUN_FAILURES: tuple[RunFailure, ...] = get_args(RunFailure)
 
-# What reading a resume's file came to.
 type ReadState = Literal["found", "cut", "none_found", "failed"]
 
 # The sources whose jobs a person may add by a link.
@@ -74,11 +73,9 @@ Stage = Literal[
     "no-response",
 ]
 
-# What a person's key is used for.
 Purpose = Literal["scoring", "interview", "questions", "briefs", "resumes"]
 PURPOSES: tuple[Purpose, ...] = get_args(Purpose)
 
-# What a model can write about one lead.
 WritingKind = Literal["brief", "resume"]
 WRITING_KINDS: tuple[WritingKind, ...] = get_args(WritingKind)
 

@@ -22,7 +22,7 @@ class NamesItsFailures(ChatOpenAI):
     cannot be read.
 
     For the first, LangChain raises a ``ValueError`` with OpenAI's whole error, which no
-    caller could tell from a fault of its own, and whose message may quote the request.
+    caller could tell from a fault of its own.
     """
 
     async def _agenerate(

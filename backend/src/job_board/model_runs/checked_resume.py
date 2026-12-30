@@ -1,4 +1,4 @@
-"""The resume that what a person asks a model for is written from."""
+"""The text of a resume that its person has checked, for a model to write from."""
 
 from sqlalchemy.ext.asyncio import AsyncSession
 

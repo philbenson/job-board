@@ -1,9 +1,10 @@
-"""Text put between tags in a prompt, so that nothing inside can close or open a block.
+"""Text put between tags in a prompt.
 
-Any of the blocks' tags in a text from a person or a stranger is broken first, in any
-case or spacing, and however hidden by characters that are no part of a tag, written in
-fullwidth forms, or spaced by breaks that a writer of JSON put as escapes. Text holding no
-such tag is sent as it was, byte for byte.
+Invariant: text from a person or a stranger cannot close or open one of the prompt's
+blocks. Any of the blocks' tags in it is broken first, in any case or spacing, and however
+hidden by characters that are no part of a tag, written in fullwidth forms, or spaced by
+breaks that a writer of JSON put as escapes. Text holding no such tag is sent as it was,
+byte for byte.
 """
 
 import re
@@ -33,7 +34,6 @@ def _folded(text: str) -> tuple[str, list[int]]:
 
 
 def tag_breaker(*names: str) -> Callable[[str], str]:
-    """A function giving text with the opening bracket of every tag named here broken."""
     named = "|".join(map(re.escape, names))
     tag = re.compile(rf"<{_ROOM}(?:/{_ROOM})?(?:{named})\b", re.IGNORECASE)
 

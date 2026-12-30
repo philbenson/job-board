@@ -44,9 +44,7 @@ from job_board.web.writes_after_deletion import answer_writes_after_deletion
 
 
 def create_app(settings: Settings | None = None, *, routes_page: bool = True) -> FastAPI:
-    """Build the application.
-
-    ``routes_page`` serves FastAPI's pages about the routes, ``/docs`` and
+    """``routes_page`` serves FastAPI's pages about the routes, ``/docs`` and
     ``/redoc``. Their scripts come from another company's network, in whatever
     version it holds, so they are left out where people sign in. The description
     they show, ``/openapi.json``, is served either way.

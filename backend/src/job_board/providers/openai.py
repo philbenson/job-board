@@ -60,8 +60,8 @@ CHECK_TIMEOUT_SECONDS = 10.0
 CHECK_RETRIES = 1
 
 # For the standard service. A project set to priority processing pays more, and one that
-# keeps its data in one region a tenth more. So does a request whose input passes 272,000
-# tokens, which none here comes near, since each part of one is held to a length.
+# keeps its data in one region a tenth more. A request whose input passes 272,000 tokens
+# has higher prices too, but none here comes near, since each part of one is held to a length.
 PRICES_PAGE = Page("current prices", "https://developers.openai.com/api/docs/pricing")
 PRICES_READ_ON = date(2026, 12, 24)
 PRICES: Mapping[str, Price] = {
@@ -95,12 +95,11 @@ _COUNTRY_REFUSED = "unsupported_country_region_territory"
 _COUNTRY_REFUSED_WORDS = "country, region, or territory not supported"
 _REQUEST_REFUSED = "misalignment_policy_violation"
 _WHOLE = "completed"
-# How a reply that came as a success can say that it failed for a while.
+# The codes of a passing fault, in a reply that came as a success.
 _REPLY_FAILED = {"server_error": "server-error", "rate_limit_exceeded": "rate-limited"}
 
 
 def _load_client() -> None:
-    """Both clients, though a check needs OpenAI's alone: LangChain's adds little to it."""
     import job_board.providers.openai_chat  # noqa: F401
 
 
@@ -142,14 +141,13 @@ async def _confirm_key(key: str, http_client: httpx2.AsyncClient | None) -> None
 
 
 def _country_refused(error: openai.APIStatusError) -> bool:
-    """Judged by the address of the server that asked, so it says nothing of the key."""
     return error.status_code == 403 and (
         error.code == _COUNTRY_REFUSED or _COUNTRY_REFUSED_WORDS in error.message.lower()
     )
 
 
 def _said_of_the_key(error: openai.APIStatusError) -> OfTheKey | None:
-    """None for a refusal of anything in front of OpenAI's API.
+    """None where the error says nothing of the key, as from anything in front of OpenAI's API.
 
     Its documents give no code for either refusal. Each error of its own is an object that
     has a ``code``, if only a null one, as its client declares it.
@@ -200,6 +198,7 @@ def _chat_model(key: str, limits: ChatLimits, base_url: str | None) -> BaseChatM
         # thought, sealed by OpenAI.
         store=False,
         include=["reasoning.encrypted_content"],
+        # Both, or LangChain's package makes a client of its own in the place of this one.
         root_async_client=client,
         async_client=client.chat.completions,
     )
@@ -341,7 +340,7 @@ OPENAI = Provider(
     not_permitted_advice="",
     model=MODEL,
     model_name="GPT-6.2 Sol",
-    slowest_tokens_per_second=25,  # assumed
+    slowest_tokens_per_second=25,
     load_client=_load_client,
     confirm_key=_confirm_key,
     key_refusal=_key_refusal,
@@ -360,7 +359,7 @@ OPENAI = Provider(
     # "Approximately", says https://developers.openai.com/api/docs/concepts, read on
     # 2026-12-25
     characters_a_token=Decimal("4"),
-    tool_tokens=0,  # it names no charge for them, and what they are is counted by its length
+    tool_tokens=0,  # no charge for showing them is named, and their own text is counted by length
     reads_an_opening_back=True,
     errors=_errors,
     failure_reason=_failure_reason,

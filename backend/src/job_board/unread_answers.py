@@ -62,6 +62,7 @@ class UnreadAnswerLimit(H11Protocol):
         elif left and now - self._same_since >= LONGEST_STILL_SECONDS:
             self.transport.abort()  # closing would wait for the reader to take the rest
             return
+        # One that is closing, with nothing left to take, ends by itself.
         if left or not self.transport.is_closing():
             self._look_later()
 

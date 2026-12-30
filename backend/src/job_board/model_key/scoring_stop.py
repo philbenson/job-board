@@ -7,7 +7,8 @@ the country this service asks from.
 
 Unlike a failure, none of these stops the service using the key: the next batch
 asks again. Scoring runs with nobody there to be told, so the reason is kept
-beside the key, for the person to read with it.
+beside the key, for the person to read with it. The other ends of a batch are left out:
+they pass by themselves, mark the key as failed, or are the operator's to put right.
 """
 
 from typing import cast, get_args

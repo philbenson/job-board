@@ -24,8 +24,8 @@ The form the callers write in is one a provider turns into its own:
 - a system prompt is one text, the same from request to request;
 - an answer in a set form is asked for by a pydantic model or by a JSON schema
   with a ``title``;
-- a message's ``additional_kwargs`` hold this service's own marks, and are never
-  sent.
+- a mark that a caller puts in a message's ``additional_kwargs`` is never sent. A
+  provider's module and LangChain's package for it keep things there that are.
 """
 
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping, Sequence
@@ -63,7 +63,7 @@ type AnswerForm = type[BaseModel] | dict[str, Any]
 
 
 class ReplyFailed(Exception):
-    """A request answered as a success, with a reply that says it failed.
+    """A request answered as a success, with a reply that says it failed. Holds the code alone.
 
     Such a reply may be billed, as a refusal is not, though both can give one reason.
     """
@@ -77,7 +77,8 @@ def only_broken_calls(reply: AIMessage) -> bool:
     """Whether a reply called tools and the input of none of its calls was whole.
 
     There is then no call to answer, and it counts as cut off. A broken call beside a
-    whole one is answered instead (``unread_calls`` of ``job_board.model_runs.tool_calls``).
+    whole one is answered instead, so that the model can make it again
+    (``unread_calls`` of ``job_board.model_runs.tool_calls``).
     """
     return bool(reply.invalid_tool_calls) and not reply.tool_calls
 
@@ -95,9 +96,9 @@ class ChatLimits:
     max_tokens: int  # what the model thinks and what it writes, together
     effort: Effort
     timeout_seconds: float  # the longest wait for the reply; connecting has a short one of its own
-    # For a process whose event loops come and go, at a provider whose package keeps one
-    # set of connections for the whole process: one left open by a loop that has ended
-    # would be handed to the next, which cannot use it. A chat model with connections of
+    # For a process whose event loops come and go. A connection left open by a loop that has
+    # ended is of no use to the next, which would be handed it where a provider's package
+    # keeps one set of connections for the whole process. A chat model with connections of
     # its own ignores this.
     closes_connection: bool = False
     # Whether no later request goes on from this one, so that a provider paid to keep
@@ -149,9 +150,12 @@ class Provider:
     # The one model asked for everything, which a key is checked against.
     model: str
     model_name: str  # as its own page calls it, for people
-    # What it thinks included. A speed it is taken to beat, assumed for each provider.
+    # The slowest that a reply is assumed to come, with what the model thinks counted.
     slowest_tokens_per_second: int
 
+    # Loads the provider's client and LangChain's for it. A check needs the first alone, to
+    # which the second adds little.
+    #
     # Whatever here needs the client loads it as well. This is for a caller who would
     # rather wait for that at a time of its own: before a limit starts, or beside an event
     # loop that others are waiting on.
@@ -172,6 +176,7 @@ class Provider:
     close: Callable[[BaseChatModel], Awaitable[None]]
     # That model answering in a set form. A reply gives ``raw``, the message as it
     # came, ``parsed``, and ``parsing_error`` where it could not be read, or was declined.
+    # ``parsed`` can be half an answer with no error (``set_form``), so ask ``ending`` first.
     answering: Callable[[BaseChatModel, AnswerForm], Runnable[LanguageModelInput, dict[str, Any]]]
     with_tools: Callable[[BaseChatModel, Sequence[Tool]], Runnable[LanguageModelInput, AIMessage]]
     # Shown the same tools and free to call none of them, so what was said with
@@ -179,8 +184,8 @@ class Provider:
     with_tools_only_shown: Callable[
         [BaseChatModel, Sequence[Tool]], Runnable[LanguageModelInput, AIMessage]
     ]
-    # The conversation so far, whoever wrote its replies, as this provider takes it from
-    # the saved key of the second: see ``history``.
+    # The conversation so far, whoever wrote its replies, as this provider takes it. The
+    # second is the ``mark`` of the saved key it will be sent on: see ``history``.
     history: Callable[[Sequence[BaseMessage], str], list[BaseMessage]]
     # A system message that later requests opening with the same text read from the cache.
     cached_system: Callable[[str], SystemMessage]
@@ -203,7 +208,6 @@ class Provider:
     # What the client raises for a request that failed, a lost connection included.
     # A function, since the classes come with the client.
     errors: Callable[[], tuple[type[Exception], ...]]
-    # The reason never quotes the error's message, which may quote the request.
     failure_reason: Callable[[Exception], tuple[str, KeyFailure | None]]
 
     refused_settings: tuple[RefusedSetting, ...]

@@ -1,8 +1,8 @@
 """What every provider's failed requests share: silences, unreadable answers and refusals.
 
-Invariant: a reason is made of a status and of codes that look like codes, never of an
-error's message, which may quote the request. It is written to a table, a log and an
-answer.
+Invariant: a reason is made of fixed words, a status, codes that look like codes and the
+names of errors' classes, never of an error's message, which may quote the request. It is
+written to a table, a log and an answer.
 """
 
 import logging
@@ -21,7 +21,7 @@ log = logging.getLogger(__name__)
 class UnreadableReply(Exception):
     """A request answered as a success, with what its client could not read.
 
-    Holds the class of the client's own error alone, whose message may quote the reply.
+    Holds the name of the class of the client's own error alone: its message may quote the reply.
     The fault may be this service's own, as when a client's package does not know a new
     kind of reply. So it has a reason of its own, by which the operator hears of a repeat.
     """
@@ -37,7 +37,7 @@ class NotJson(UnreadableReply):
     not know.
     """
 
-    reason = "server-error"  # as that same page sent as a 502 is
+    reason = "server-error"  # the reason of the same page when it is sent as a 502
 
 
 @contextmanager

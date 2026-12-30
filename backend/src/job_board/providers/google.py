@@ -9,8 +9,9 @@ class.
 ``vertexai=False`` is said wherever a client or a model is made, since the environment
 could turn either to Vertex AI, of Google's cloud. LangChain's package, turned that way,
 writes the key into the process's environment, where another person's request would find
-it. Told so, the package still does not tell the client it builds, which then asks at
-Vertex AI's paths and is not answered: so the settings that turn it are refused.
+it. ``vertexai=False`` stops that. It does not reach the client that the package builds,
+which goes by the environment, and would ask at Vertex AI's paths and not be answered. So
+the settings that would turn that client are refused.
 """
 
 from collections.abc import Mapping, Sequence
@@ -58,9 +59,9 @@ if TYPE_CHECKING:
 # Google without billing may be read by people and used to improve its products,
 # and a resume is sent.
 #
-# LangChain's package has to read another model's name as one of Gemini 3 or later, from
-# the digits after ``gemini-``: it leaves out of any other's requests the signatures that
-# the newer ones ask for.
+# Another model here needs a name that LangChain's package reads as one of Gemini 3 or
+# later, from the digits after ``gemini-``. From any other's requests it leaves out the
+# signatures that the newer ones ask for.
 MODEL = "gemini-4-neon"
 GOOGLE_API = "https://generativelanguage.googleapis.com"
 API_VERSION = "v1beta"
@@ -134,7 +135,6 @@ _KEY_OR_BILLING = (
 
 
 def _load_client() -> None:
-    """Both clients, though a check needs Google's alone: LangChain's adds little to it."""
     import job_board.providers.google_chat  # noqa: F401
 
 
@@ -184,14 +184,13 @@ def _reasons(error: errors.APIError) -> list[str]:
 
 
 def _said_of_the_key(error: errors.APIError) -> OfTheKey | None:
-    """None for a refusal of anything in front of Google's API."""
+    """None where the error says nothing of the key, as from anything in front of Google's API."""
     if error.code == 400 and _NOT_A_KEY in _reasons(error):
         return "rejected"
     return _OF_THE_KEY.get((error.code, error.status))
 
 
 def _country_refused(error: errors.APIError) -> bool:
-    """Judged by the address of the server that asked, so it says nothing of the key."""
     return (
         error.code == 400
         and error.status == _BILLING_OR_COUNTRY
@@ -372,7 +371,7 @@ GOOGLE = Provider(
     not_permitted_advice=_KEY_OR_BILLING,
     model=MODEL,
     model_name="Gemini Neon",
-    slowest_tokens_per_second=25,  # assumed
+    slowest_tokens_per_second=25,
     load_client=_load_client,
     confirm_key=_confirm_key,
     key_refusal=_key_refusal,
@@ -390,7 +389,7 @@ GOOGLE = Provider(
     prices_read_on=PRICES_READ_ON,
     # From https://aistudio.google.com/docs/tokens, read on 2026-12-25
     characters_a_token=Decimal("4"),
-    tool_tokens=0,  # it names no charge for them, and what they are is counted by its length
+    tool_tokens=0,  # no charge for showing them is named, and their own text is counted by length
     # It keeps an opening where it can and promises none:
     # https://aistudio.google.com/docs/caching, read on 2026-12-25
     reads_an_opening_back=False,
@@ -405,8 +404,8 @@ GOOGLE = Provider(
             "resume, profile and answers, the postings and the model's replies; unset it",
             refused_when_empty=False,
         ),
-        # Neither is read for what is asked here, but by the part of the client that
-        # Google moves its users to.
+        # Nothing asked here reads either today. The part of the client that Google moves
+        # its users to does.
         RefusedSetting(
             "GOOGLE_GENAI_DEFAULT_HEADERS",
             "adds headers to requests to Google, which could "
@@ -428,8 +427,7 @@ GOOGLE = Provider(
             "failures this service does not know from its own faults; unset it",
             refused_when_empty=False,
         ),
-        # LangChain's package does not tell the client it builds which service to ask, so
-        # the client goes by these.
+        # The client that LangChain's package builds goes by these: see the top of the module.
         *(
             RefusedSetting(
                 name,

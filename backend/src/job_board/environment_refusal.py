@@ -1,4 +1,5 @@
-"""The environment variables under which nothing that asks a model on a person's key runs.
+"""The environment variables under which nothing here that asks a model starts: the web
+service, the scoring command, the scheduled functions and the evaluation all refuse to.
 
 The rule: a setting is refused if, whatever the code passes, it could send a
 person's text or key elsewhere, add a credential or a header to a request, or

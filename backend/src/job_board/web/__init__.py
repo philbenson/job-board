@@ -8,5 +8,5 @@ as ``job_board/model_runs/refusals.py`` does.
 
 What only one feature's routes need belongs with that feature, but for the sentences that the web
 app recognizes, all in ``recognized_refusals.py``. The code behind the routes may take nothing from
-here.
+here. A file that answers for routes may, wherever it stands, as ``model_runs/refusals.py`` does.
 """

@@ -16,7 +16,8 @@ from job_board.table_codes import WritingKind
 def has_writing(person_id: int, kind: WritingKind, stale_after: timedelta) -> ColumnElement[bool]:
     """Whether the person has one about a posting's job, or is having one written.
 
-    Over ``postings``. One that failed with none before it is none.
+    For a statement that selects from ``postings``. One that failed, with none before it, does
+    not count.
     """
     return (
         writings_of_job(person_id, Posting.job_key)

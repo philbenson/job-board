@@ -19,7 +19,7 @@ from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 VERSION = 1
-KEY_ID_BYTES = 4  # it is not a secret
+KEY_ID_BYTES = 4
 KEY_ID_LABEL = b"model-key-id"
 NONCE_BYTES = 12  # the nonce length AES-GCM is designed for
 TAG_BYTES = 16  # the library appends the tag to the ciphertext
@@ -27,7 +27,9 @@ ASSOCIATED_DATA_PREFIX = b"model-key:v1:"
 
 
 class SealBroken(Exception):
-    """Raised for every cause alike, and carries none of the sealed bytes or the key."""
+    """Raised alike for every cause but a changed service key, and carries none of the sealed
+    bytes or the key.
+    """
 
     def __init__(self) -> None:
         super().__init__("the sealed model key could not be opened")
@@ -55,7 +57,6 @@ def seal(plaintext: str, person_id: int, provider: str, *, service_key: bytes) -
 
 
 def sealed_with(sealed: bytes, *, service_key: bytes) -> bool:
-    """Read without opening the seal."""
     return (
         len(sealed) >= 1 + KEY_ID_BYTES
         and sealed[0] == VERSION

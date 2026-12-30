@@ -1,7 +1,7 @@
 """The most that a text or a list may hold, checked, and said in the API's description.
 
 The web app says these limits itself, and its ``frontend/src/api/numberLimits.test.ts``
-holds its copies to the description. Each number has a name of its own there, since
+holds its copies to the description. Each number has a name of its own in that, since
 ``maxLength`` and ``maxItems`` count what is sent, and these checks count what is left once
 the ends are trimmed and the letters composed, or the repeats dropped.
 """

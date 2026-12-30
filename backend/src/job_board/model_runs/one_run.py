@@ -6,7 +6,7 @@ loaded. Writing how it ended comes after, outside that time.
 Invariant: before each request what was asked for and the key are looked for again
 (``check_still_asked``). A run whose own row was ended for it, or went with its
 person's data, sends nothing more, writes nothing, and has not failed. One whose key
-was removed, replaced or refused has failed.
+was removed, replaced or refused sends nothing more on it, and has failed.
 
 Invariant: every way a run can end is written to its row, once: what it made, its
 failure, or that shutdown cut it off. Only a process that dies, or a database that does
@@ -42,8 +42,8 @@ logger = logging.getLogger(__name__)
 # The seconds before each further try at keeping what a run made, for a database that is
 # being restarted or whose every connection is taken.
 KEPT_AGAIN_AFTER = (2, 5)
-# How long all the tries may take together. The driver needs up to ten seconds more to let
-# go of a statement whose database has fallen silent, so the last try is over within 50,
+# How long all the tries may take together. The last can go on for ten seconds more, while
+# the driver lets go of a statement whose database has fallen silent. That is 50 in all,
 # inside the minute a run has past its time to write its end (``STALE_AFTER`` of each
 # kind). Later than that, the person may already have asked, and paid, again. The 20
 # seconds a shutdown waits for a run are enough only where the database refuses at once:
@@ -83,8 +83,8 @@ def model_for(
     taken: Taken,
     real: Callable[[Provider, str], AbstractAsyncContextManager[BaseChatModel]],
 ) -> AbstractAsyncContextManager[BaseChatModel]:
-    """The key is unsealed here and kept nowhere but in the model. ``real`` is the kind's
-    own, on ``Provider.opened``.
+    """The key is unsealed here and kept nowhere but in the model. ``real`` opens the model
+    as this kind of run asks it, by ``Provider.opened``.
     """
     provider = taken.key.provider
     key = open_sealed(
@@ -132,8 +132,7 @@ async def _run[Made](
             limit,
             marking_a_failed_key(services.sessionmaker, taken.person_id, taken.key),
         ):
-            # In a thread, since the event loop has everybody else's requests to answer
-            # meanwhile, and before the limit, which is for what the making takes.
+            # In a thread and before the limit, as ``check_key`` does.
             await asyncio.to_thread(taken.key.provider.load_client)
             ends = asyncio.get_running_loop().time() + seconds
             limit.reschedule(ends)
@@ -148,8 +147,8 @@ async def _run[Made](
             if limit.expired()
             else run_failure(taken.key.provider, error)
         )
-    # Said only of a row that was still there to fail: a deletion can show as nothing
-    # to read, or as the model failing on its own account meanwhile.
+    # Warned of only where the row was still there to fail. A run whose person's data was
+    # deleted meanwhile can end here too, with nothing to read or with a model that failed.
     if await end(services.sessionmaker, kind, taken.id, failure=code):
         logger.warning("person %d: %s's run failed: %s", taken.person_id, kind.named, reason)
 

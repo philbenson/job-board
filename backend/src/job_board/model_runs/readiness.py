@@ -13,7 +13,7 @@ Missing = Literal["working-key", "checked-resume-text"]
 
 @dataclass(frozen=True)
 class Readiness:
-    key: SavedKey | None  # None too when its provider refused it
+    key: SavedKey | None  # as ``working_key`` gives it
     resume_text: str | None = field(repr=False)  # once the person checked it
 
     @property

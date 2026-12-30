@@ -2,11 +2,11 @@
 
 Invariant: a person has one document of a kind about a job, the last one finished, and
 it is read, replaced and thrown away on whichever board's posting of the job is named
-(``job_board.postings.duplicates``). One that fails leaves the one before it standing. Two
-jobs that an edit makes one may have two until the next is finished: the later one is read.
+(``job_board.postings.duplicates``). One that fails leaves the one before it standing. An
+edit can make two jobs one, which then has two until the next is finished: the later is read.
 
 Invariant: the day's limit counts all that were asked for. So one thrown away keeps its
-row, empty, until it is a day old.
+row, empty, and an empty row a day old goes when another of its kind is asked for.
 
 Invariant: only a document the person has been shown is thrown away. So it is named by its
 number, and a later one is left as it is.
@@ -28,8 +28,6 @@ from job_board.table_codes import RunFailure, WritingKind
 
 @dataclass(frozen=True, eq=False)
 class Writing(Kind):
-    """One kind of ``lead_writings``, whose rows ``code`` names."""
-
     table: type[LeadWriting] = field(default=LeadWriting, init=False)
     code: WritingKind
 
@@ -53,13 +51,16 @@ class Document:
 @dataclass(frozen=True)
 class WritingProgress:
     document: Document | None
-    running: bool  # whether another is being written
-    failure: RunFailure | None  # why the last one asked for was not written
-    last_asked: int | None  # the last one's number
+    running: bool
+    failure: RunFailure | None
+    last_asked: int | None
 
 
 async def write_down(session: AsyncSession, kind: Writing, person_id: int, posting_id: int) -> int:
-    """The id of a new one's row. Called in the transaction in which its turn was taken."""
+    """The id of a new one's row. Deletes the person's empty rows of the kind that are a day old.
+
+    Called in the transaction in which its turn was taken.
+    """
     await session.execute(
         delete(LeadWriting).where(
             kind.of(person_id),
@@ -89,7 +90,7 @@ async def finish(
 
     The person's row is taken first. A deletion of their data holds it and comes to the
     earlier document before this one, the other way round from here: without that row
-    PostgreSQL would have to end one of the two.
+    the two would deadlock, and PostgreSQL would end one of them.
     """
     async with sessionmaker() as session, session.begin():
         await take_turn(session, person_id)
@@ -169,9 +170,10 @@ async def throw_away(
     """Empties the one named, and any before it; False, with nothing changed, if a later stands.
 
     True too when there was nothing to do: none stands, or the number is above the one that
-    does.
+    does. The number is compared with the person's own about that job alone, so the answer
+    says nothing of whose any other number is.
 
-    Why the next was not written goes too, or the next read would tell of a failure with no
+    The failure of the last one asked for goes too, or the next read would tell of it with no
     document. One being written goes on, and is kept when it is finished. Whoever calls commits.
     """
     about = kind.about(person_id, posting_id)

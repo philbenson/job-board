@@ -27,8 +27,10 @@ def is_refused_control(character: str) -> bool:
 
 
 def checked_writing(noun: str, max_length: int) -> Callable[[str], str]:
-    """``noun`` names the kind of writing with its article, "an answer"."""
-    kind = noun.split(" ", 1)[1]  # without its article
+    """``noun`` names the kind of writing in one word with its article, "an answer": the word goes
+    into the errors' codes as it stands.
+    """
+    kind = noun.split(" ", 1)[1]
     named = noun[0].upper() + noun[1:]
 
     def check(text: str) -> str:

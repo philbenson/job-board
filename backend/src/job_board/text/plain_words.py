@@ -1,10 +1,10 @@
-"""Text as its words alone, whatever the page they were laid out on, and whether it holds some.
+"""A text as its words alone, however it was laid out, and whether it holds some given words.
 
 What a model wrote is compared with a person's own text here, so these are no difference:
 case, accents, line breaks, bullets, the punctuation between words, and which dash or
 quotation mark it has.
 
-Words are compared whole, but in the scripts that put no space between words, where nothing
+Words are compared whole, except in the scripts that put no space between them: nothing there
 says where one ends.
 """
 
@@ -52,7 +52,8 @@ _SIGNED = re.compile(r"[A-Za-z0-9+#][+#]")
 
 
 def plain(text: str, *, keep_case: bool = False) -> str:
-    """The text without case, accents, bullets, what is invisible, or its kinds of dash and quote.
+    """The text without accents, bullets, what is invisible, its kinds of dash and quote, or, unless
+    ``keep_case``, its case.
 
     The marks of a script without spaces stay: without them it would be other words.
     """
@@ -71,8 +72,8 @@ def plain(text: str, *, keep_case: bool = False) -> str:
 
 
 def unbroken(text: str) -> tuple[str, ...]:
-    """Plain text as it stands, then with each hyphen that a line broke at taken as only the
-    line's, then as the word's own, as in "full-stack".
+    """Three readings of plain text: as it stands, with each word that a line broke put together
+    again, and with the hyphen at each break kept as the word's own, as in "full-stack".
     """
     return text, _BROKEN_WORD.sub("", text), _BROKEN_AT_A_HYPHEN.sub("-", text)
 

@@ -63,7 +63,8 @@ def verify_session_token(token: str, settings: Settings) -> str:
     except jwt.InvalidTokenError:
         raise TokenRefused("claims") from None
 
-    # The origin of the page that asked Clerk for the token.
+    # The origin of the page that asked Clerk for the token, so that one lifted from another
+    # site's page is refused.
     party = payload.get("azp")
     if not isinstance(party, str) or party not in settings.clerk_authorized_parties:
         raise TokenRefused("party")

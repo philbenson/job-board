@@ -6,8 +6,9 @@ key. Of the location of a field nobody knows, this answer keeps only where it st
 name is whatever the sender wrote.
 
 The answer is written in ASCII alone, with every other character escaped. JSON can spell
-half of a surrogate pair, and no UTF-8 text can hold one, so writing it unescaped would
-turn a refusal into a server error.
+half of a surrogate pair, and no UTF-8 text can hold one. The validation library refuses
+one first. If one ever got through, writing it unescaped would turn a refusal into a
+server error.
 """
 
 import json

@@ -1,7 +1,6 @@
 """Reading a failed request to a model, and recording what it says of the person's key.
 
-Invariant: a reason names the failure's kind and never quotes the error's message, which
-may quote the request.
+Invariant: a reason names the failure's kind and never quotes the error's message.
 """
 
 from sqlalchemy import func, update
@@ -14,7 +13,9 @@ from job_board.table_codes import KeyFailure
 
 
 def failed_requests(provider: Provider) -> tuple[type[Exception], ...]:
-    """What a request timed by its caller can fail with, for an ``except`` before the reason."""
+    """What a request can fail with: the provider's errors, and ``TimeoutError``, which a limit of
+    the caller's own raises.
+    """
     return (*provider.errors(), TimeoutError)
 
 

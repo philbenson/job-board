@@ -27,8 +27,9 @@ def _stored(reason: str) -> RunFailure:
     """The stored code for a reason ``failure_reason`` gives.
 
     A spending limit, one the person set or the monthly one of their usage tier, is
-    ``no-credit`` too, and the page's sentence for it names all three. A reply that could
-    not be read is ``server-error``: the page has nothing else to say of it.
+    ``no-credit`` too, and the page's sentence for it names all three. Only the key differs:
+    it is left unmarked, since a limit lifts by itself. A reply that could not be read is
+    ``server-error``: the page has nothing else to say of it.
     """
     if reason == "spend-limit":
         return "no-credit"

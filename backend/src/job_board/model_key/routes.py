@@ -9,11 +9,13 @@ is asked, so a slow check never ties up the pool. The session's work up to the
 check is committed first.
 
 Invariant: a person has one key at a time, whichever provider it is of, and
-Remove leaves them none. So Remove is refused while a key of theirs is being
-checked, which would be written after it. A page can go on showing a key that
+Remove leaves them none. So Remove is refused while this process is checking a key
+of theirs, which would be written after it. A page can go on showing a key that
 another page has replaced, so Remove can name the key it is for, by when that key
-was checked, and leaves any other in place. A saved key takes the earlier one's
-place in one statement, so there is no moment with neither.
+was checked, and leaves any other in place. Nothing is written unless the provider
+accepts the key: a refused one leaves an earlier one in place. An accepted one takes
+its place in one statement, so there is no moment with neither, and of two saved at
+the same instant the later stays.
 
 That invariant holds for a key of a provider this build does not name, which another
 build may have saved: left there, that build would go on spending on a key its owner had
@@ -82,7 +84,8 @@ class SavedModelKey(BaseModel):
     provider: ProviderCode
     last_four: str
     checked_at: datetime
-    # False when the key was sealed under a service key this service no longer holds.
+    # False when the key was sealed under a service key this service no longer holds: the
+    # person must enter it again.
     usable: bool
     failure: KeyFailure | None
     failed_at: datetime | None
@@ -310,7 +313,8 @@ async def remove_model_key(
     theirs = ModelKey.person_id == person.id
     removal = delete(ModelKey).where(theirs)
     if checked_at is not None:
-        # Compared by the database, which keeps the time whole and in no zone.
+        # Compared by the database, as moments: the zone that one is written in makes no
+        # difference.
         removal = removal.where(ModelKey.checked_at == checked_at)
     removed = await session.scalar(removal.returning(ModelKey.id))
     if (

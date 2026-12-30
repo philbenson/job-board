@@ -1,4 +1,4 @@
-"""A person's own row: the turn that a change of theirs takes at it, and whether it is still there.
+"""A person's own row: the lock that each change of theirs takes on it, and whether it is there.
 
 Everything kept of a person hangs on this row by a foreign key. One whose data was deleted has no
 row, and the database refuses whatever is written for them.

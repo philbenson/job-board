@@ -17,9 +17,8 @@ def get_settings(request: Request) -> Settings:
 
 
 async def get_session(request: Request) -> AsyncIterator[AsyncSession]:
-    """A session for one request, closed when the request ends.
-
-    Nothing is committed here: what writes commits its own work.
+    """Nothing is committed here: what writes commits its own work, and a lock that a read took
+    goes with the session.
     """
     sessionmaker: async_sessionmaker[AsyncSession] = request.app.state.sessionmaker
     async with sessionmaker() as session:

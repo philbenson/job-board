@@ -1,9 +1,10 @@
 """A cap on the size of every request body, and on the time it takes to arrive, applied
 before anything reads it.
 
-Invariant: no route runs with a body over its cap, or with part of one. A body is read
-here in full before the app reads it, so the refusal comes before the sign-in check, and
-each request costs at most the cap in memory. It costs that for
+Invariant: no route runs with a body over its cap, or with part of one. A body declared
+over the cap is refused unread, and any other as soon as it passes the cap; only a whole
+one reaches the app. So the refusal comes before the sign-in check, and a request holds no
+more in memory than the cap and the part that passed it. It holds that for
 ``LONGEST_ARRIVAL_SECONDS`` at most: uvicorn has no limit on how long a body takes, so a
 sender who stops half way, signed in or not, could hold a connection for good.
 
@@ -28,7 +29,8 @@ LARGEST_BODY_BYTES = 64 * 1024
 LONGEST_ARRIVAL_SECONDS = 30.0
 TOO_SLOW = json.dumps({"detail": "The request body took too long to arrive."}).encode()
 TOO_LARGE = json.dumps({"detail": "The request body is too large."}).encode()
-# A resume upload runs to 5 MiB, which would be read here before the sign-in check.
+# Matched exactly. A resume upload runs to 5 MiB, which would be read here before the
+# sign-in check.
 READS_ITS_OWN_BODY = frozenset({("PUT", "/resume")})
 
 

@@ -114,6 +114,7 @@ class DatabaseSettings(BaseSettings):
     the scheduled functions pass the value instead.
     """
 
+    # The last, or a validation error would quote the URL, password and all.
     model_config = SettingsConfigDict(env_file=".env", extra="ignore", hide_input_in_errors=True)
 
     database_url: SecretStr
@@ -147,9 +148,7 @@ class ScoringSettings(DatabaseSettings):
 
 
 class Settings(ScoringSettings):
-    """Every setting of the web service.
-
-    The Clerk settings say whose session tokens to accept: the instance that
+    """The Clerk settings say whose session tokens to accept: the instance that
     issues them, the public key that checks their signature, and the origins of
     the pages allowed to send them.
     """

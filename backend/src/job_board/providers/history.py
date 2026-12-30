@@ -5,9 +5,9 @@ than its words and its tool calls: what the model thought, signed or sealed, and
 which only the one that made it can read. OpenAI and Google may refuse them from another
 key, and would then refuse the same conversation at every attempt after it.
 
-So a reply goes back whole only to the provider, and where that matters to the
-saved key, that made it. To any other it goes as its words and its tool calls,
-and so does one of the service's own lines, which names no provider.
+So a reply goes back whole only to the provider that made it, and to OpenAI and Google
+only on the saved key that it was made on. Otherwise it goes as its words and its tool
+calls, and so does one of the service's own lines, which names no provider.
 
 A tool call whose input was not whole JSON goes back as a call with an empty input, and
 only when it got a result: OpenAI refuses a conversation that holds a call without one,
@@ -46,6 +46,7 @@ def _emptied(reply: AIMessage, answered: Set[str]) -> list[ToolCall]:
 def prepared(
     messages: Sequence[BaseMessage], goes_back_whole: Callable[[AIMessage], bool]
 ) -> list[BaseMessage]:
+    """A reply that cannot go back whole is made anew: what was saved is left as it was."""
     answered = {message.tool_call_id for message in messages if isinstance(message, ToolMessage)}
     return [
         AIMessage(

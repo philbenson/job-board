@@ -12,7 +12,6 @@ type AskedFor = type[LeadQuestion] | type[LeadWriting]
 
 
 def run_has_died(table: AskedFor, stale_after: timedelta) -> ColumnElement[bool]:
-    """Whether a row was left unfinished by a run that is over: its age says so."""
     return and_(table.finished_at.is_(None), table.asked_at <= func.now() - stale_after)
 
 

@@ -32,7 +32,7 @@ class WritingOfJob(BaseModel):
 async def state_of_job(
     session: AsyncSession, kind: Writing, person_id: int, posting_id: int
 ) -> tuple[Document | None, WritingOfJob] | None:
-    """None if the posting is no lead of the person's."""
+    """None if the posting is no lead of the person's and no row of the kind is about its job."""
     found = await progress_of(session, kind, person_id, posting_id)
     if found.last_asked is None and not await is_rated_for(session, person_id, posting_id):
         return None

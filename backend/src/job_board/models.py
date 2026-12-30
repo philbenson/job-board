@@ -148,9 +148,9 @@ _JOB_KEY = " || '|' || ".join(
 class Posting(Base):
     """One job post on one board of one source, as the fetcher last read it.
 
-    The fetcher alone writes this table, and closes a posting once its source no longer
-    has it: its package ``store`` says when that is. ``last_seen_at`` is when the source
-    last listed it or said it was open.
+    The fetcher alone writes this table, and closes and reopens a posting: its package
+    ``store`` says when. ``last_seen_at`` is when the source last listed it or said it was
+    open.
 
     ``job_key`` is the same for two postings of one job, on the rule in
     ``job_board.postings.duplicates``. PostgreSQL works it out on every write, so it
@@ -209,9 +209,10 @@ Index(
 class PostingForm(Base):
     """How much writing a posting's application form asks for, as the fetcher last read it.
 
-    A posting with no row was never asked about. Both counts are null when the form is
-    unknown: the source showed none, or one that cannot be read. What counts as a written
-    answer is said once, in the fetcher's package ``form``. The questions are never kept.
+    A posting with no row was never asked about: the fetcher asks only a source that
+    publishes its forms. Both counts are null when the form is unknown: the source showed
+    none, or one that cannot be read. What counts as a written answer is said once, in the
+    fetcher's package ``form``. The questions are never kept.
 
     ``asked_at`` is when the source was last asked, whatever came of it. ``read_for`` is
     the posting's ``source_updated_at`` the form was last read for: a form is read again
@@ -309,7 +310,8 @@ Index(
 
 
 class LeftBoard(Base):
-    """A board that links of someone who deleted their data named, and the day the last went.
+    """A board that was named by links of a person who has deleted their data, and the day the
+    last of those went. It names no person and no job.
 
     The fetcher reads a row as one more removed link to the board, so the postings of a
     board that only that person named are still closed once they have gone.
@@ -318,8 +320,8 @@ class LeftBoard(Base):
     links went, never the moment: that would be one person's alone, and tie the
     boards they had linked together.
 
-    A row is never deleted. If the settings name the board later, the readings
-    from then on tell the fetcher so, as they do for a removed link.
+    A row is never deleted. If the settings name the board later, the fetcher sees that by
+    its own readings of the board since then (``fetch_runs``), as it does for a removed link.
     """
 
     __tablename__ = "left_boards"
@@ -371,6 +373,7 @@ class ResumeRow(Base):
     __table_args__ = (
         CheckConstraint("size_bytes BETWEEN 1 AND 5242880", name="size_bytes"),  # at most 5 MiB
         CheckConstraint(is_one_of("text_state", get_args(ReadState.__value__)), name="text_state"),
+        # ``MAX_RESUME_TEXT_LENGTH`` of ``resumes/text_rules.py``: the two change together.
         CheckConstraint("char_length(text) BETWEEN 1 AND 15000", name="text_length"),
         CheckConstraint(
             "text_state NOT IN ('found', 'cut') OR text IS NOT NULL", name="text_when_found"
@@ -397,8 +400,9 @@ class ResumeRow(Base):
 class Score(Base):
     """One person's rating of one posting, or a note that the model's reply could not be read.
 
-    It is the per-person lock, and not the unique constraint, that keeps a run from paying
-    twice for one rating. An unreadable reply has a row too, and is not retried.
+    It is the person's lock (``job_board.scoring.batch``), and not the unique constraint, that
+    keeps a run from paying twice for one rating. An unreadable reply has a row too, and is
+    not retried.
 
     The details after the reason may each be null: a rating made before they were asked
     for has none, and one whose detail could not be used keeps the rest.
@@ -485,9 +489,7 @@ class LeadMark(Base):
 
 
 class ApplicationUpdate(Base):
-    """One thing that happened after a person applied, on the day it happened.
-
-    Invariant: an update belongs to a mark of kind ``applied``. The table does not check
+    """Invariant: an update belongs to a mark of kind ``applied``. The table does not check
     it: ``job_board.marks.updates``, which writes them, finds an application first.
     """
 
@@ -574,7 +576,7 @@ class UnratedRequest(Base):
 
     A request whose rating or unreadable reply is in ``scores`` has no row here, since
     both are counted, unless the connection was lost as the rating was written. One
-    refused before the model started on it has neither.
+    refused before the model started on it has no row in either table.
 
     Invariant: ``job_board.postings.unrated_requests`` alone writes here, and deletes
     what is more than a day old.
@@ -621,7 +623,8 @@ class DroppedPosting(Base):
 class ModelUsage(Base):
     """What the requests on a person's own model key came to in one day, by purpose and model.
 
-    The model is the one the code asked for, not the name a reply gives itself.
+    Counts alone: nothing here says which posting was rated or what was said. The model is
+    the one the code asked for, not the name a reply gives itself.
 
     Invariant: each token of a request is in one of the three counts of what was read, and
     each of its reply in ``output_tokens``, since each of the four has a price of its own.
@@ -693,8 +696,8 @@ class LeadWriting(Base):
 
     Invariant: at most one document of a kind for a person and job, the last one
     written, on whichever board it was asked for. Finishing the next empties it, and
-    one that fails leaves it. Every other row is kept for the day's limit, which counts
-    it, and goes as the next of its kind is asked for, once it is a day old.
+    one that fails leaves it. Every other row holds none and is kept for the day's limit,
+    which counts it. One a day old goes when another of its kind is asked for.
 
     An unfinished row is a run still going, or one that is over and never said so: its age
     says which (``job_board.model_runs.asking``). As with a mark, deleting a posting
@@ -720,7 +723,6 @@ class LeadWriting(Base):
     asked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     failure: Mapped[str | None] = mapped_column(Text)
-    # In the shape its kind has.
     document: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
 
 

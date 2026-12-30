@@ -5,6 +5,9 @@ credential. The address is set here over anything the environment says. A chat
 model is given the key only as ``api_key``, which LangChain keeps as a secret:
 out of the model's repr and its serialized form, which every callback is
 handed.
+
+Its client follows a redirect, unlike the other providers' as they are made here. To
+another address the key does not go along, but what the model was sent does.
 """
 
 from collections.abc import Mapping, Sequence
@@ -98,7 +101,6 @@ _TIER_CAP_REACHED = "enforced_spend_limit_reached"
 
 
 def _load_client() -> None:
-    """Both clients, though a check needs Anthropic's alone: LangChain's adds little to it."""
     import job_board.providers.anthropic_chat  # noqa: F401
 
 
@@ -109,10 +111,11 @@ def _errors() -> tuple[type[Exception], ...]:
 
 
 def _only_this_key(key: str) -> Mapping[str, str]:
-    """Headers that carry the person's key and no other credential.
+    """Headers that carry the person's key and no other credential, for the client of a check.
 
-    Given to the client, they win over those ``ANTHROPIC_CUSTOM_HEADERS`` adds. Never on
-    the request: the client logs a request's own headers at debug level.
+    They win over those ``ANTHROPIC_CUSTOM_HEADERS`` adds, so a check does not rest on that
+    setting being refused at the start. Never for a chat model, whose repr would show them,
+    nor on the request: the client logs a request's own headers at debug level.
     """
     import anthropic
 
@@ -137,7 +140,7 @@ async def _confirm_key(key: str, http_client: httpx2.AsyncClient | None) -> None
 
 
 def _said_of_the_key(error: anthropic.APIStatusError) -> OfTheKey | None:
-    """None for a refusal of anything in front of Anthropic's API."""
+    """None where the error says nothing of the key, as from anything in front of the API."""
     return _OF_THE_KEY.get((error.status_code, error.type))
 
 

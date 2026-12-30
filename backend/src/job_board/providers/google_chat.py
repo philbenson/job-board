@@ -21,11 +21,14 @@ ERRORS = (APIError, ChatGoogleGenerativeAIError, httpx2.RequestError)
 
 
 class SaysNothing(Exception):
-    """An answer that came as a success and is no reply."""
+    """An answer that came as a success and is no reply.
+
+    Not one of ``ERRORS``, so that the block it is raised in makes it an ``UnreadableReply``.
+    """
 
 
 def _says_nothing(result: ChatResult) -> bool:
-    """Google's package makes an empty message of any JSON it finds no reply in, and of an
+    """LangChain's package makes an empty message of any JSON it finds no reply in, and of an
     empty body. A reply reports its tokens or says how it ended, even one with no words,
     and a prompt that Google blocked says so.
     """
@@ -39,8 +42,8 @@ def _says_nothing(result: ChatResult) -> bool:
 
 
 class NamesAnUnreadableReply(ChatGoogleGenerativeAI):
-    # Google keeps a prompt that is long enough without being asked, and charges for it:
-    # https://aistudio.google.com/docs/caching, read on 2026-12-25.
+    # Google keeps a prompt that is long enough without being asked, and charges for it from
+    # 2027-01-12: https://aistudio.google.com/docs/caching, read on 2026-12-25.
     keeps_what_it_reads: bool = True
 
     async def _agenerate(

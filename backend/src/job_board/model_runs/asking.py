@@ -27,7 +27,7 @@ A_DAY = timedelta(hours=24)
 
 
 class NoWorkingKey(Exception):
-    """The person has no key, or its provider refused it."""
+    """The person has no key that can be used: see ``working_key``."""
 
 
 class NoSuchLead(Exception):
@@ -44,6 +44,7 @@ class NoneLeft(Exception):
         self.next_at = next_at
 
 
+# Each kind is one object, equal to itself alone: hence ``eq=False``.
 @dataclass(frozen=True, eq=False)
 class Kind:
     table: AskedFor
@@ -133,6 +134,5 @@ async def ended_in(session: AsyncSession, kind: Kind, asked_id: int, **kept: Any
 async def end(
     sessionmaker: async_sessionmaker[AsyncSession], kind: Kind, asked_id: int, **kept: Any
 ) -> bool:
-    """``ended_in``, in a transaction of its own."""
     async with sessionmaker() as session, session.begin():
         return await ended_in(session, kind, asked_id, **kept)

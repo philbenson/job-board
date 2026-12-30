@@ -47,7 +47,6 @@ def signed_in_user_id(
     settings: Annotated[Settings, Depends(get_settings)],
     credentials: Annotated[HTTPAuthorizationCredentials | None, Security(BEARER)],
 ) -> str:
-    """The Clerk user id of a valid ``Authorization: Bearer`` token, or 401."""
     try:
         if credentials is None:
             # No header, or one that is not "Bearer" followed by a token.
@@ -64,6 +63,7 @@ def signed_in_user_id(
 
 
 async def current_person(
+    # In this order: a refused token never opens a session.
     clerk_user_id: Annotated[str, Depends(signed_in_user_id)],
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> Person:

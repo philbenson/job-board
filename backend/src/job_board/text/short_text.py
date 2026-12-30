@@ -23,8 +23,8 @@ SENT_TIMES_CAP = 10
 # The embeddings, overrides and isolates, which reverse or reorder how the rest of a line shows.
 DIRECTION_CONTROLS = frozenset(map(chr, [*range(0x202A, 0x202F), *range(0x2066, 0x206A)]))
 
-# The flags of England, Scotland and Wales are a black flag, then the region's code in tag
-# characters and one that ends it. Tags are format characters, which are otherwise trimmed.
+# The flags of England, Scotland and Wales are a black flag, the region's code in tag
+# characters, and a tag that ends it. Tags are format characters, which are otherwise trimmed.
 _BLACK_FLAG = "\U0001f3f4"
 _REGION_IN_TAGS = re.compile("[\U000e0020-\U000e007e]+\U000e007f")
 
@@ -41,7 +41,7 @@ def may_be_stored_alone(character: str) -> bool:
     """Whether a stored text of this character alone is still read.
 
     Looser than ``shows_something``, since texts were taken by this rule at first: a
-    character that joins that one alone must not make a stored profile unreadable.
+    character that ``shows_something`` alone refuses must not make a stored profile unreadable.
     """
     # Format characters (Cf: zero-width spaces, joiners) and combining marks
     # (Mn) show nothing on their own.
@@ -112,7 +112,7 @@ def checked_text(noun: str, max_length: int, *, stored: bool = False) -> Callabl
     shows something, and of any number of marks in a row.
     """
     shows = may_be_stored_alone if stored else shows_something
-    kind = _kind(noun.split(" ", 1)[1])  # without its article
+    kind = _kind(noun.split(" ", 1)[1])
     named = noun[0].upper() + noun[1:]
 
     def check(text: str) -> str:
