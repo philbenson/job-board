@@ -8,7 +8,7 @@ import type { Read, ThrownAway, WritingStanding } from '../../api/writings.ts'
 import { spokenPosting } from '../job/spokenPosting.ts'
 import type { Left } from '../panel/LeftToday.tsx'
 import { LOST_TOUCH, usePoll } from '../panel/usePoll.ts'
-import { failureSentence } from '../wording/interviewFailures.ts'
+import { failureSentence } from '../wording/modelFailures.ts'
 
 const NOT_READ = 'Could not load this. Close it and open it again to try.'
 const NOT_THROWN =

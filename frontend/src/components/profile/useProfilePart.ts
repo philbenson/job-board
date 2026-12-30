@@ -12,7 +12,7 @@ import { failed, whyNot } from '../../api/request.ts'
 import { refusalSentence, type Named } from '../controls/refusalSentence.ts'
 import { isLost, lookedUp } from '../controls/unsureSave.ts'
 import { useAskBeforeLeaving } from '../controls/useAskBeforeLeaving.ts'
-import { type Said, useStatusLine } from '../controls/useStatusLine.ts'
+import { type StatusWords, useStatusLine } from '../controls/useStatusLine.ts'
 import { noticeAnd } from '../wording/noticeText.ts'
 
 /**
@@ -43,7 +43,7 @@ export type ProfilePart<Route extends SectionRoute> = {
   /** Whether the section is stored: false until it is first saved, by any visit, and once it is deleted. */
   answered: boolean
   /** The editors' notice line, which also says a section was changed elsewhere. */
-  notice: Said
+  notice: StatusWords
   /** The save's line. */
   saveLine: string
   /** Puts a notice on the editors' line, as an editor adds an item or refuses to. */

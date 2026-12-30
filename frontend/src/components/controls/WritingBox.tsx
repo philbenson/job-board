@@ -1,5 +1,5 @@
 import { type Ref, useId, useState } from 'react'
-import { lengthOf } from '../wording/profileText.ts'
+import { lengthOf } from '../wording/textAndNumbers.ts'
 import { asStored } from './storedText.ts'
 import { whyNothingHappens } from './whyNothingHappens.ts'
 

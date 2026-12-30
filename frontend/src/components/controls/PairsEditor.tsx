@@ -1,5 +1,5 @@
 import { useId, useState, type FormEvent } from 'react'
-import { composed } from '../wording/profileText.ts'
+import { composed } from '../wording/textAndNumbers.ts'
 import { ignoreHeldEnter } from './ignoreHeldEnter.ts'
 import type { Choice } from './profileChoices.ts'
 import { useUnadded } from './unaddedText.ts'

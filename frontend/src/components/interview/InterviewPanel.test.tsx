@@ -12,7 +12,7 @@ import {
   stubInterviewService,
 } from '../../test/interviewAnswers.ts'
 import { GOOGLE } from '../../test/providerAnswers.ts'
-import { failureSentence } from '../wording/interviewFailures.ts'
+import { failureSentence } from '../wording/modelFailures.ts'
 import { InterviewPanel } from './InterviewPanel.tsx'
 
 // Clerk replaced by a stand-in that hands out a session token, so no test

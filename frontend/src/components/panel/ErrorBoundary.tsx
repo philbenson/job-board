@@ -1,6 +1,6 @@
 import { Component, type ReactNode } from 'react'
+import type { Part } from './pageParts.ts'
 import { PartHeading } from './PartHeading.tsx'
-import type { Part } from './partsOfThePage.ts'
 
 type Props = {
   /** What stands in the place of the children once one of them has thrown. */

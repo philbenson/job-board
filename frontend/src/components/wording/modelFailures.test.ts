@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { FAILURE_CODES } from '../../api/interview.ts'
 import { ANTHROPIC, GOOGLE, OPENAI } from '../../test/providerAnswers.ts'
-import { failureSentence } from './interviewFailures.ts'
+import { failureSentence } from './modelFailures.ts'
 
 describe('failureSentence', () => {
   it('says a sentence of its own for every failure code the backend sends', () => {

@@ -1,5 +1,5 @@
 import { Fragment } from 'react'
-import type { Said } from './useStatusLine.ts'
+import type { StatusWords } from './useStatusLine.ts'
 
 /**
  * A line that stays on the page and changes its words, which is what a screen
@@ -11,7 +11,7 @@ export function StatusLine({
   words,
   times,
   role = 'status',
-}: Said & { role?: 'status' | 'alert' }) {
+}: StatusWords & { role?: 'status' | 'alert' }) {
   return (
     <p role={role}>
       <Fragment key={times}>{words}</Fragment>

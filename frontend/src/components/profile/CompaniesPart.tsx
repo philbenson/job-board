@@ -8,8 +8,8 @@ import {
 } from '../../api/profileLimits.ts'
 import { PairsEditor } from '../controls/PairsEditor.tsx'
 import { TextListEditor } from '../controls/TextListEditor.tsx'
-import { composed, lengthOf, repeatKey } from '../wording/profileText.ts'
 import { SECTION_HEADINGS } from '../wording/sectionHeadings.ts'
+import { composed, lengthOf, repeatKey } from '../wording/textAndNumbers.ts'
 import { ProfilePart } from './ProfilePart.tsx'
 import { type ProfileReads, useProfilePart } from './useProfilePart.ts'
 

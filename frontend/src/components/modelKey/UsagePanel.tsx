@@ -9,8 +9,8 @@ import {
   type UsageLine,
 } from '../../api/usage.ts'
 import { OutsideLink } from '../controls/OutsideLink.tsx'
+import { PAGE_PARTS } from '../panel/pageParts.ts'
 import { PartHeading } from '../panel/PartHeading.tsx'
-import { PAGE_PARTS } from '../panel/partsOfThePage.ts'
 import { whenVisible } from '../panel/whenVisible.ts'
 import { dayText, todayHere } from '../wording/dayText.ts'
 

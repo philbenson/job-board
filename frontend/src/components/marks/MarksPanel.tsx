@@ -16,8 +16,8 @@ import { spokenPosting } from '../job/spokenPosting.ts'
 import { updateCount, updateText } from '../job/updateText.ts'
 import { isSameMark, useLeadChanges } from '../job/useLeadChanges.ts'
 import { Facts } from '../panel/Facts.tsx'
+import { PAGE_PARTS } from '../panel/pageParts.ts'
 import { PartHeading } from '../panel/PartHeading.tsx'
-import { PAGE_PARTS } from '../panel/partsOfThePage.ts'
 import {
   countText,
   type Page,

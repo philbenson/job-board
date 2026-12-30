@@ -1,4 +1,4 @@
-import { PAGE_PARTS } from '../panel/partsOfThePage.ts'
+import { PAGE_PARTS } from '../panel/pageParts.ts'
 
 const LINKS_ID = 'on-this-page'
 

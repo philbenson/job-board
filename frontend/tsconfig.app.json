@@ -26,7 +26,7 @@
   /* These read files with Node, whose types the pages must not have: tsconfig.node.json checks them. */
   "exclude": [
     "src/api/numberLimits.test.ts",
-    "src/components/wording/profileText.test.ts",
+    "src/components/wording/textAndNumbers.test.ts",
     "src/components/controls/storedText.test.ts",
     "src/licenses.test.ts"
   ]

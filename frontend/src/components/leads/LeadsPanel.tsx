@@ -14,8 +14,8 @@ import { type GetToken, whyNot } from '../../api/request.ts'
 import { LeadName, LeadRating } from '../job/LeadParts.tsx'
 import { spokenPosting } from '../job/spokenPosting.ts'
 import { type NotMade, useLeadChanges } from '../job/useLeadChanges.ts'
+import { PAGE_PARTS } from '../panel/pageParts.ts'
 import { PartHeading } from '../panel/PartHeading.tsx'
-import { PAGE_PARTS } from '../panel/partsOfThePage.ts'
 import {
   countText,
   type Page,
@@ -24,7 +24,7 @@ import {
   shownMore,
   useListPages,
 } from '../panel/useListPages.ts'
-import { grouped } from '../wording/profileText.ts'
+import { grouped } from '../wording/textAndNumbers.ts'
 import { LeadWritings } from '../writings/LeadWritings.tsx'
 import { UnsavedResumeText } from '../writings/UnsavedResumeText.tsx'
 import { useLeadWritings } from '../writings/useLeadWritings.ts'

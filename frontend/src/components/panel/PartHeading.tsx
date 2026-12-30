@@ -1,5 +1,5 @@
 import type { Ref } from 'react'
-import type { Part } from './partsOfThePage.ts'
+import type { Part } from './pageParts.ts'
 
 /** The heading of a part of the page. A link to it gives it focus, which a panel can too, by `ref`. */
 export function PartHeading({ part, ref }: { part: Part; ref?: Ref<HTMLHeadingElement> }) {

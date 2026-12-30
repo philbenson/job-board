@@ -2,7 +2,7 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
-import { repeatKey, wholeNumberFrom } from '../wording/profileText.ts'
+import { repeatKey, wholeNumberFrom } from '../wording/textAndNumbers.ts'
 import { PairsEditor } from './PairsEditor.tsx'
 
 type Office = { city: string; days_a_week: number }

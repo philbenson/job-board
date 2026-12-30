@@ -12,7 +12,7 @@ import { MAX_RESUME_PAGES, MAX_RESUME_TEXT_LENGTH } from '../../api/serviceLimit
 import { resumeAsStored } from '../controls/storedText.ts'
 import { useAskBeforeLeaving } from '../controls/useAskBeforeLeaving.ts'
 import { whyNothingHappens } from '../controls/whyNothingHappens.ts'
-import { lengthOf } from '../wording/profileText.ts'
+import { lengthOf } from '../wording/textAndNumbers.ts'
 import { timeText } from '../wording/timeText.ts'
 
 const LOADING = 'Loading your resume’s text…'

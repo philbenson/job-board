@@ -1,7 +1,7 @@
 import { MAX_ANSWER_LENGTH } from '../../api/serviceLimits.ts'
 import { useAskBeforeLeaving } from '../controls/useAskBeforeLeaving.ts'
 import { WritingBox } from '../controls/WritingBox.tsx'
-import { composed } from '../wording/profileText.ts'
+import { composed } from '../wording/textAndNumbers.ts'
 
 type Props = {
   text: string

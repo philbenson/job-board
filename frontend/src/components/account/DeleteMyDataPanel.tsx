@@ -6,8 +6,8 @@ import { deleteMyData } from '../../api/myData.ts'
 import type { NoAnswer } from '../../api/request.ts'
 import { Confirm } from '../controls/Confirm.tsx'
 import { OutsideLink } from '../controls/OutsideLink.tsx'
+import { PAGE_PARTS } from '../panel/pageParts.ts'
 import { PartHeading } from '../panel/PartHeading.tsx'
-import { PAGE_PARTS } from '../panel/partsOfThePage.ts'
 
 // What is typed into another panel and not saved is known to that panel alone,
 // so the question warns of it always.

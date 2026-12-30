@@ -1,4 +1,4 @@
-import { composed } from '../wording/profileText.ts'
+import { composed } from '../wording/textAndNumbers.ts'
 
 /**
  * A text of several lines as the backend stores it: line breaks made `\n`, then

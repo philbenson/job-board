@@ -1,5 +1,5 @@
+import { PAGE_PARTS } from '../panel/pageParts.ts'
 import { PartHeading } from '../panel/PartHeading.tsx'
-import { PAGE_PARTS } from '../panel/partsOfThePage.ts'
 import { DroppedPostings } from './DroppedPostings.tsx'
 import { FilterWords } from './FilterWords.tsx'
 

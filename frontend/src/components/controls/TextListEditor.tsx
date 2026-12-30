@@ -1,5 +1,5 @@
 import { useId, useState, type FormEvent } from 'react'
-import { composed, lengthOf, repeatKey } from '../wording/profileText.ts'
+import { composed, lengthOf, repeatKey } from '../wording/textAndNumbers.ts'
 import { ignoreHeldEnter } from './ignoreHeldEnter.ts'
 import { useUnadded } from './unaddedText.ts'
 import { useRemoveFocus } from './useRemoveFocus.ts'

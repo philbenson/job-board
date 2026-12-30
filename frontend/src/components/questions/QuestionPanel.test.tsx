@@ -14,7 +14,7 @@ import {
   stubQuestionService,
 } from '../../test/questionAnswers.ts'
 import { never } from '../../test/requests.ts'
-import { failureSentence } from '../wording/interviewFailures.ts'
+import { failureSentence } from '../wording/modelFailures.ts'
 import { timeText } from '../wording/timeText.ts'
 import { QuestionPanel } from './QuestionPanel.tsx'
 

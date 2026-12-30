@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { composed } from './profileText.ts'
+import { composed } from './textAndNumbers.ts'
 
 // Read as the test runs, never imported: the container image type-checks this
 // folder without the backend's beside it.
