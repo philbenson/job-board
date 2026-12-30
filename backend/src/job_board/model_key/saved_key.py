@@ -4,10 +4,12 @@ Whoever asks a model on a person's key holds this, never the provider alone, so
 a key is opened for the provider it was sealed for and sent to no other.
 """
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
-from sqlalchemy import ColumnElement, exists, select
+from sqlalchemy import BigInteger, ColumnElement, any_, exists, literal, select
+from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.models import ModelKey
@@ -43,6 +45,17 @@ async def working_key(session: AsyncSession, person_id: int) -> SavedKey | None:
     )
     key = keys.first()
     return None if key is None else saved_key(*key)
+
+
+async def sealed_keys_of(session: AsyncSession, people: list[int]) -> Sequence[bytes]:
+    """The keys that these people saved, of a provider known here, still sealed, refused or not."""
+    sealed_keys = await session.scalars(
+        select(ModelKey.sealed_key).where(
+            ModelKey.person_id == any_(literal(people, ARRAY(BigInteger))),
+            of_a_provider_known_here(),
+        )
+    )
+    return sealed_keys.all()
 
 
 async def still_saved(session: AsyncSession, person_id: int, key: SavedKey) -> bool:
