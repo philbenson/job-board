@@ -151,12 +151,12 @@ def faults_of(
     parts = {part_of(name) for name in there_are}
     used = {(part_of(name), table) for name, tree in there_are.items() for table in _used_by(tree)}
     faults = [
-        f"{table} has no owner. Name in OWNERS the part that writes it."
+        f"{table} has no owner. Name in OWNERS the part that answers for it."
         for table in {*tables} - owners.keys()
     ]
     faults += [f"{x} is no table. Delete it from OWNERS." for x in owners.keys() - {*tables}]
     faults += [
-        f"{owner} is no part. Name in OWNERS the one that writes {table}."
+        f"{owner} is no part. Name in OWNERS the one that answers for {table}."
         for table, owner in owners.items()
         if owner not in parts
     ]
@@ -171,7 +171,8 @@ def faults_of(
 
 def test_the_lists_are_true() -> None:
     faults = faults_of(modules(), TABLES, OWNERS, READERS)
-    assert not faults, "\n".join(faults)
+    page = "The lists: Where a new module goes, in docs/changing-the-code.md."
+    assert not faults, "\n".join([*faults, page])
 
 
 def test_no_use_breaks_the_rule() -> None:
@@ -238,8 +239,8 @@ def test_lists_that_are_not_true() -> None:
     readers = {"jobs": (["Job"], "its own"), "listing": (["Job", "Person"], "a list of jobs")}
     assert faults_of(_made_up({}), ["Job", "Person", "Star"], owners, readers) == [
         "Gone is no table. Delete it from OWNERS.",
-        "Star has no owner. Name in OWNERS the part that writes it.",
+        "Star has no owner. Name in OWNERS the part that answers for it.",
         "jobs no longer reads Job, or owns it. Delete it from READERS.",
         "listing no longer reads Person, or owns it. Delete it from READERS.",
-        "somebody is no part. Name in OWNERS the one that writes Person.",
+        "somebody is no part. Name in OWNERS the one that answers for Person.",
     ]

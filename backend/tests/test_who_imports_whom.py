@@ -308,7 +308,8 @@ def faults_of(there_are: Modules, lists: Lists) -> list[str]:
     parts = {part_of(name) for name in there_are}
     listed = Counter([*shared, *features, *web, *starts])
     faults = [
-        f"{part} is in no list. Put it in the one it belongs to." for part in parts - {*listed}
+        f"{part} is in no list. Put it in FEATURES, SHARED, WEB or STARTS."
+        for part in parts - {*listed}
     ]
     faults += [f"{part} is in two lists. Keep one." for part in listed if listed[part] > 1]
     faults += [
@@ -341,7 +342,8 @@ def faults_of(there_are: Modules, lists: Lists) -> list[str]:
 
 def test_the_lists_are_true() -> None:
     faults = faults_of(modules(), LISTS)
-    assert not faults, "\n".join(faults)
+    page = "The lists: Where a new module goes, in docs/changing-the-code.md."
+    assert not faults, "\n".join([*faults, page])
 
 
 def test_no_import_breaks_the_rule() -> None:
@@ -441,6 +443,6 @@ def test_lists_that_are_not_true() -> None:
         "gone is listed and is not there. Delete it.",
         "key imports runs, which does not stand before it in SHARED. Move one of the two.",
         "key no longer imports runs. Delete it from SHARED or TIES.",
-        "links is in no list. Put it in the one it belongs to.",
+        "links is in no list. Put it in FEATURES, SHARED, WEB or STARTS.",
         "people is in two lists. Keep one.",
     ]
