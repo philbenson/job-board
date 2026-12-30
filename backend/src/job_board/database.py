@@ -1,15 +1,12 @@
 """The database engine, and what makes its sessions.
 
-The service's engine and its session maker live on the application's state,
-made and disposed of by the lifespan in ``app.py``.
-
 Invariant: the text of a statement that fails holds no value, neither one it
 was given nor one of the row it met. An error nothing catches is written to
 the log, and the values may be a person's resume, what they look for, or what
 they ask to be paid.
 
-The pool of the interview's steps, in ``interview/saver.py``, is the driver's
-own, and so are its errors: whoever logs one gives no more than its type.
+It does not hold for the pool of ``interview/saver.py``, which is the driver's own:
+whoever logs an error of that one gives no more than its type.
 """
 
 from psycopg import Error
@@ -22,21 +19,20 @@ from sqlalchemy.ext.asyncio import (
     create_async_engine,
 )
 
-# How long a connection waits on a host that has gone without closing it. Such a
-# host only never answers, and Linux by itself goes on asking for some 15 minutes.
-# 15 seconds of that, and 10 to connect anew, end before a request that waits for
-# a place in the pool is refused, at SQLAlchemy's 30.
+# How long a connection waits on a host that has gone without closing it, where Linux
+# by itself goes on asking for some 15 minutes. 15 seconds of that, and 10 to connect
+# anew, end before SQLAlchemy refuses, at 30, a request that waits for a place in the
+# pool.
 #
-# A statement may still run for as long as it needs: a living host's system
-# acknowledges what it was sent while its database works. So a database that
-# hangs on a host that still acknowledges is not noticed here.
+# A statement may still run for as long as it needs, since a living host acknowledges
+# what it was sent while its database works. A database that hangs on such a host is
+# not noticed here.
 CONNECTION_LIMITS = {
     "connect_timeout": 10,  # seconds, as are the next two
     "keepalives_idle": 30,
     "keepalives_interval": 5,
     "keepalives_count": 3,
-    # Milliseconds, for what was sent and never acknowledged, such as the pool's
-    # question whether an idle connection still answers. Only Linux keeps it.
+    # Milliseconds, for what was sent and never acknowledged. Only Linux keeps it.
     "tcp_user_timeout": 15_000,
 }
 
@@ -44,10 +40,9 @@ CONNECTION_LIMITS = {
 def _hide_row_values(context: ExceptionContext) -> None:
     """Puts what a refusal is and where it happened in the place of the server's words.
 
-    Those quote the values themselves: the row a check refuses, the key that is
-    there already, the text that is no number. The errors are changed as they
-    are, since a new one would be raised from the driver's, which a traceback
-    prints too. Their class, their SQLSTATE and ``diag`` stay for whoever asks.
+    Those quote the values: the row a check refuses, the key that is there already.
+    The errors are changed as they are, since a new one would be raised from the
+    driver's, which a traceback prints too.
     """
     error = context.original_exception
     if not isinstance(error, Error) or error.sqlstate is None:
@@ -66,7 +61,6 @@ def _hide_row_values(context: ExceptionContext) -> None:
 
 
 def make_engine(address: str | URL) -> AsyncEngine:
-    """The engine for a database that holds what people say of themselves."""
     engine = create_async_engine(
         address, pool_pre_ping=True, hide_parameters=True, connect_args=CONNECTION_LIMITS
     )
@@ -75,5 +69,4 @@ def make_engine(address: str | URL) -> AsyncEngine:
 
 
 def make_sessionmaker(engine: AsyncEngine) -> async_sessionmaker[AsyncSession]:
-    # Rows read before a commit stay readable after it, without another query.
     return async_sessionmaker(engine, expire_on_commit=False)

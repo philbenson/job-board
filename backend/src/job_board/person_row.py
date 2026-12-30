@@ -14,6 +14,7 @@ from job_board.models import Base, Person
 
 async def take_turn(session: AsyncSession, person_id: int) -> None:
     """Hold the person's own row until the transaction ends, so that whatever else takes it waits.
+    What only refers to the row by a foreign key does not.
 
     A caller takes it before any other row of theirs, as a deletion does, or the two could each
     wait for a row that the other holds.
@@ -24,14 +25,11 @@ async def take_turn(session: AsyncSession, person_id: int) -> None:
 
 
 async def person_is_gone(session: AsyncSession, person_id: int) -> bool:
-    """Whether the person's row is no longer there: everything kept of them was deleted."""
     return not await session.scalar(select(exists().where(Person.id == person_id)))
 
 
 def says_person_is_gone(error: IntegrityError) -> bool:
-    """Whether the write was refused because its person is no longer there.
-
-    Read from what the constraint refers to, so a new table of a person's data
+    """Read from what the constraint refers to, so a new table of a person's data
     is covered with nothing added here.
     """
     if not isinstance(error.orig, ForeignKeyViolation):

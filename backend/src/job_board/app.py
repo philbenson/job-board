@@ -46,21 +46,10 @@ from job_board.web.writes_after_deletion import answer_writes_after_deletion
 def create_app(settings: Settings | None = None, *, routes_page: bool = True) -> FastAPI:
     """Build the application.
 
-    With no settings it reads them from the environment, which is how
-    ``uvicorn job_board.app:create_app --factory`` calls it. The database
-    engine and its session maker live exactly as long as the application:
-    created at startup, disposed of at shutdown. So do the interview saver's
-    pool and the graph compiled over it. Shutdown first ends the runs in flight
-    that ask a model, which still write what they have and how they ended.
-
     ``routes_page`` serves FastAPI's pages about the routes, ``/docs`` and
     ``/redoc``. Their scripts come from another company's network, in whatever
     version it holds, so they are left out where people sign in. The description
     they show, ``/openapi.json``, is served either way.
-
-    It refuses, before reading the settings, while any setting is on that could
-    carry a person's text out (see ``environment_refusal``), raising
-    ``RefusedEnvironment`` after logging each by name.
     """
     configure_logging()
     refused = refused_settings()
@@ -83,7 +72,7 @@ def create_app(settings: Settings | None = None, *, routes_page: bool = True) ->
             yield
         finally:
             runs: ModelRuns = app.state.model_runs
-            await runs.stop()
+            await runs.stop()  # first, since each run still writes how it ended
             await pool.close()
             await asyncio.gather(*app.state.database_probe.asking, return_exceptions=True)
             await engine.dispose()
@@ -95,11 +84,12 @@ def create_app(settings: Settings | None = None, *, routes_page: bool = True) ->
         redoc_url="/redoc" if routes_page else None,
     )
     app.state.settings = resolved
+    # Each of these limits holds for one worker process alone.
     app.state.check_limits = CheckLimits()
-    # One per worker process, so each worker reads one resume's text at a time.
     app.state.resume_text_reader = ResumeTextReader()
-    app.state.preview_turns = PreviewTurns()  # one per worker process too
-    app.state.search_turns = SearchTurns()  # and this
+    app.state.preview_turns = PreviewTurns()
+    app.state.search_turns = SearchTurns()
+
     app.state.model_runs = ModelRuns()
     app.state.database_probe = health.DatabaseProbe()
     app.add_middleware(BodyLimit)
