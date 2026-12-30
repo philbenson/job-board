@@ -50,6 +50,7 @@ def _says_only_a_level(part: str) -> bool:
 
 
 def _is_one_word(part: str) -> bool:
+    # As typed or once spelled: "HR" is then two words, and "Front End" one.
     return len(_names_something(part)) == 1 or len({*spelled(part)} - LEVELS) == 1
 
 
@@ -80,12 +81,13 @@ def _between_slashes(part: str) -> tuple[list[str], set[str]]:
     following: str | None = None
     for each in reversed(beside):
         title = each
-        # None where it is two words that are a level together: "Mid Level".
+        # Empty where two words are a level together: "Mid Level".
         said = [word for word in spelled(each) if word not in LEVELS]
         if said and _is_one_word(each) and following is not None:
             title = _with_the_role_of(each.strip(), following)
             if not (said[-1] in _RANKS and _names_its_field(following)):
                 alone |= {said[-1]} if len(said) == 1 else set()  # "HR" is two, and no role
+                # "VP" is two words once spelled, and a role whatever follows it.
                 if said[-1] in (ROLES if len(said) > 1 else ROLES - _BEFORE_ANOTHER):
                     titles.append(each)
         elif not _is_one_word(each):

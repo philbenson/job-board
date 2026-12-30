@@ -150,8 +150,9 @@ def _open_when_first_seen(one: _Listed, other: _Listed) -> ColumnElement[bool]:
 def _twin_of_open(one: _Listed, other: _Listed) -> ColumnElement[bool]:
     """Whether ``other`` is the twin of ``one``, which is open and has the same ``job_key``.
 
-    One still open was open when any other was first seen, so that is not asked. The
-    caller asks for the key on its own, so that the index on it can answer.
+    ``twins`` also asks whether ``one`` was open when ``other`` was first seen, which holds of
+    any that still is. The caller asks for the key on its own, since inside an "or" the index
+    on it could not answer.
     """
     return and_(
         or_(other.source != one.source, other.board != one.board),
@@ -178,7 +179,6 @@ def rating_read(posting: type[Posting], person_id: int) -> ScalarSelect[int]:
     return (
         select(Score.id)
         .join(rated, rated.id == Score.posting_id)
-        # The key on its own, as in ``leads_of``, so that its index can answer.
         .where(rated.job_key == posting.job_key, or_(own, twins(posting, rated)))
         .where(Score.person_id == person_id, Score.outcome == "scored")
         .order_by(own.desc(), *_place(rated.source, rated.board), rated.id)
@@ -203,7 +203,8 @@ def marks_of_job(person_id: int, job_key: _Column[str]) -> Select[int]:
 
     They go by the key alone, which is wider than a twin. So the same job listed again
     months later does not come back as new, and a second opening that reads the same
-    leaves with the first. A posting reworded since the mark no longer matches.
+    leaves with the first. A posting reworded since the mark no longer matches, and a
+    batch that had already chosen the job still rates it.
     """
     marked = aliased(Posting)
     return (
@@ -245,10 +246,11 @@ def still_to_be_rated(person_id: int) -> Subquery:
 
     Each counts for them, and has neither an answer for them nor a mark. No twin of
     it, open or closed since, has a rating for them, so long as the twin's board
-    counts for them or is one they linked once. After the settings lose a board, a job
-    rated on it is paid for again on another: ``settings_boards`` does not say what it
-    once held. An answer that could not be read, or one that a batch waits a day to ask
-    for again, holds back that posting alone and not its twins.
+    counts for them or is one they linked once. So a job rated on a board that the
+    settings have lost is paid for again on another, once somebody else has linked the
+    lost one: its row in ``settings_boards`` goes then, and nothing says that it was there.
+    An answer that could not be read, or one that a batch waits a day to ask for again,
+    holds back that posting alone and not its twins.
 
     ``fresh`` is judged against every open posting of the job that counts for them,
     rated or not. Several rows can be twins of one another: ``one_board_each`` picks.
@@ -329,7 +331,7 @@ def one_board_each[Row: Listing](left: Iterable[Row]) -> list[Row]:
 def asked_for_first[Row: Listing](
     asked: Iterable[Row], others: Iterable[Row]
 ) -> tuple[list[Row], list[Row]]:
-    """Of the postings left that a person asked for, those to rate; and the others but their twins.
+    """The postings a person asked for that are to be rated, then the others but for their twins.
 
     One board for each job, as ``one_board_each`` picks it, save that a stale posting is
     rated when they asked for no fresh one: they named it. A second opening on the board
@@ -378,8 +380,6 @@ def leads_of(person_id: int) -> Subquery:
             )
             .label("choice"),
         )
-        # The key is asked for on its own so that its index can answer: inside the
-        # "or" it could not.
         .join(rated, and_(rated.job_key == Posting.job_key, or_(own, twin)))
         .join(Score, Score.posting_id == rated.id)
         .where(Posting.closed_at.is_(None), Score.person_id == person_id, Score.outcome == "scored")

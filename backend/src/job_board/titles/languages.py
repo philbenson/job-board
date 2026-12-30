@@ -102,8 +102,8 @@ def known_from(skill_words: tuple[str, ...]) -> set[str]:
 def known_from_frameworks(skill_words: tuple[str, ...]) -> set[str]:
     """The languages of what a skill names, such as Python for Django.
 
-    Apart from ``known_from``, since a skill that names no language does not say
-    that the others are lacking.
+    Apart from ``known_from``: someone whose skills name Django and no language has not
+    said which languages they know, so no title is dropped for its language.
     """
     return {counts_as(_WRITTEN_IN[word]) for word in skill_words if word in _WRITTEN_IN}
 

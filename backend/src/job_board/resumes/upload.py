@@ -14,8 +14,8 @@ from starlette.requests import ClientDisconnect
 
 from job_board.resumes.text_rules import MAX_RESUME_BYTES
 
-# The largest file at 0.6 megabits a second. An upload has one of a few places while it
-# arrives, so a slow one must end.
+# The largest file at a little over 0.6 megabits a second. An upload has one of a few places
+# while it arrives, so a slow one must end.
 LONGEST_ARRIVAL_SECONDS = 69.0
 PDF_SIGNATURE = b"%PDF-"
 
@@ -76,7 +76,7 @@ async def read_pdf(request: Request) -> bytearray:
             headers={"Connection": "close"},
         ) from None
     except ClientDisconnect:
-        # The client went away: nobody hears this answer.
+        # Nobody hears this answer.
         raise refused(status.HTTP_400_BAD_REQUEST, ENDED_EARLY) from None
     if size < len(PDF_SIGNATURE):
         raise refused(status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, NOT_A_PDF)

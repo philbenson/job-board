@@ -1,8 +1,8 @@
 """The word that names the role in a title, wherever the title puts it.
 
 A title may give the place, the shift or the team first: "ICU - Nurse". So its parts are
-read from the left, and each gives the word it ends with, up to the first whose word is a
-role. What follows that one is a team or a subject: "Recruiter, Security" names no guard.
+read from the left, and each gives its last word that is no level, up to the first whose word
+is a role. What follows that one is a team or a subject: "Recruiter, Security" names no guard.
 The search and the check of a person's own words both read a title so, or the check would
 drop what the search finds.
 
@@ -50,6 +50,8 @@ def _beside_the_level(said: list[str]) -> list[str]:
 def _names_a_role(part: str) -> bool:
     said = role_words(part)
     beside_the_level = _beside_the_level(said)
+    # The role is the last word, even one that is a level too ("Team Lead"), or else the last
+    # before a level: "Engineer Staff".
     return bool(beside_the_level) and not ROLES.isdisjoint({said[-1], beside_the_level[-1]})
 
 
@@ -64,7 +66,7 @@ def parts_through_role(title: str) -> list[str]:
 
 
 def roles_named(title: str) -> frozenset[str]:
-    """The word that ends each part of a title, up to the first that names a role."""
+    """The last word of each part that is no level, up to the first part that names a role."""
     read = [said for part in parts_through_role(title) if (said := role_words(part))]
     return frozenset((_beside_the_level(said) or said)[-1] for said in read)
 

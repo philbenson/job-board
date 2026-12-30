@@ -10,7 +10,8 @@ more narrowly:
   name.
 - With a level beside it ("Staff Engineer") that word is software work, the family it
   names.
-- A searched internship finds its family's titles only where they say "intern" too.
+- A searched internship finds its family's titles only where they say "intern" too, unless
+  it is the title of someone who runs internships.
 
 A posting wrongly kept costs one rating, and one wrongly left out is a lead never seen, so
 in doubt it is kept: a person who searches for a narrow title of a family ("Python Back-End

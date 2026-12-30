@@ -1,7 +1,5 @@
 """One person's search: the titles and places a posting must reach to be scored.
 
-A job board's feed is fetched whole, so most of what is stored is no work of this person's.
-
 Places narrow a search only once the person has answered where they will work. Someone who
 gave target titles alone is sent every place.
 """
@@ -13,7 +11,6 @@ from job_board.job_search.places import WantedPlaces, wanted_places
 from job_board.job_search.title_matching import TitleSearch, title_search
 from job_board.profiles.profile import Profile
 
-# What put a posting outside a search: its title, or else its place.
 type Outside = Literal["title", "place"]
 
 
@@ -26,7 +23,6 @@ class Search:
     def outside(
         self, title: str, company: str | None, location: str | None, workplace: str | None
     ) -> Outside | None:
-        """Why a posting is outside this search, or None when it is inside."""
         if not self.titles.finds(title):
             return "title"
         if self.places is not None and not self.places.suit(company, location, workplace):

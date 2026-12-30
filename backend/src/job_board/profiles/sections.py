@@ -1,12 +1,11 @@
 """The bodies that replace one section of the profile each, and their rules.
 
-Requests are strict: a body with a key its section does not name is refused, and no value is
-converted. Every field's description is written for the person filling in a form and for a
+Every field's description is written for the person filling in a form and for a
 language model reading the model's schema as a tool's.
 
-Every section but the target titles is read back through these same rules, but for the one
-on blank texts. So tightening another rule or a limit needs the stored documents migrated
-first.
+Every section but the target titles is read back through these same rules, but for the two that
+``checked_text`` takes more loosely of a stored text. So tightening another rule or a limit
+needs the stored documents migrated first.
 
 Raising a limit or adding a choice has the same trouble the other way round: a version
 without the change cannot read a profile saved with it. So either it ships in two steps,
@@ -224,8 +223,7 @@ class Pay(Section):
     @field_validator("ask_usd")
     @classmethod
     def _not_below_the_floor(cls, ask: int, info: ValidationInfo) -> int:
-        # The floor is checked first, being declared first; when it was refused it is missing
-        # here, and that refusal is the one answered.
+        # As in ``_none_when_moving_anyway``: a floor that was refused is missing here.
         floor = info.data.get("floor_usd")
         if floor is not None and ask < floor:
             raise PydanticCustomError("ask_below_floor", "The ask cannot be below the floor")

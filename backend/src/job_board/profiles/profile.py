@@ -58,13 +58,11 @@ def stored_profile(document: Any) -> Profile:
     A value this code refuses, under a key it does know, raises pydantic's ``ValidationError``
     for the whole document.
     """
-    # A section's own body refuses keys it does not name; ``extra`` here overrides that at
-    # every depth.
+    # ``extra`` here overrides, at every depth, a section's own refusal of a key it does not name.
     return Profile.model_validate(document, extra="ignore", context=STORED)
 
 
 async def profile_of(session: AsyncSession, person_id: int) -> Profile:
-    """The person's profile as stored, or an empty one before their first save."""
     document = await session.scalar(
         select(ProfileRow.document).where(ProfileRow.person_id == person_id)
     )

@@ -44,7 +44,11 @@ async def keep_unrated(
 
 
 async def forget_older(session: AsyncSession, person_id: int) -> None:
-    """The caller holds the person's own row, as whoever deletes theirs must."""
+    """Delete those that left the window.
+
+    The caller has taken its turn at the person's own row (``person_row.take_turn``), or this
+    and a deletion of the person could each wait for a row that the other holds.
+    """
     await session.execute(
         delete(UnratedRequest).where(
             UnratedRequest.person_id == person_id, UnratedRequest.asked_at <= func.now() - WINDOW

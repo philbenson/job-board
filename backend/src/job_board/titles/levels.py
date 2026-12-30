@@ -78,7 +78,7 @@ _NO_LEVEL_BEFORE = frozenset({"living", "care", "housing", "citizens", "generati
 
 
 def names_a_level(title_words: Phrase, level: tuple[Phrase, ...]) -> bool:
-    """Whether a title a person wants names this level, read as widely as can be."""
+    """Whether a title says this level anywhere, whoever is of that level."""
     return any(contains(title_words, phrase) for phrase in level)
 
 
@@ -102,13 +102,13 @@ def training_in(title: str, title_words: Phrase) -> str | None:
 
 
 def _where_it_runs_one(title: str) -> frozenset[int]:
-    """After how many of the title's words a programme named there is one the job runs.
+    """The places where the name of a programme may end that the job runs, counted in words.
 
-    In its role or after it: "Head of Internships", "Remote - Program Manager, Internships".
-    Before it only in a part that names nothing else, and only if the role names a
-    programme too: "Internship Programs - Program Manager", since "Internship Program -
-    Product Manager" is as often the trainee's own job. Nowhere if the role is a trainee's:
-    "Program Intern, Internship Program".
+    They are in the role or after it: "Head of Internships", "Remote - Program Manager,
+    Internships". They are before it only in a part that names nothing else, and only if the
+    role names a programme too: "Internship Programs - Program Manager", since "Internship
+    Program - Product Manager" is as often the trainee's own job. There are none if the role
+    is a trainee's: "Program Manager Intern, Internship Program".
     """
     role = words(role_of(title))
     without_what_it_is_of = tuple(takewhile("of".__ne__, role))
@@ -153,20 +153,22 @@ def junior_in(title: str, title_words: Phrase) -> str | None:
 
 
 def _ends(title_words: Phrase, phrase: Phrase) -> Iterator[int]:
-    """Where in the title each place that holds the phrase ends."""
     for end in range(len(phrase), len(title_words) + 1):
         if title_words[end - len(phrase) : end] == phrase:
             yield end
 
 
 def _is_who_it_hires(title: str, level: Phrase) -> bool:
-    """Whether this level, named beside a recruiter's role, is that of the people they hire.
+    """Whether this level is that of the people the job hires, and not its own.
 
-    "Recruiter (Interns)" and "Recruiter, Entry Level Hiring" hire them. Alone and of one
-    person it is the recruiter's own: "Recruiter (Internship)". Any role hires whom it is
-    said to recruit: "Senior Manager, New Grad Recruiting". Within the role that is read of
-    training alone, and of a role that could run it: "Intern Recruiting Coordinator" hires
-    interns, and "Junior Recruiting Coordinator" is a junior one.
+    - Inside the role it is only right before "recruiting", and only when it is training and
+      the role could run it: "Intern Recruiting Coordinator" hires interns, and "Junior
+      Recruiting Coordinator" is a junior one.
+    - Elsewhere beside a recruiter's role it is, as in "Recruiter (Interns)" and "Recruiter,
+      Entry Level Hiring", unless it stands alone and is of one person: "Recruiter
+      (Internship)" is an intern.
+    - Elsewhere beside any other role it is only right before "recruiting": "Senior Manager,
+      New Grad Recruiting".
     """
     role = words(role_of(title))
     if contains(role, level):
@@ -201,7 +203,7 @@ def _ends_a_name(title: str) -> bool:
 
 
 def _stands_alone(title: str, level: Phrase) -> bool:
-    """Whether a part of the title says this level and at most another beside it."""
+    """Whether a part of the title says this level alone, or with one between: "Junior/Mid"."""
     return any(
         contains(said, level) and {*said} <= {*level} | _JOINS | _BETWEEN
         for said in map(_with_joins, parts(title))

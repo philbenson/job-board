@@ -4,8 +4,6 @@ The file is read once, as it is uploaded, and is not kept: what stays is its tex
 file's size and when it was uploaded. Each upload replaces the row before it whole, with the
 person's check cleared, so that the text is always that of the file the row describes.
 
-No database transaction or connection is held while the file arrives or its text is read,
-so that a slow upload or reading never ties up the pool.
 """
 
 from datetime import datetime
@@ -88,7 +86,8 @@ async def upload_resume(
     It replaces any before it. The file itself is not kept.
     """
     person_id = person.id
-    await session.commit()  # hold nothing open while the file arrives and its text is read
+    # Gives the connection back: a slow upload or reading would tie up the pool.
+    await session.commit()
     reader: ResumeTextReader = request.app.state.resume_text_reader
     read: tuple[Reading, int] | None
     try:

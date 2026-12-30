@@ -11,7 +11,7 @@ software-defined radio is sent to someone who sells.
 
 from job_board.titles.reading import role_part, words
 
-# Spellings of one thing. Those of several words are read before the single words.
+# Those of several words are read before the single words.
 _PAIRS = {
     ("back", "end"): "backend",
     ("front", "end"): "frontend",
@@ -130,6 +130,7 @@ def one_spelling(text: str) -> tuple[str, ...]:
     found: list[str] = []
     for each in words(text):
         word = each if each == _NOT_A_PLURAL_TO_RULE_OUT else _singular(each)
+        # No pair, and a pair whose one spelling is itself two words, leave both as they are.
         joined = _PAIRS.get((found[-1], word), " ") if found else " "
         if " " in joined:
             found.append(_SAME_WORD.get(word, word))

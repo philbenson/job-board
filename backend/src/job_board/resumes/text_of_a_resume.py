@@ -1,7 +1,7 @@
 """The text of a resume as a field of a request's body, refused where it breaks one of its rules.
 
-The process that reads a file loads ``text_rules``, and may not load pydantic, so this stands
-apart from it.
+This is not in ``text_rules``, which the process that reads a file loads too: of pydantic, that
+process loads the core alone.
 """
 
 from typing import Annotated

@@ -56,15 +56,20 @@ _PART_STANDS_IN = {
 # Words right in one of these are drawn before the table.
 _HOLDS_NO_WORDS = _IN_THE_TABLE | _ROW_GROUPS | {"colgroup", "tr"}
 _LISTS = frozenset({"ol", "ul"})
-# An element open in one of these is closed by nothing outside of it.
+
+# A tag closes elements by looking outward from the innermost open one (``_close``), and stops
+# at the first element of a set that goes with the tag. These are those sets.
+
+# What nearly every tag stops at.
 _APART = _CELLS | {"applet", "caption", "marquee", "object", "table", "template"}
-# Elements that the end tag of an element of no block, such as a ``span``, does not reach past.
+# What the end tag of an element that is no block stops at, such as that of a ``span``.
 _FIRM = (_BLOCKS - {"br", "hr"}) | _APART | _ROW_GROUPS | {
     "button", "center", "colgroup", "details", "dialog", "dir", "fieldset", "form", "hgroup",
     "iframe", "listing", "menu", "noembed", "noframes", "noscript", "script", "search",
     "select", "style", "summary", "textarea", "title", "xmp",
 }  # fmt: skip
-# Elements of no block whose end tag does reach past one, and out of it.
+# Elements that are no block either, and whose end tag stops at ``_APART`` alone: the one of
+# "<b><p>words</b>" closes the paragraph too.
 _REACHING = frozenset(
     {
         "a", "b", "big", "code", "em", "font", "i", "nobr", "s", "small", "strike", "strong",
@@ -76,13 +81,13 @@ _SEALED = frozenset(
     {"iframe", "noembed", "noframes", "noscript", "script", "style", "template", "title"}
 )
 
-# What closes an open paragraph by starting, and the elements that it closes none outside of.
+# What closes an open paragraph by starting, and what it stops at.
 _ENDS_A_PARAGRAPH = (_BLOCKS - _CELLS - {"br", "tr"}) | {
     "center", "details", "dialog", "dir", "fieldset", "form", "hgroup", "listing", "menu",
     "search", "summary", "xmp",
 }  # fmt: skip
 _AROUND_A_PARAGRAPH = _APART | {"button"}
-# The open elements that one of these closes by starting, and the ones it closes none outside of.
+# What one of these closes by starting, and what it stops at.
 _NEXT_TO: dict[str, tuple[frozenset[str], frozenset[str]]] = {
     "a": (frozenset({"a"}), _APART),
     "button": (frozenset({"button"}), _APART),
@@ -104,10 +109,11 @@ _LEAVES_A_DRAWING = _HEADINGS | {
 _HTML_IN_A_DRAWING = frozenset({"desc", "foreignobject", "title"})
 MOST_OPEN = 100  # past any real description, and a bound on the work of reading one
 
-# A stranger wrote the style, so each of these reads one of any length about once.
-# Comments, quoted text and what is in brackets, where a semicolon ends nothing. Each runs
-# to the end where it is never closed, a last backslash included: could a quote fail to
-# end, the rest would be read again from every quote after it, the square of the length.
+# A stranger wrote the style, so each of these patterns reads one of any length about once.
+# This one finds comments, quoted text and what is in brackets, where a semicolon ends
+# nothing. Each runs to the end where it is never closed, a last backslash included: could a
+# quote fail to end, the rest would be read again from every quote after it, the square of
+# the length.
 _SET_ASIDE = re.compile(
     r"""/\*.*?(?:\*/|\Z)|"(?:[^"\\]|\\.)*(?:"|\\?\Z)|'(?:[^'\\]|\\.)*(?:'|\\?\Z)|\([^)]*(?:\)|\Z)""",
     re.DOTALL,
@@ -121,8 +127,6 @@ _A_SIZE = "a size"  # any that is neither nothing nor a multiple of the one arou
 
 
 class _Open(NamedTuple):
-    """An element that is open, and the ways in which its words are hidden, if any."""
-
     tag: str
     hidden: frozenset[str]
 
@@ -141,6 +145,8 @@ def _own_style(style: str) -> dict[str, str]:
             continue
         if mark == "important":
             important.add(name)
+        # A browser drops a value with any other mark. Here it stays whole, so no rule knows it,
+        # and it shows the words.
         values[name] = value if mark in ("", "important") else said
     return values
 

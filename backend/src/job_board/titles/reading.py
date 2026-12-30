@@ -7,10 +7,10 @@ never matters. Both sides of a comparison go through ``words``.
 Every reading starts from ``shown``, so none reads more than ``LONGEST_TITLE`` characters
 of a title. What is kept, shown and sent to a model is the whole of it.
 
-What this gets wrong: "front-end", "front end" and "frontend" are three different
-readings, and a typing slip such as "Jr.Engineer" is one word. A title that puts the place
-first ("Remote - Engineer") has the place for its role part, which ``role_of`` in
-``role_names.py`` looks past.
+"front-end", "front end" and "frontend" are three different readings here, which
+``title_spelling.py`` makes one. A title that puts the place first ("Remote - Engineer") has
+the place for its role part, which ``role_of`` in ``role_names.py`` looks past. What this gets
+wrong: a typing slip such as "Jr.Engineer" is one word.
 """
 
 import re

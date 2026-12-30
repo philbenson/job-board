@@ -6,9 +6,9 @@ wrongly costs one rating, one left out wrongly is a lead never seen.
 
 A place reads as a list of offers, and one that suits is enough: "New York, NY or Remote"
 is an office and a remote role. A name with two meanings suits by either, so "Remote - CA"
-is California and Canada. A country or a state with no city may be an office anywhere in it
-or a remote role for people there, and suits as either; with "remote" beside it, it is only
-the second, unless it is one of a list ("SF, NY, Remote"). "Remote" beside a city is also a
+is California and Canada. A country or a state with no city suits as an office anywhere in it
+and as a remote role for people there. With "remote" beside it, it is only the second, unless
+it stands in a list ("SF, NY, Remote"). "Remote" beside a city is also a
 remote role open to that city's whole country, since boards write the team's city there as
 often as a limit. A posting its source marks as remote has "remote" beside every place it
 names; any other mark adds nothing.
@@ -36,9 +36,9 @@ What this gets wrong:
   Texas.
 - A state before the city, or one whose name is a city too, does not say which town it is:
   "DE - Newark" is Delaware and New York.
-- To the rank, a part of a city that the list lacks is elsewhere before the city's bare name,
-  when that is a state's name too: "Midtown, New York" reads as "Syracuse, New York" does.
-  "Midtown, New York, NY" is the city.
+- To the rank, "Midtown, New York" is a town in the state, as "Syracuse, New York" is: the
+  list lacks that part of the city, and the name after it is a state's too. "Midtown, New
+  York, NY" is the city.
 - A company they would move for is known by its board's name only when typed whole: "Acme"
   is not found in "acmerobotics".
 """
@@ -72,8 +72,8 @@ LONGEST_FOR_THE_RANK = 1_000
 class Offer:
     """One place a posting or a person names: every reading of it, and the names not read.
 
-    ``sure`` are the same places without a reading that only a state's name gives:
-    "Syracuse, New York" may be a part of the city, and most likely is not.
+    ``sure`` are the same places without a city whose name most likely means its state:
+    "Syracuse, New York" is hardly in New York City.
 
     ``alone`` are the cities it names with no state or country beside them, so that each may
     be another town of its name.
@@ -219,8 +219,8 @@ def _holds(outer: Place, inner: Place) -> bool:
 def _narrowed(meanings: Meanings, others: Meanings) -> Meanings:
     """What two names beside each other mean together: the narrower of each pair that fits.
 
-    Nothing when they are two places in a list: no pair fits, or both may be cities, as in
-    "New York, Buffalo".
+    Nothing when they are two places in a list: no pair fits, or the second is a city beside
+    what may be one, as in "New York, Buffalo".
     """
     if any(place.city for place in meanings) and all(place.city for place in others):
         return ()
@@ -245,7 +245,10 @@ def _names_a_state(meanings: Meanings) -> bool:
 
 
 def _doubted(region: Meanings) -> Meanings:
-    """The cities a state's name also means, when a town ``NAMES`` lacks is just before it."""
+    """The cities to leave out of ``Offer.sure`` when a town ``NAMES`` lacks is just before them.
+
+    They are those that a state's name also means.
+    """
     other_towns = tuple(place for place in region if place.state != _DISTRICT)
     return tuple(place for place in region if place.city) if _names_a_state(other_towns) else ()
 
@@ -421,8 +424,8 @@ def _offices(section: Places) -> list[_Office]:
         alone = frozenset(town for offer in named for town in offer.unread if town in NAMES)
         found.extend(_Office(meanings, frozenset({name}), alone) for meanings in read)
         if not read:
-            # Their states are where it most likely is. Its names are as a posting's are
-            # read: "Winston-Salem" is two.
+            # Their states are where it most likely is. A posting's reading may make two names
+            # of it, so both are looked for: "Winston-Salem".
             likely = _town(name, tuple(Place(US, state) for state in section.states))
             found.append(_Office(likely, frozenset().union({name}, *(o.unread for o in named))))
     return found
@@ -451,6 +454,7 @@ def _is_named(office: _Office, offer: Offer) -> bool:
 
 
 def _office_suits(office: _Office, offered: Place) -> bool:
+    # An office that could not be read, with no state given, may be in any state or country.
     if offered.city in office.names or (not office.meanings and offered.city is None):
         return True
     return any(_same_place(wanted, offered) for wanted in office.meanings)
@@ -547,7 +551,7 @@ class WantedPlaces:
 def wanted_places(section: Places) -> WantedPlaces:
     offices = _offices(section)
     home = frozenset(
-        {US for _ in section.states}
+        {US for _ in section.states}  # the one country, if they gave any state
         | {place.country for office in offices for place in office.meanings}
     )
     return WantedPlaces(section, _listed_companies(section), offices, home)
@@ -558,7 +562,7 @@ class _City:
     """One place typed as an office, or looked for among the leads, as ``_is_near`` looks for it.
 
     ``names`` are what to look for in a name a posting gives that is not read; every name of
-    one set must be there. ``regions`` is where it then may lie.
+    one set must be there. ``regions`` is where such a place may lie: anywhere if it is empty.
     """
 
     places: Meanings
@@ -629,10 +633,7 @@ def _is_near_any(cities: Iterable[_City], offered: Offer) -> bool:
 
 
 def near_an_office(section: Places, locations: Iterable[str]) -> list[str]:
-    """Those of ``locations`` that name a city the person would go to, or its area.
-
-    One longer than ``LONGEST_FOR_THE_RANK`` is not among them.
-    """
+    """Those of ``locations`` that name a city the person would go to, or its area."""
     cities = _cities(office.city for office in section.offices)
     return [
         location
@@ -649,9 +650,8 @@ def _says_where(offer: Offer) -> bool:
 class FoundPlaces:
     """The places a person looking for one among their leads means.
 
-    ``named`` are what they typed whatever the posting is, and ``if_remote`` are it only for
-    a posting marked as remote: "Austin, TX" is no remote place, and a job marked so there
-    is one.
+    A place in ``named`` is one whatever the posting is, and a place in ``if_remote`` only for a
+    posting marked as remote: "Austin, TX" is no remote place, and a job marked so there is one.
     """
 
     named: list[str]

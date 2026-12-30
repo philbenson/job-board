@@ -1,7 +1,4 @@
-"""The open postings left to rate for a person, those they pasted the link of set apart.
-
-They are set apart here, before the search and the checks judge anything.
-"""
+"""The open postings left to rate for a person, those they pasted the link of set apart."""
 
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -52,7 +49,7 @@ async def _unscored_postings(
 ) -> Sequence[Row[int, str, str, str | None, str | None, str, str, str, bool]]:
     left = still_to_be_rated(person_id)
     rows = await session.execute(
-        select(
+        select(  # in the order of ``OpenPosting``'s fields
             Posting.id,
             Posting.title,
             Posting.company,

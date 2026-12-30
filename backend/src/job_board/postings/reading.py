@@ -17,8 +17,6 @@ from job_board.postings.posting_text import (
 
 @dataclass(frozen=True)
 class ChosenPosting:
-    """One posting to rate, or to write about, with everything a model is told of it."""
-
     id: int
     title: str
     company: str
@@ -32,7 +30,7 @@ class ChosenPosting:
 
 async def whole_postings(session: AsyncSession, ids: Sequence[int]) -> dict[int, ChosenPosting]:
     rows = await session.execute(
-        select(
+        select(  # in the order of ``ChosenPosting``'s fields
             Posting.id,
             Posting.title,
             Posting.company,

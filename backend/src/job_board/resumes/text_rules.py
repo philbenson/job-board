@@ -7,14 +7,14 @@ unchanged. The cleaning runs in an order that makes a second pass change nothing
 1. ``\\r\\n``, then a lone ``\\r``, become ``\\n``.
 2. The refused characters go: every control except the line break and the tab, every text
    direction control, and every half of a surrogate pair. A save is refused for them.
-3. The text is composed to NFC, so that a letter dropped characters had split joins up again.
-   The marks past the thirtieth in a row on one letter go.
+3. The text is composed to NFC, which joins a letter and an accent that a dropped character
+   had stood between. The marks past the thirtieth in a row on one letter go.
 4. Spaces and tabs at the end of each line go.
 5. Three or more line breaks in a row become two.
 6. The whole is trimmed of whitespace and invisible format characters at its ends.
 
-The reading's own process imports this module, so it imports nothing of the web framework,
-the database or the settings.
+The reading's own process imports this module, so it imports nothing of the web framework, the
+database or the settings, and of pydantic the core alone.
 """
 
 import re
@@ -125,8 +125,7 @@ def reading_of(text: str, *, pages_unread: bool = False) -> Reading:
 
     Over the cap, it keeps the first ``MAX_RESUME_TEXT_LENGTH`` characters, cleaned again so
     that the cut ends trimmed. A file with pages left unread is cut too, its text kept whole.
-    Letters are counted in what is kept, so that a reading that gives text gives some a save
-    takes.
+    Letters are counted in what is kept, so that whatever text a reading gives can be saved.
     """
     too_long = len(text) > MAX_RESUME_TEXT_LENGTH
     kept = cleaned(text[:MAX_RESUME_TEXT_LENGTH]) if too_long else text

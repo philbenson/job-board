@@ -29,13 +29,13 @@ KEPT_FROM_THE_START = 4500
 KEPT_FROM_THE_END = 1500
 LEFT_OUT = "[part of the description is left out here]"
 MAX_DESCRIPTION_CHARACTERS = KEPT_FROM_THE_START + len(LEFT_OUT) + 2 + KEPT_FROM_THE_END
-# One longer than this is cut to the same two parts as for a rating.
+# A longer one is cut to the two parts that a rating reads, a quarter of this length.
 MAX_DESCRIPTION_TO_WRITE_FROM = 24_000
 UNREAD_PART = (
     f'Where a posting says "{LEFT_OUT}", it goes on in a part that you were not given. '
     "Call nothing missing or not said that may stand in that part."
 )
-MAX_FIELD_CHARACTERS = 300  # of every other field
+MAX_FIELD_CHARACTERS = 300  # of every field but the description
 NOT_GIVEN = "not given"
 _LABELS = (
     "Title: ",
