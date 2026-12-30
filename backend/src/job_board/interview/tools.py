@@ -19,6 +19,7 @@ from langchain_core.messages import ToolCall, ToolMessage
 from pydantic import BaseModel, ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from job_board.model_runs.tool_calls import NO_SUCH_TOOL, call_id, input_schema, problems, refused
 from job_board.profile_sections import (
     Companies,
     DealBreakers,
@@ -31,7 +32,6 @@ from job_board.profile_sections import (
     TitleRange,
 )
 from job_board.profiles import save_section
-from job_board.tool_calls import NO_SUCH_TOOL, call_id, input_schema, problems, refused
 
 FINISH = "finish_interview"
 

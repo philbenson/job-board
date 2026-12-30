@@ -10,7 +10,7 @@ was removed, replaced or refused sends nothing more on it, and has failed.
 
 Invariant: every way a run can end is written to its row, once: what it made, its
 failure, or that shutdown cut it off. Only a process that dies, or a database that does
-not take that write, leaves one unfinished (see ``job_board.on_request.taking``). What
+not take that write, leaves one unfinished (see ``job_board.model_runs.asking``). What
 it made has been paid for, so a database that fails as it is kept is tried again
 (``KEPT_AGAIN_AFTER``).
 
@@ -32,10 +32,10 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from job_board.model_key.saved_key import SavedKey, still_saved
 from job_board.model_key.sealing import open_sealed
-from job_board.on_request.failures import InterviewFailure, KeyGone
-from job_board.on_request.taking import Kind, end, is_unfinished
+from job_board.model_runs.asking import Kind, end, is_unfinished
+from job_board.model_runs.reading_failures import marking_a_failed_key, run_failure
+from job_board.model_runs.run_errors import InterviewFailure, KeyGone
 from job_board.providers.provider import Provider
-from job_board.run_failures import marking_a_failed_key, run_failure
 
 logger = logging.getLogger(__name__)
 

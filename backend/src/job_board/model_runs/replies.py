@@ -6,7 +6,7 @@ from typing import Any
 from langchain_core.exceptions import ModelRefusalError
 from langchain_core.messages import AIMessage
 
-from job_board.on_request.failures import EmptyReply, ModelDeclined, ReplyCutOff
+from job_board.model_runs.run_errors import EmptyReply, ModelDeclined, ReplyCutOff
 from job_board.providers.provider import Provider
 from job_board.text.written_by_models import keepable
 

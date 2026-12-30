@@ -9,8 +9,8 @@ from datetime import timedelta
 from sqlalchemy import ColumnElement, or_
 
 from job_board.duplicates import writings_of_job
+from job_board.model_runs.unfinished import being_made
 from job_board.models import LeadWriting, Posting
-from job_board.on_request.unfinished import being_made
 from job_board.writing_kinds import WritingKind
 
 

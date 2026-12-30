@@ -22,9 +22,9 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from job_board.duplicates import writings_of_job
 from job_board.marks.saving import take_turn
+from job_board.model_runs.asking import A_DAY, Kind, ended_in
+from job_board.model_runs.run_errors import InterviewFailure
 from job_board.models import LeadWriting, Posting
-from job_board.on_request.failures import InterviewFailure
-from job_board.on_request.taking import A_DAY, Kind, ended_in
 from job_board.writing_kinds import WritingKind
 
 

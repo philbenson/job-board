@@ -24,7 +24,7 @@ from langsmith import tracing_context
 
 from job_board.evaluation.ratings.labeled_set import LabeledPosting, LabeledSet
 from job_board.evaluation.settings import MEASURED
-from job_board.model_errors import failed_requests, failure_reason
+from job_board.model_key.key_failures import failed_requests, failure_reason
 from job_board.scoring.batch import text_to_rate
 from job_board.scoring.graph import NoRating, rate
 from job_board.scoring.model import Rating, RatingModel

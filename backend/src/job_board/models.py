@@ -37,7 +37,7 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, column_property, mapped_colu
 from job_board import company_names
 from job_board.links.addresses import Source
 from job_board.model_key.failure import KeyFailure
-from job_board.on_request.failures import INTERVIEW_FAILURES
+from job_board.model_runs.run_errors import INTERVIEW_FAILURES
 from job_board.resumes.text_rules import ReadState
 from job_board.table_codes import (
     DropKind,
@@ -709,7 +709,7 @@ class LeadQuestion(Base):
     asked, which the day's limit counts, and how it ended.
 
     An unfinished row is a run still going, or one that is over and never said so, as when
-    its process died: its age says which (see ``job_board.on_request.taking``).
+    its process died: its age says which (see ``job_board.model_runs.asking``).
     """
 
     __tablename__ = "lead_questions"
@@ -736,7 +736,7 @@ class LeadQuestion(Base):
         BigInteger, ForeignKey("postings.id", ondelete="SET NULL")
     )
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    failure: Mapped[str | None] = mapped_column(Text)  # one of on_request.failures' codes
+    failure: Mapped[str | None] = mapped_column(Text)  # one of model_runs.run_errors' codes
 
 
 class LeadWriting(Base):
@@ -749,7 +749,7 @@ class LeadWriting(Base):
     goes as the next of its kind is asked for, once it is a day old.
 
     An unfinished row is a run still going, or one that is over and never said so, as when
-    its process died: its age says which (see ``job_board.on_request.taking``). As with a
+    its process died: its age says which (see ``job_board.model_runs.asking``). As with a
     mark, deleting a posting someone has a document about is an error.
     """
 
@@ -771,7 +771,7 @@ class LeadWriting(Base):
     kind: Mapped[str] = mapped_column(Text)  # one of writing_kinds'
     asked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    failure: Mapped[str | None] = mapped_column(Text)  # one of on_request.failures' codes
+    failure: Mapped[str | None] = mapped_column(Text)  # one of model_runs.run_errors' codes
     # What was written, in the shape its kind has, once it is finished.
     document: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
 
@@ -798,7 +798,7 @@ class InterviewRow(Base):
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     run_id: Mapped[str | None] = mapped_column(Text)
     running_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    failure: Mapped[str | None] = mapped_column(Text)  # one of on_request.failures' codes
+    failure: Mapped[str | None] = mapped_column(Text)  # one of model_runs.run_errors' codes
 
 
 # The checkpoint saver's tables, as its own setup would leave them after its

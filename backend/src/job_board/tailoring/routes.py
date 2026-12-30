@@ -21,12 +21,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.database import get_session
 from job_board.marks.routes import PostingId
-from job_board.model_runs import ModelRuns, model_runs
+from job_board.model_runs.checked_resume import NoCheckedResume
+from job_board.model_runs.one_run import ChatModelFactory, RunServices
+from job_board.model_runs.refusals import NOT_A_LEAD, Refusals, refused_as
+from job_board.model_runs.services import services_with
+from job_board.model_runs.tasks import ModelRuns, model_runs
 from job_board.models import Person
-from job_board.on_request.checked_resume import NoCheckedResume
-from job_board.on_request.refusals import NOT_A_LEAD, Refusals, refused_as
-from job_board.on_request.runs import ChatModelFactory, RunServices
-from job_board.on_request.services import services_with
 from job_board.providers.named import ANY_NAME
 from job_board.resumes.text_routes import TextOfAResume, TextRefused
 from job_board.tailoring.asking import (

@@ -63,8 +63,8 @@ from job_board.interview.graph import INTERVIEW_MODEL_CALLS
 from job_board.interview.model import EFFORT, interview_model
 from job_board.interview.prompt import INSTRUCTIONS
 from job_board.logging_setup import configure_logging
+from job_board.model_runs.one_run import ChatModelFactory
 from job_board.models import Base
-from job_board.on_request.runs import ChatModelFactory
 from job_board.scoring.model import ModelFactory, rating_model
 
 EXIT_FINISHED = 0

@@ -21,7 +21,7 @@ from job_board.marks import update_routes as mark_update_routes
 from job_board.model_key import providers_route as model_providers_route
 from job_board.model_key import routes as model_key_routes
 from job_board.model_key.check_limits import CheckLimits
-from job_board.model_runs import ModelRuns
+from job_board.model_runs.tasks import ModelRuns
 from job_board.process_memory import close_own_memory
 from job_board.questions import routes as question_routes
 from job_board.resumes import routes as resume_routes

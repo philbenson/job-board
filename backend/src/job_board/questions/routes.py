@@ -15,11 +15,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.database import get_session
 from job_board.interview.answer_text import checked_writing
-from job_board.model_runs import ModelRuns, model_runs
+from job_board.model_runs.one_run import ChatModelFactory, RunServices
+from job_board.model_runs.refusals import Refusals, refused_as
+from job_board.model_runs.services import services_with
+from job_board.model_runs.tasks import ModelRuns, model_runs
 from job_board.models import Person
-from job_board.on_request.refusals import Refusals, refused_as
-from job_board.on_request.runs import ChatModelFactory, RunServices
-from job_board.on_request.services import services_with
 from job_board.providers.named import ANY_NAME
 from job_board.questions.asking import Questions, questions_of, take_question
 from job_board.questions.limits import MAX_QUESTION_LENGTH, QUESTIONS_A_DAY

@@ -35,15 +35,15 @@ from job_board.interview.graph import Context, InterviewGraph, InterviewState, t
 from job_board.interview.model import interview_model
 from job_board.model_key.saved_key import SavedKey
 from job_board.model_key.sealing import open_sealed
-from job_board.on_request.failures import (
+from job_board.model_runs.one_run import ChatModelFactory
+from job_board.model_runs.reading_failures import marking_a_failed_key, run_failure
+from job_board.model_runs.run_errors import (
     EmptyReply,
     InterviewFailure,
     LostClaim,
     ModelDeclined,
     ReplyCutOff,
 )
-from job_board.on_request.runs import ChatModelFactory
-from job_board.run_failures import marking_a_failed_key, run_failure
 
 logger = logging.getLogger(__name__)
 
@@ -52,7 +52,7 @@ logger = logging.getLogger(__name__)
 class InterviewServices:
     """What an interview's runs reach the world through.
 
-    The runs of a question, a brief and a resume have ``on_request.runs.RunServices``.
+    The runs of a question, a brief and a resume have ``model_runs.one_run.RunServices``.
     """
 
     graph: InterviewGraph = field(repr=False)

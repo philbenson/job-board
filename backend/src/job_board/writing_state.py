@@ -7,9 +7,9 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.duplicates import rating_read
+from job_board.model_runs.asking import left_today
+from job_board.model_runs.run_errors import InterviewFailure
 from job_board.models import Posting
-from job_board.on_request.failures import InterviewFailure
-from job_board.on_request.taking import left_today
 from job_board.writings import Document, Writing, standing
 
 

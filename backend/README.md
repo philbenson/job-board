@@ -187,7 +187,7 @@ Under `src/job_board/`, the larger parts are packages and the smaller ones are m
 | `links` | reads a pasted job address, and says how each pasted job stands |
 | `marks` | the jobs a person applied to or passed on, and the dated updates on an application |
 | `model_key` | tries a person's model key, seals it, and never shows it again; keeps why it failed, or why scoring last stopped on it |
-| `on_request` | what everything a person asks a model for shares: one at a time, the day's limit, how a run ends |
+| `model_runs` | what everything a person asks a model for shares: one at a time, the day's limit, how a run ends |
 | `providers` | everything the service knows of each model provider: client, model, prices, failures, refused settings |
 | `questions` | answers a question about a person's leads, with tools that only read |
 | `resumes` | reads one PDF as it is uploaded, and keeps its text and the person's check of it |

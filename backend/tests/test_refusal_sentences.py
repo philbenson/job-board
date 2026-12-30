@@ -17,7 +17,7 @@ from pathlib import Path
 import pytest
 
 import job_board
-from job_board.on_request.refusals import Refusals
+from job_board.model_runs.refusals import Refusals
 from job_board.web.writes_after_deletion import DATA_DELETED
 
 SOURCE = Path(job_board.__file__).parent

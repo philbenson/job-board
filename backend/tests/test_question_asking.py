@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from job_board.database import make_engine, make_sessionmaker
 from job_board.model_key.sealing import open_sealed
-from job_board.on_request.taking import NoneLeft, NoSuchLead, NoWorkingKey, StillRunning
+from job_board.model_runs.asking import NoneLeft, NoSuchLead, NoWorkingKey, StillRunning
 from job_board.providers.anthropic import ANTHROPIC
 from job_board.questions.answer import TextPart
 from job_board.questions.asking import (

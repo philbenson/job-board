@@ -11,7 +11,7 @@ from typing import Any
 
 from fastapi import HTTPException, status
 
-from job_board.on_request.taking import NoneLeft, NoSuchLead, NoWorkingKey, StillRunning
+from job_board.model_runs.asking import NoneLeft, NoSuchLead, NoWorkingKey, StillRunning
 from job_board.web.recognized_refusals import NO_SUCH_LEAD, LeadNotThere
 from job_board.web.wait_in_words import in_words
 

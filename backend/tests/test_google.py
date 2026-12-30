@@ -21,8 +21,8 @@ from job_board.briefs.model import brief_model
 from job_board.interview.model import interview_model
 from job_board.interview.tools import TOOLS
 from job_board.logging_setup import LOGGER_NAME
-from job_board.model_errors import failed_requests, failure_reason
 from job_board.model_key.check import CheckOutcome, check_key
+from job_board.model_key.key_failures import failed_requests, failure_reason
 from job_board.providers import google
 from job_board.providers.google import GOOGLE, MODEL
 from job_board.questions.model import question_model

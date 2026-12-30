@@ -4,7 +4,7 @@ Invariant: what is written goes to the row and nowhere else. The model is given 
 so a posting it obeys can change the words of one person's brief and nothing beside.
 
 How a run ends, and what is looked for again before its request, is said once for every
-kind of run, in ``job_board.on_request.runs``.
+kind of run, in ``job_board.model_runs.one_run``.
 """
 
 from functools import partial
@@ -15,7 +15,7 @@ from job_board.briefs.draft import Draft, draft_in
 from job_board.briefs.limits import RUN_SECONDS
 from job_board.briefs.model import brief_model
 from job_board.briefs.prompt import prompt_messages
-from job_board.on_request.runs import RunServices, carry_out, check_still_asked, model_for
+from job_board.model_runs.one_run import RunServices, carry_out, check_still_asked, model_for
 from job_board.usage.counting import counted
 
 

@@ -27,8 +27,8 @@ from job_board.briefs.brief import Brief
 from job_board.briefs.limits import BRIEFS_A_DAY, STALE_AFTER
 from job_board.database import make_engine, make_sessionmaker
 from job_board.model_key.sealing import open_sealed
-from job_board.on_request.checked_resume import NoCheckedResume
-from job_board.on_request.taking import NoneLeft, NoSuchLead, NoWorkingKey, StillRunning, end
+from job_board.model_runs.asking import NoneLeft, NoSuchLead, NoWorkingKey, StillRunning, end
+from job_board.model_runs.checked_resume import NoCheckedResume
 from job_board.scoring.batch import text_to_rate
 from job_board.scoring.selection import whole_postings
 from job_board.writings import throw_away

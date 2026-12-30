@@ -24,7 +24,7 @@ from usage_rows import METADATA, counted_for, of_calls
 
 from job_board.database import make_engine, make_sessionmaker
 from job_board.logging_setup import LOGGER_NAME
-from job_board.on_request.runs import KEPT_WITHIN_SECONDS, RunServices
+from job_board.model_runs.one_run import KEPT_WITHIN_SECONDS, RunServices
 from job_board.providers.anthropic import MODEL
 from job_board.providers.named import PROVIDERS
 from job_board.tailoring import runs

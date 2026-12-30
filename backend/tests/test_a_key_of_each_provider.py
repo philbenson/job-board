@@ -43,7 +43,7 @@ from job_board.briefs.asking import take_brief
 from job_board.briefs.runs import write_brief
 from job_board.database import make_sessionmaker
 from job_board.interview.routes import interview_model_factory
-from job_board.on_request.runs import RunServices
+from job_board.model_runs.one_run import RunServices
 from job_board.questions.asking import take_question
 from job_board.questions.runs import answer_question
 from job_board.scoring.batch import BatchResult, score_person

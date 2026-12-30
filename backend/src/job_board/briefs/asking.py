@@ -16,10 +16,10 @@ from job_board.briefs.brief import Brief
 from job_board.briefs.copied_words import skill_lines
 from job_board.briefs.limits import BRIEFS_A_DAY, STALE_AFTER
 from job_board.briefs.listed import BRIEF
+from job_board.model_runs.asking import turn_to_ask
+from job_board.model_runs.checked_resume import checked_resume
+from job_board.model_runs.one_run import Taken
 from job_board.models import LeadWriting
-from job_board.on_request.checked_resume import checked_resume
-from job_board.on_request.runs import Taken
-from job_board.on_request.taking import turn_to_ask
 from job_board.profiles import profile_of
 from job_board.scoring.batch import read_apart, text_to_write_from
 from job_board.scoring.posting_text import cut_to_rate
