@@ -1,4 +1,4 @@
-"""What a person asks of their own leads: which ones, in what order, and from where on.
+"""What a person asks of their own leads.
 
 The search is sent as a body and never in the address: servers on the way may
 log an address, and seldom a body, and a place or a company says something of
@@ -83,9 +83,9 @@ class LeadSearch(LeadFilters):
 
 
 def companies_named(typed: str, companies: Iterable[str]) -> list[str]:
-    """Those of ``companies`` with ``typed`` in their name, read as the places are.
+    """Those of ``companies`` with ``typed`` in their name.
 
-    A full stop or an apostrophe alone is none of any name.
+    A full stop or an apostrophe alone is in no name.
     """
     part = folded(typed)
     return [company for company in companies if part and part in folded(company)]
@@ -96,10 +96,9 @@ def conditions(
 ) -> list[ColumnElement[bool]]:
     """What a lead must be, over ``postings`` joined to ``scores``.
 
-    ``places`` are the locations that the place searched for names, and
-    ``companies`` the companies that the name searched for does, each None when
-    none was: see ``found_for`` in ``job_board.job_search.places``, and
-    ``companies_named``.
+    ``places`` is what ``found_for`` in ``job_board.job_search.places`` finds for the
+    place searched for, and ``companies`` what ``companies_named`` finds. Each is None
+    when none was searched for.
     """
     asked: list[ColumnElement[bool]] = []
     if search.workplaces:
@@ -129,8 +128,8 @@ def order(
 ) -> tuple[UnaryExpression[Any], ...]:
     """The starred leads, then the rest, each in the order asked for.
 
-    Always total: its last key is the posting's id. Starred goes ahead of
-    every other key, so a company with a starred lead goes ahead too.
+    The last key is the posting's id, so no two are level. Starred goes ahead of every
+    other key, so a company with a starred lead goes ahead too.
     """
     newest = (
         Posting.first_published_at.desc().nulls_last(),

@@ -1,13 +1,12 @@
 """``/stars/{posting_id}``: star one of the signed-in person's leads, or take the star away.
 
-Invariant: a person stars only what was rated for them, as with a mark, and
-changes only their own stars. A posting that is not there, one never rated for
-them and another person's lead all answer the same 404.
+Invariant: a person stars only what was rated for them, and changes only their own
+stars. A posting that is not there, one never rated for them and another person's lead
+all answer the same 404.
 
 A star covers its posting's job on every board (``job_board.postings.duplicates``), so
 taking it away removes every star they have on that job, whichever board's
-posting is named. Where the starred leads stand is said by ``order`` in
-``search_request.py``.
+posting is named.
 
 Invariant: two requests at once end as one after the other would. Each change
 is one statement, and changes nothing when there is nothing left to change, so
