@@ -24,7 +24,7 @@ Whoever fills in a board can write anything, so what is kept is bounded:
 - Until a date of publishing still to come arrives, the time the posting was first seen is stored in its place. The newest postings are shown first, and one with such a date would otherwise stay above them all.
 - A NUL character, which PostgreSQL cannot store, is dropped from the description, which is otherwise kept as written.
 
-A board that answers with no postings at all succeeds, and closes whatever it listed before. It is recorded with an outcome of its own, `empty`, and logged as a warning, because a company that has moved to another source can leave a board like this behind.
+A board that answers with no postings at all succeeds, and closes whatever it listed before, unless its feed lists only recent jobs, as [Jobicy's](#jobicys-feed) does. It is recorded with an outcome of its own, `empty`, and logged as a warning, because a company that has moved to another source can leave a board like this behind.
 
 The tables belong to the backend's Alembic migrations; the fetcher never creates or changes one, so migrate the database first. It checks that the newest table it reads or writes exists before it tries any board, and stops if it does not.
 
@@ -182,7 +182,7 @@ What the program's exit code says:
 
 | Code | When |
 | --- | --- |
-| 0 | every board the settings name succeeded, empty ones among them, or was left alone because its source was asked too recently |
+| 0 | every board the settings name succeeded, empty ones among them, or was not asked for because its source is to be left alone: it was asked too recently, or in this run it answered with too many requests or stopped answering |
 | 1 | any of those boards failed, a board no link names any longer could not be closed, the links could not be read, the database failed, the run did not hold a lock it released, or it was interrupted |
 | 2 | before any board was tried: the settings are refused, the database cannot be reached or refuses the connection, or it is not migrated |
 
@@ -199,7 +199,7 @@ A failed run's row in `fetch_runs` holds one of these codes, and its log line ad
 | `request` | no answer, or it timed out | whether it timed out |
 | `status` | an answer other than 200; a redirect is never followed, so a moved board's token must be corrected | the status answered |
 | `too-large` | an answer past the cap | |
-| `decode` | the answer is not the feed's JSON | |
+| `decode` | the answer is not in the shape the source documents | |
 | `invalid-posting` | a posting failed a check | its id and the field that failed, or its place in the list when the id is what failed |
 | `too-many-pages` | Jobicy's feed went past a hundred pages | |
 | `database` | the board could not be written | the PostgreSQL condition code |
