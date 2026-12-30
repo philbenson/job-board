@@ -81,7 +81,7 @@ Run by hand, `python -m job_board.scoring` goes through everyone with postings l
 
 In this section a part is a package, or a module on its own, directly under `backend/src/job_board/`. `scoring` is one, though it also runs by itself. Two rules say how these parts may use each other, so that you can read one knowing only the few that it rests on.
 
-A test holds each rule, and anything new that breaks one fails its test. Not all of the code keeps the rule on imports yet: that test lists under `STILL_TO_GO` the files that break it today, and fails when a line of the list is no longer true. An import that you find in the code may be on that list, so it is no proof that a new one like it is allowed.
+All of the code keeps both rules. A test holds each, and fails when something new breaks it.
 
 ### Which part may import which
 

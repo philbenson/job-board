@@ -1301,7 +1301,7 @@ export interface components {
         };
         /**
          * LikelyCosts
-         * @description What each is likely to be billed to a person's key: see ``usage.estimates``.
+         * @description What each is likely to be billed to a person's key.
          */
         LikelyCosts: {
             /**

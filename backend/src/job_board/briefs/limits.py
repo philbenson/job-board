@@ -5,7 +5,8 @@ providers, Anthropic, at 2.7 characters a token: 30 cents, so $3.00 for all the
 briefs of a day. That takes a reply of MAX_TOKENS (16 cents), and a resume, a posting
 and a profile that each fill every limit they have, some 93,000 characters with the
 instructions (14 cents). For a resume of two pages and a profile of the usual length,
-it is about 10 cents. ``usage.estimates`` works both out for each provider.
+it is about 10 cents. ``provider_choice/cost_estimates.py`` works both out for each
+provider.
 """
 
 from datetime import timedelta

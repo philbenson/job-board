@@ -60,3 +60,4 @@ This page is for a reader who meets a common word here that seems to mean someth
 | Brief | a page about one job: what it is, where the person fits and where not, and what to ask |
 | Tailored resume | the person's own resume, cut and put in order for one job |
 | Checked resume | the resume's text as the person corrected it. Only this copy is given to a model |
+| Estimate | about what a person's key costs them, worked out from the prices its provider publishes and never from a bill. `usage` has one of what the key was used for, by the tokens counted. `provider_choice` has one of each use for a key not yet used, by what the service sends and its own limits, with a guess where neither says |

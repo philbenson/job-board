@@ -5,9 +5,9 @@ from collections.abc import Iterator
 import pytest
 from profile_requests import REFUSED_BODY, Someone, client_for
 
+from job_board.provider_choice.cost_estimates import estimates
 from job_board.providers.google import GOOGLE
 from job_board.providers.named import PROVIDERS
-from job_board.usage.estimates import estimates
 
 
 @pytest.fixture
