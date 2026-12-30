@@ -8,8 +8,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.duplicates import rating_read
 from job_board.model_runs.asking import left_today
-from job_board.model_runs.run_errors import InterviewFailure
 from job_board.models import Posting
+from job_board.table_codes import InterviewFailure
 from job_board.writings.store import Document, Writing, progress_of
 
 

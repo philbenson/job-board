@@ -19,10 +19,10 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from job_board.leads import lead_now
 from job_board.model_runs.asking import A_DAY, Kind, end, left_today, turn_to_ask
 from job_board.model_runs.one_run import Taken
-from job_board.model_runs.run_errors import InterviewFailure
 from job_board.models import LeadQuestion
 from job_board.questions.answer import AnswerPart, NamedLead, named_lead
 from job_board.questions.limits import QUESTIONS_A_DAY, STALE_AFTER
+from job_board.table_codes import InterviewFailure
 
 QUESTIONS = Kind(LeadQuestion, "a question", a_day=QUESTIONS_A_DAY, stale_after=STALE_AFTER)
 _ANSWER: TypeAdapter[list[AnswerPart]] = TypeAdapter(list[AnswerPart])

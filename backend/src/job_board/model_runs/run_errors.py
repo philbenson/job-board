@@ -1,43 +1,9 @@
-"""Why a run that asks a model stopped short, as one list the tables and the answers share.
+"""The errors that stop a run that asks a model.
 
-``InterviewFailure`` is named for the interview, and every run of
-``job_board.model_runs`` uses it.
+Each holds the code that is kept of it. ``LostClaim`` has none, since nothing is recorded then.
 """
 
-from typing import Literal, get_args
-
-InterviewFailure = Literal[
-    # The model's provider's answer, read the way scoring reads it, without its details.
-    "timed-out",
-    "connection-error",
-    "rejected",
-    "not-permitted",
-    "model-not-found",
-    # The provider does not serve the country this service asks from, or it could be that
-    # and could be that the key's account has no billing.
-    "country-refused",
-    "billing-or-country",
-    "no-credit",  # or at a spending limit, their own or their tier's: see ``reading_failures``
-    "rate-limited",
-    "server-error",
-    "refused",
-    # The reply stopped before it was whole, the model declined to give one, or
-    # nothing in it could be used.
-    "cut-off",
-    "declined",
-    "empty-reply",
-    # The person's key was sealed under another service key, or will not open.
-    "not-sealed-here",
-    "unopenable",
-    # The key was removed, replaced or refused while the run asked on it.
-    "key-gone",
-    # The service stopped while the run was in flight, or the run could not record how
-    # it ended. Its reply may have come, and an interview may have kept it.
-    "interrupted",
-    # Anything else, logged by its type's name.
-    "unexpected",
-]
-INTERVIEW_FAILURES: tuple[InterviewFailure, ...] = get_args(InterviewFailure)
+from job_board.table_codes import InterviewFailure
 
 
 class ReplyCutOff(Exception):

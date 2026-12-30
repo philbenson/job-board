@@ -15,15 +15,14 @@ from job_board.model_key.key_failures import failure_reason, mark_key_failure
 from job_board.model_key.saved_key import SavedKey
 from job_board.model_key.sealing import SealBroken, SealedUnderAnotherKey
 from job_board.model_runs.run_errors import (
-    INTERVIEW_FAILURES,
     EmptyReply,
-    InterviewFailure,
     KeyGone,
     ModelDeclined,
     ReplyCutOff,
     ReplyTimedOut,
 )
 from job_board.providers.provider import Provider
+from job_board.table_codes import INTERVIEW_FAILURES, InterviewFailure
 
 
 def _stored(reason: str) -> InterviewFailure:

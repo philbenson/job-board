@@ -22,7 +22,6 @@ from langchain_core.messages import AIMessage, BaseMessage, SystemMessage
 from langchain_core.messages.ai import UsageMetadata
 from langchain_core.runnables import Runnable
 
-from job_board.model_key.failure import KeyFailure
 from job_board.providers.failed_requests import (
     UnreadableReply,
     blocked,
@@ -44,6 +43,7 @@ from job_board.providers.provider import (
     Tool,
     only_broken_calls,
 )
+from job_board.table_codes import KeyFailure
 
 if TYPE_CHECKING:
     import anthropic

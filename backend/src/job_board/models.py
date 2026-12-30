@@ -36,11 +36,11 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, column_property, mapped_colu
 
 from job_board import company_names
 from job_board.links.addresses import Source
-from job_board.model_key.failure import KeyFailure
-from job_board.model_runs.run_errors import INTERVIEW_FAILURES
 from job_board.resumes.text_rules import ReadState
 from job_board.table_codes import (
+    INTERVIEW_FAILURES,
     DropKind,
+    KeyFailure,
     MarkKind,
     ProviderCode,
     ScoringStop,
@@ -736,7 +736,7 @@ class LeadQuestion(Base):
         BigInteger, ForeignKey("postings.id", ondelete="SET NULL")
     )
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    failure: Mapped[str | None] = mapped_column(Text)  # one of model_runs.run_errors' codes
+    failure: Mapped[str | None] = mapped_column(Text)  # one of ``INTERVIEW_FAILURES``
 
 
 class LeadWriting(Base):
@@ -771,7 +771,7 @@ class LeadWriting(Base):
     kind: Mapped[str] = mapped_column(Text)  # one of writing_kinds'
     asked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    failure: Mapped[str | None] = mapped_column(Text)  # one of model_runs.run_errors' codes
+    failure: Mapped[str | None] = mapped_column(Text)  # one of ``INTERVIEW_FAILURES``
     # What was written, in the shape its kind has, once it is finished.
     document: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
 
@@ -798,7 +798,7 @@ class InterviewRow(Base):
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     run_id: Mapped[str | None] = mapped_column(Text)
     running_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    failure: Mapped[str | None] = mapped_column(Text)  # one of model_runs.run_errors' codes
+    failure: Mapped[str | None] = mapped_column(Text)  # one of ``INTERVIEW_FAILURES``
 
 
 # The checkpoint saver's tables, as its own setup would leave them after its

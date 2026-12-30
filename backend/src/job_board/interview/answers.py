@@ -21,8 +21,8 @@ from job_board.interview.graph import InterviewGraph, thread_config
 from job_board.interview.prompt import is_notice, typed
 from job_board.interview.tools import SectionName, saved_section
 from job_board.model_runs.readiness import Missing
-from job_board.model_runs.run_errors import InterviewFailure
 from job_board.models import InterviewRow
+from job_board.table_codes import InterviewFailure
 
 InterviewStatus = Literal["not-started", "running", "waiting", "failed", "finished", "stopped"]
 

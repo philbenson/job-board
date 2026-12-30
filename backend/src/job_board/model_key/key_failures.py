@@ -9,10 +9,10 @@ read by its own module, in ``job_board.providers``.
 from sqlalchemy import func, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from job_board.model_key.failure import KeyFailure
 from job_board.model_key.saved_key import SavedKey, still_saved_row
 from job_board.models import ModelKey
 from job_board.providers.provider import Provider
+from job_board.table_codes import KeyFailure
 
 
 def failed_requests(provider: Provider) -> tuple[type[Exception], ...]:

@@ -37,13 +37,8 @@ from job_board.model_key.saved_key import SavedKey
 from job_board.model_key.sealing import open_sealed
 from job_board.model_runs.one_run import ChatModelFactory
 from job_board.model_runs.reading_failures import marking_a_failed_key, run_failure
-from job_board.model_runs.run_errors import (
-    EmptyReply,
-    InterviewFailure,
-    LostClaim,
-    ModelDeclined,
-    ReplyCutOff,
-)
+from job_board.model_runs.run_errors import EmptyReply, LostClaim, ModelDeclined, ReplyCutOff
+from job_board.table_codes import InterviewFailure
 
 logger = logging.getLogger(__name__)
 

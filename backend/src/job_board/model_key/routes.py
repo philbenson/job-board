@@ -36,14 +36,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from job_board.database import get_session
 from job_board.model_key.check import KeyChecker, check_key, get_key_checker
 from job_board.model_key.check_limits import CHECKS_PER_HOUR, CheckLimits
-from job_board.model_key.failure import KeyFailure
 from job_board.model_key.saved_key import of_a_provider_known_here
 from job_board.model_key.sealing import seal, sealed_with
 from job_board.models import ModelKey, Person
 from job_board.providers.named import provider_named
 from job_board.providers.provider import Provider
 from job_board.settings import Settings
-from job_board.table_codes import ProviderCode, ScoringStop
+from job_board.table_codes import KeyFailure, ProviderCode, ScoringStop
 from job_board.web.signed_in_person import SIGN_IN_REQUIRED, Refused, current_person, get_settings
 from job_board.web.wait_in_words import in_words
 

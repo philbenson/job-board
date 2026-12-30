@@ -7,7 +7,7 @@ from sqlalchemy import Connection, text
 from sqlalchemy.exc import IntegrityError
 from table_rows import new_person, new_posting
 
-from job_board.model_runs.run_errors import INTERVIEW_FAILURES
+from job_board.table_codes import INTERVIEW_FAILURES
 
 
 @pytest.fixture
