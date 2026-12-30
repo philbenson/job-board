@@ -50,8 +50,8 @@ line-length = 100
 select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "ASYNC", "SLF"]
 
 [tool.ruff.lint.flake8-self]
-# A row's columns by name. It is in SQLAlchemy's documentation, whose underscore keeps it
-# apart from a column of that name.
+# A row's columns by their names, which SQLAlchemy documents for all to use. Its underscore only
+# keeps it apart from a column that is named "mapping".
 extend-ignore-names = ["_mapping"]
 
 [tool.ruff.lint.per-file-ignores]
