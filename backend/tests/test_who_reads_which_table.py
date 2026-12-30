@@ -78,7 +78,6 @@ READERS: Readers = {
 # and no other file of its part. A use leaves the list when the owner is asked instead, or when
 # READERS gives the reason for it. When the list is empty it goes, with what reads it.
 STILL_TO_GO: Mapping[str, Collection[str]] = {
-    "briefs.asking": ["LeadWriting"],
     "functions.scoring": ["ModelKey"],
     "leads": ["ProfileRow"],
     "links.saving": ["Person"],
@@ -90,7 +89,6 @@ STILL_TO_GO: Mapping[str, Collection[str]] = {
     "scoring.selection": ["DroppedPosting", "Posting"],
     "standing": ["Posting"],
     "stars": ["Posting"],
-    "tailoring.asking": ["LeadWriting"],
 }
 
 

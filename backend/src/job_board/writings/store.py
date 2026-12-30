@@ -13,7 +13,7 @@ Invariant: only a document the person has been shown is thrown away. So it is na
 number, which rises from one asked for to the next, and a later one is left as it is.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
@@ -32,6 +32,7 @@ from job_board.writing_kinds import WritingKind
 class Writing(Kind):
     """One kind of ``lead_writings``, whose rows ``code`` names."""
 
+    table: type[LeadWriting] = field(default=LeadWriting, init=False)
     code: WritingKind
 
     def of(self, person_id: int) -> ColumnElement[bool]:
