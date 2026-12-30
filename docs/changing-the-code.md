@@ -1,6 +1,6 @@
 # Changing the code
 
-This page is for whoever is about to change the job board's code. It gives the rules each package of the backend holds to, [what a comment is for](#writing-a-comment), then every place to touch when you add something, and what happens if one is forgotten. Some of these have no test behind them, and the page says which.
+This page is for whoever is about to change the job board's code. It gives the rules each package of the backend holds to, [where a new module goes](#where-a-new-module-goes), [what a comment is for](#writing-a-comment), then every place to touch when you add something, and what happens if one is forgotten. Some of these have no test behind them, and the page says which.
 
 A path begins at `backend/src/job_board/`, or at `backend/` when it begins with `tests/`. A path into another part begins with that part's name, and a bare file name is in the package that its paragraph is about. [The packages](../backend/README.md#the-packages) says what each one is for, and [how the parts fit together](architecture.md) comes first if the project is new to you.
 
@@ -27,6 +27,17 @@ Each package holds to a few rules, and some have no test behind them.
 **`duplicates.py`.** A query that picks postings to rate or show goes through this module. It leaves out the boards that only other people's links name (`_counts_for`), and gives a job on several boards once. What reads one posting by its id does not ask whether its board counts: it goes by what the person already has on the posting, such as a rating or a link. A posting dropped in Python is dropped between `still_to_be_rated` and `one_board_each`: later than that, it would hold back its copies on other boards. The postings a person pasted are taken out before the search and the checks (`left_to_rate` in `scoring/selection.py`), so they are in no count or record of what those leave out. The module also says once which postings a mark, a star or a writing covers (`marks_of_job`, `stars_of_job`, `writings_of_job`). Marking a job leaves its star, and `lead_search.py` puts starred leads first in each order, so an undone mark brings the lead back starred.
 
 **`evaluation`.** It makes and drops a database of its own and reads no table of yours, which is why it alone may turn tracing on. The ratings may be measured on a real person's file, so that part turns tracing off around its calls, and sends LangSmith nothing. What it sends a model comes from the service's own functions, never a copy, and `tests/test_ratings_as_the_service.py` holds the two alike. `marking.py`, `report.py`, `data_set.py` and `experiment.py` know nothing of interviews, so that another part can be measured with them. `tests/test_evaluation_apart.py` fails when loading one of them loads a module of the interview, or another module of `evaluation`.
+
+## Where a new module goes
+
+It goes in the part whose job it does. [Inside the backend](architecture.md#inside-the-backend) says how the parts may use each other, and two tests hold it.
+
+- **What answers a request** goes in a file of its own, such as `routes.py`, and what the request does in another. Then other code can import the second.
+- **What two features need** goes in shared code. If one feature really builds on another, add the two to `TIES` in `tests/test_who_imports_whom.py`, with a reason that explains it to a newcomer.
+- **A new package, or a new module directly under `job_board/`**, goes in one of the lists of that test, which fails until it does.
+- **A new table** gets an owner in `OWNERS` in `tests/test_who_reads_which_table.py`, which fails until it has one.
+
+When one of the two tests fails, its message names the file, what it uses, and what to do. Move the code before you think of adding to a list. Nothing new is ever added to `STILL_TO_GO`, which holds what broke the rules when the tests were written. A file that gets a new name keeps its line there, under that name. When the message says that a line is out of date, delete it in the same commit.
 
 ## Writing a comment
 
