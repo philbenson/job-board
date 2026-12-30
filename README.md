@@ -43,7 +43,7 @@ With Docker, uv and Node on your computer, three blocks of commands start the da
 | know what each feature does, with its rules and limits | [What the job board does](docs/what-it-does.md) |
 | know what is kept of a person, and what a model is sent | [Personal data](docs/personal-data.md) |
 | run one for yourself and the people you invite | [Deploying](docs/deploying.md), then [the scheduled functions](infra/README.md) |
-| read the code | [How the parts fit together](docs/architecture.md) |
+| read the code | [How the parts fit together](docs/architecture.md), with [the glossary](docs/glossary.md) for the words that mean something of their own here |
 | run or test one part of it | that part's own page: [the backend](backend/README.md), [the web app](frontend/README.md), [the fetcher](fetcher/README.md) or [the repository's tools](tools/README.md) |
 | change the code, and know every place to touch | [Changing the code](docs/changing-the-code.md) |
 | know how good the interviewer and the ratings are | [Measuring the models](docs/measuring.md) |

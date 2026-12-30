@@ -33,11 +33,11 @@ Each package holds to a few rules, and some have no test behind them.
 It goes in the part whose job it does. [Inside the backend](architecture.md#inside-the-backend) says how the parts may use each other, and two tests hold it.
 
 - **What answers a request** goes in a file of its own, such as `routes.py`, and what the request does in another. Then other code can import the second.
+- **What every route relies on** goes in `web`, and what reads or measures plain text goes in `text`. The `__init__.py` of each says what belongs there.
 - **What two features need** goes in shared code. If one feature really builds on another, add the two to `TIES` in `tests/test_who_imports_whom.py`: first the one that imports, then the one it imports, with a reason that explains it to a newcomer.
 - **A new package, or a new module directly under `job_board/`**, goes in a list of that test, which fails until it does:
   - `FEATURES` for a feature
   - `SHARED` for shared code, after every part that it imports
-  - `WEB` for a web file that every route relies on
   - `STARTS` for what is run by itself
 - **A new table** gets an owner in `OWNERS` in `tests/test_who_reads_which_table.py`, which fails until it has one.
 
@@ -85,7 +85,7 @@ A brief is one kind, a tailored resume the other.
 1. **Its name** in `WritingKind` in `writing_kinds.py`. The table's check is made from it, so it needs a migration, and the test that compares the tables with the migrations fails until there is one.
 2. **Its package**, with a `Writing` that holds its limits, as `briefs/asking.py` does, its run, and its routes, included in `app.py`.
 3. **Its `listed.py`**, which `leads.py` and `marks/reading.py` ask whether a job has one.
-4. **Its lines in the tests of [who imports whom](#where-a-new-module-goes)**: the package in `FEATURES`, and in `TIES` that `leads` and `marks` import it. Some of what `briefs` imports breaks the rules today. So do `usage/estimates.py`, which adds up what every feature costs, and `model_key/providers_route.py`, which gives their daily limits. The lines of the new kind go beside those of `briefs` on `STILL_TO_GO`, in both tests.
+4. **Its lines in the test of [who imports whom](#where-a-new-module-goes)**: the package in `FEATURES`, and in `TIES` that `leads` and `marks` import it. Some of what `briefs` imports breaks the rules today. So do `usage/estimates.py`, which adds up what every feature costs, and `model_key/providers_route.py`, which gives their daily limits. The lines of the new kind go beside those of `briefs` on that test's `STILL_TO_GO`.
 5. **[Its purpose of usage](#adding-a-purpose-of-usage)**, with what it is likely to cost.
 6. **The web app**: its requests in `frontend/src/api/`, and its panel in `LeadWritings.tsx`.
 7. **What an obeyed posting could do to it**, a row in [that table](design-choices.md#what-an-obeyed-posting-can-do).

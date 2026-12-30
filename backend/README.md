@@ -187,12 +187,15 @@ Under `src/job_board/`, the larger parts are packages and the smaller ones are m
 | `links` | reads a pasted job address, and says how each pasted job stands |
 | `marks` | the jobs a person applied to or passed on, and the dated updates on an application |
 | `model_key` | tries a person's model key, seals it, and never shows it again; keeps why it failed, or why scoring last stopped on it |
-| `model_runs` | what everything a person asks a model for shares: one at a time, the day's limit, how a run ends |
+| `model_runs` | what everything a person asks a model for shares: one at a time, the day's limit, how a run goes on after its route has answered, and how it ends |
 | `providers` | everything the service knows of each model provider: client, model, prices, failures, refused settings |
 | `questions` | answers a question about a person's leads, with tools that only read |
 | `resumes` | reads one PDF as it is uploaded, and keeps its text and the person's check of it |
 | `scoring` | chooses postings and has them rated from 1 to 5 |
 | `searches` | which titles and places a posting must have to be rated for a person |
 | `tailoring` | cuts and orders a person's resume for one job, and adds no fact |
+| `text` | the rules and the reading of plain text, whatever it is about: its characters, its words, its length |
 | `title_filters` | drops postings by title, in plain code, before a model is paid |
 | `usage` | counts what each person's key was used for, and estimates what it will cost |
+| `web` | what every route shares: who is signed in, and the answers and refusals that several give alike |
+| `writings` | what is kept of anything a model writes about a job, such as a brief |

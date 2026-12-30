@@ -94,12 +94,12 @@ The code is of four kinds:
   3. what the service is about, such as which postings are one job
   4. what asking a model takes, such as counting what was used
 - **Web files** answer requests. They are kept apart so that what a part does can be used without a request, as the scheduled functions use `scoring`.
-  - A web file is one that imports FastAPI, or one of the few that every route relies on, such as `web/signed_in_person.py`.
-  - Those few import only the ground and each other. Any other belongs to a feature or to shared code, and imports what that may, and the few as well.
+  - A web file is one that imports FastAPI, or any file of `web`, which holds what every route relies on, such as who is signed in.
+  - The files of `web` import only the ground and each other. Any other web file belongs to a feature or to shared code, and imports what that may, and `web` as well.
   - Only a web file or a start imports a web file, and only `app.py` imports one that makes a router.
 - **Starts** are run by themselves: `app.py`, the commands, the scheduled functions, the evaluation and a few modules. Routers aside, they may import anything, and only a start imports one.
 
-Three parts of the shared code are web files as well today. So only a web file or a start may import `database` and `model_runs`, and only `app.py` may import `profiles`.
+Two parts of the shared code, `database` and `profiles`, are web files themselves today. So only a web file or a start may import `database`, and only `app.py` may import `profiles`.
 
 `backend/tests/test_who_imports_whom.py` holds this rule. Its lists name every part and, for each shared one, the parts it imports, so that a new import between two of them is added there on purpose.
 
@@ -115,6 +115,7 @@ Naming `Person` only as the type of the signed-in person does not count as using
 
 ## Where to read next
 
+- [The glossary](glossary.md) has the words that mean something of their own here, such as lead, board and writing.
 - [The backend](../backend/README.md), [the fetcher](../fetcher/README.md), [the web app](../frontend/README.md) and [the scheduled functions](../infra/README.md) each have a page of their own.
 - [Design choices](design-choices.md) says why the parts are as they are.
 - [Changing the code](changing-the-code.md) gives the rules each package of the backend holds to, and every place to touch when you add something.
