@@ -2,15 +2,14 @@
 
 Invariant: a person has one document of a kind about a job, the last one finished, and
 it is read, replaced and thrown away on whichever board's posting of the job is named
-(``job_board.postings.duplicates``). Finishing the next empties the one before it, in the same
-transaction, and one that fails leaves it standing. Two jobs that an edit makes one may
-have two until the next is finished: the later one is read.
+(``job_board.postings.duplicates``). One that fails leaves the one before it standing. Two
+jobs that an edit makes one may have two until the next is finished: the later one is read.
 
 Invariant: the day's limit counts all that were asked for. So one thrown away keeps its
-row, empty, and an empty row goes only as another is asked for, once it is a day old.
+row, empty, until it is a day old.
 
 Invariant: only a document the person has been shown is thrown away. So it is named by its
-number, which rises from one asked for to the next, and a later one is left as it is.
+number, and a later one is left as it is.
 """
 
 from dataclasses import dataclass, field
@@ -38,15 +37,13 @@ class Writing(Kind):
         return and_(super().of(person_id), LeadWriting.kind == self.code)
 
     def about(self, person_id: int, posting_id: int) -> ColumnElement[bool]:
-        """Whether a row is one of the kind, this person's, on the posting's job on any board."""
+        """On any board's posting of the job."""
         on_the_job = writings_of_job(person_id, job_key_of(posting_id)).correlate(None)
         return and_(self.of(person_id), LeadWriting.id.in_(on_the_job))
 
 
 @dataclass(frozen=True)
 class Document:
-    """What was written, and of what."""
-
     id: int
     posting_id: int  # the posting it was written from, of all its job's
     asked_at: datetime
@@ -55,16 +52,14 @@ class Document:
 
 @dataclass(frozen=True)
 class WritingProgress:
-    """What a person has of one kind about one job."""
-
     document: Document | None
     running: bool  # whether another is being written
     failure: RunFailure | None  # why the last one asked for was not written
-    last_asked: int | None  # the last one's number, or None when no row says one was asked for
+    last_asked: int | None  # the last one's number
 
 
 async def write_down(session: AsyncSession, kind: Writing, person_id: int, posting_id: int) -> int:
-    """The id of a new one's row, in the transaction in which its turn was taken."""
+    """The id of a new one's row. Called in the transaction in which its turn was taken."""
     await session.execute(
         delete(LeadWriting).where(
             kind.of(person_id),
@@ -90,7 +85,7 @@ async def finish(
 ) -> bool:
     """Ends one with what was written, in the place of the one before it.
 
-    False, with nothing changed, when it had ended already or went with its person.
+    False when it had ended already or went with its person: nothing is changed then.
 
     The person's row is taken first. A deletion of their data holds it and comes to the
     earlier document before this one, the other way round from here: without that row
@@ -111,7 +106,6 @@ async def finish(
 def _last_written(
     about: ColumnElement[bool],
 ) -> Select[tuple[int, int, datetime, dict[str, Any] | None]]:
-    """The document that is read of a job, of those it has."""
     return (
         select(LeadWriting.id, LeadWriting.posting_id, LeadWriting.asked_at, LeadWriting.document)
         .where(about, LeadWriting.document.is_not(None))
@@ -123,10 +117,9 @@ def _last_written(
 async def held(
     session: AsyncSession, kind: Writing, person_id: int, posting_id: int
 ) -> Document | None:
-    """The document that stands about the posting's job, held until the transaction ends.
+    """The document that stands about the posting's job, locked until the transaction ends.
 
-    Whatever would change it, empty it or put another in its place waits until then. None
-    when there is none, and when another took its place while this waited for it.
+    None when there is none, and when another took its place while this waited for the lock.
     """
     last = _last_written(kind.about(person_id, posting_id)).with_for_update()
     found = (await session.execute(last)).one_or_none()
@@ -134,7 +127,7 @@ async def held(
 
 
 async def rewrite(session: AsyncSession, document: Document, content: dict[str, Any]) -> None:
-    """Puts this in the place of what is in the document, which ``held`` gave."""
+    """The document is one that ``held`` gave in this transaction."""
     await session.execute(
         update(LeadWriting).where(LeadWriting.id == document.id).values(document=content)
     )
@@ -143,7 +136,6 @@ async def rewrite(session: AsyncSession, document: Document, content: dict[str, 
 async def progress_of(
     session: AsyncSession, kind: Writing, person_id: int, posting_id: int
 ) -> WritingProgress:
-    """What the person has of the kind about the posting's job."""
     about = kind.about(person_id, posting_id)
     # The last one first: read after the document, a run that ended in between would show
     # as over with nothing written, and whoever was waiting for it would stop.
@@ -177,11 +169,10 @@ async def throw_away(
     """Empties the one named, and any before it; False, with nothing changed, if a later stands.
 
     True too when there was nothing to do: none stands, or the number is above the one that
-    does. The number is compared with the person's own about the posting's job alone, so
-    the answer says nothing of whose another number is.
+    does.
 
-    Why the next was not written goes too, or it would be said again of nothing at the next
-    read. One being written goes on, and is kept when it is finished. Whoever calls commits.
+    Why the next was not written goes too, or the next read would tell of a failure with no
+    document. One being written goes on, and is kept when it is finished. Whoever calls commits.
     """
     about = kind.about(person_id, posting_id)
     written = LeadWriting.document.is_not(None)

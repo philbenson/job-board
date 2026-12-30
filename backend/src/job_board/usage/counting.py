@@ -1,44 +1,32 @@
 """Counting what a request on a person's own model key came to, as tokens of four kinds.
 
-Every request to a model on a person's key is made inside ``counted``, which
-gathers what the replies report of themselves and adds it to the person's row
-for the day, the purpose and the model.
-
 Invariant: a reply that reports its tokens is counted whatever becomes of it: cut
 off, declined, unreadable, empty, or dropped because its caller had lost the
-right to keep it. It was paid for. So the count is written as the block ends,
-before anything its caller does next, and whether or not the block raised. A
-request that failed reports nothing, and writes nothing.
+right to keep it. It was paid for. So the count is written as the block of
+``counted`` ends, whether or not the block raised.
 
-A reply that the client itself could not read writes nothing either, though it may
-have been paid for: the client hands over none of it, its tokens included. What the
-person is shown is then too low.
+What the person is shown can still be too low. A reply that the client itself could not
+read may have been paid for, but the client hands over none of it, its tokens included.
+So may a request whose reply never came, and a process killed between a reply and its
+count loses that count.
 
 Invariant: counting changes nothing for its caller. A count that is not written
 in WRITE_SECONDS is given up, and one that cannot be is a warning, naming only the
-kind of the failure since an error's text may quote what was sent. The warning
-says that the count may be missing, which is all that is known of one given up as
-the database was keeping it. A person whose data was deleted meanwhile is not even
-warned of: there is nobody left to count for.
+kind of the failure since an error's text may quote what was sent. A person whose data
+was deleted meanwhile is not even warned of. A caller cancelled between a reply and its
+count is cancelled once the count is finished.
 
-What the limit is worth is the caller's own time. When a database falls silent the
-driver goes on trying to end the statement for 10 seconds more, so the caller does
-not wait for the write it gave up. It is no promise about the moment a process
-ends: a closing event loop cancels what is left once more and waits for it to end,
-however long that takes.
+When a database falls silent the driver goes on trying to end the statement for 10
+seconds more, so the caller does not wait for the write it gave up. A closing event
+loop does wait for it.
 
 Invariant: each token is in one kind alone. What a reply reports as its input or
 its output holds other kinds for some providers and not for others, so the
-provider's module reads the report, and nothing here does.
+provider's module reads the report.
 
 A reply that names another model than the one asked for is a warning too, since
 a provider can answer for a model it has retired with another, at another price,
 and say so nowhere else.
-
-Between a reply and its count a stopping service cancels the caller. The count is
-finished first, and the caller is cancelled then. What is lost is a request whose
-reply never came, though it may have been paid for, and the count of a process
-killed outright in that moment.
 """
 
 import asyncio
@@ -65,26 +53,23 @@ from job_board.table_codes import Purpose
 
 logger = logging.getLogger(__name__)
 
-# The longest a count holds its caller up. Its one short statement takes
-# milliseconds; this is for a database that hangs. A rating waits it out inside the
-# margin of time_for_one_rating in scoring/batch.py, and any run of the web
-# service that shutdown cuts off waits it out too, as the sum in render.yaml says.
+# The longest a count holds its caller up. A rating waits it out inside the margin of
+# time_for_one_rating in scoring/batch.py, and any run of the web service that shutdown
+# cuts off waits it out too, as the sum in render.yaml says.
 WRITE_SECONDS = 3.0
 # The day a request is counted on, by the database's clock: one clock for the web
 # service and the scheduled functions, and one day for people in every place.
 TODAY = cast(func.timezone("UTC", func.now()), Date)
-# What a provider adds to a model's name to say which making of it answered: a day, a number.
+# What a provider adds to a model's name to say which version of it answered: a day, a number.
 _MAKING = re.compile(r"-[0-9][0-9-]*")
 _LOOKS_LIKE_A_NAME = re.compile(r"[A-Za-z0-9._:/-]{1,80}")
-# The writes given up and not yet ended, held here so none is collected before it ends.
+# Held here so that none is collected before it ends.
 _given_up: set[asyncio.Task[Exception | None]] = set()
 
 
 class _Gathered(BaseCallbackHandler):
-    """What the replies in one block report, as LangChain hands each one over.
-
-    It is told of a reply as soon as there is one, before anything reads it, so
-    one that turns out to be unreadable is here too.
+    """LangChain hands a reply over before anything reads it, so one that turns out to be
+    unreadable is here too.
     """
 
     run_inline = True  # on the event loop, so a reply is here before its caller has it
@@ -151,8 +136,8 @@ async def counted(
 ) -> AsyncIterator[None]:
     """Counts what the replies to the requests made inside the block came to.
 
-    ``provider`` is the one asked, on the person's key of it. The count is kept
-    under the name the code asks for its model by, which is the one its prices know.
+    The count is kept under the name the code asks for its model by, which is the one its
+    prices know.
     """
     gathered = _Gathered(provider)
     token = _GATHERING.set(gathered)
@@ -168,11 +153,7 @@ async def counted(
 
 
 async def _in_time(write: Coroutine[Any, Any, None], person_id: int, purpose: Purpose) -> None:
-    """Awaits the write for WRITE_SECONDS at most, and warns if it may not have been made.
-
-    A cancellation of the caller goes through once the write has ended or the
-    same limit has passed.
-    """
+    """Awaits the write for WRITE_SECONDS at most, and warns if it may not have been made."""
     loop = asyncio.get_running_loop()
     limit = loop.time() + WRITE_SECONDS
     writing = asyncio.create_task(_failure_in(write))
@@ -195,10 +176,8 @@ async def _in_time(write: Coroutine[Any, Any, None], person_id: int, purpose: Pu
 
 
 async def _failure_in(write: Coroutine[Any, Any, None]) -> Exception | None:
-    """Awaits the write and returns what kept it from being made, never raising it.
-
-    Raised in a write that was given up, it would reach nobody but asyncio, which
-    logs it with its text.
+    """Never raises: from a write that was given up, that would reach nobody but asyncio,
+    which logs a failure with its text.
     """
     try:
         await write
@@ -208,7 +187,7 @@ async def _failure_in(write: Coroutine[Any, Any, None]) -> Exception | None:
 
 
 def _failure_of(writing: asyncio.Task[Exception | None]) -> BaseException | None:
-    """What kept the write from being made, giving up one that has not ended."""
+    """Gives up a write that has not ended."""
     if not writing.done():
         # Cancelled while its statement is out, it never goes on to keep it.
         writing.cancel()
