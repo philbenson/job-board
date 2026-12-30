@@ -13,12 +13,11 @@ UNANSWERED = frozenset({"timed-out", "server-error", UNREADABLE})
 
 
 def of_the_posting(reason: str) -> bool:
-    """Whether ``failure_reason`` read a refusal as neither the key's, its credit's nor its limit's.
+    """Whether the refusal may be of this posting alone; any other would meet every posting.
 
-    Only of a request that is bad, too large or not to be processed, or of what it
-    asked for, which OpenAI says with a 403 (its page on error codes, read on
-    2026-12-25) or in a reply that came as a success: any other answer would meet
-    every posting.
+    OpenAI refuses what a request asked for with a 403 (its page on error codes, read on
+    2026-12-25), or in a reply that came as a success. ``failure_reason`` gives other names to
+    a refusal of the key, of its credit or at a limit.
     """
     return reason.startswith(
         ("refused-400", "refused-413", "refused-422", "refused-403", "refused-200")
@@ -28,8 +27,8 @@ def of_the_posting(reason: str) -> bool:
 def posting_waits(reason: str) -> bool:
     """Whether the posting is left alone for a day, since what it holds may be the fault.
 
-    An error that nobody foresaw, this service's own or the company's client's, stops the
-    batch. Its posting would otherwise be first in the next one too, and stop every batch.
+    An error that nobody foresaw stops the batch, and its posting would otherwise be first in
+    the next one too, and stop every batch.
     """
     return of_the_posting(reason) or reason in UNANSWERED or reason.startswith("unexpected: ")
 
@@ -54,7 +53,7 @@ def cost_nothing(error: Exception, reason: str) -> bool:
 
     It is then counted nowhere: a run comes every quarter of an hour, and a day of runs
     refused for a limit or a missing model would use up the daily limit with nothing
-    rated. What this does not know is counted, since the provider may have billed it. So
+    rated. A reason not known here is counted, since the provider may have billed it. So
     is a reply that began and then failed, whatever reason it is given, and a refusal of
     the posting, whose row makes the posting wait.
     """

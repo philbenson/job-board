@@ -3,16 +3,14 @@
 One fits when it is inside their search and their checks keep it.
 
 Invariant: called under the person's scoring lock, in one transaction, so two
-selections never write one person's drops at once (``job_board.title_filters.dropped``
-says what those are).
+selections never write one person's drops at once.
 
 Invariant: a posting the person pasted the link of must still be left to rate,
 and it takes a place in the batch like any other. Its twins on other boards are
 out of this batch, with no row and no count.
 
 Invariant: a job is picked once, by the first board whose posting is inside the
-search and kept by the checks. So both come before the choice of a board, never
-after.
+search and kept by the checks.
 
 Descriptions, the bulk of a posting, are read for the postings chosen alone.
 """
@@ -44,11 +42,7 @@ class Selection:
 async def select_batch(
     session: AsyncSession, person_id: int, profile: Profile, limit: int
 ) -> Selection:
-    """The first ``limit`` postings to rate, every drop recorded.
-
-    The ones the person pasted come first, then the ones in their search that
-    their checks keep, each newest first.
-    """
+    """The first ``limit`` postings to rate, with every drop recorded."""
     pasted, others = await left_to_rate(session, person_id)
     own_words = await stored_words(session, person_id)
     found = judged(profile, own_words, pasted=pasted, others=others)

@@ -1,8 +1,8 @@
-"""The graph that rates one posting: one node, compiled once.
+"""The graph that rates one posting.
 
-The model, built per batch on that person's key, and the provider it is of reach
-the node through the run's context rather than its state, so neither is part of
-what the graph reads, returns or could keep.
+The model, which holds the person's key, and its provider reach the node through the
+run's context rather than its state, so neither is part of what the graph reads,
+returns or could keep.
 """
 
 import asyncio
@@ -18,8 +18,7 @@ from job_board.providers.provider import Provider
 from job_board.scoring.model import Rating, RatingCutOff, RatingModel, reply_seconds
 from job_board.scoring.prompt import prompt_messages
 
-# Why a reply gave no rating: it could not be read as one, or it stopped
-# before it was whole, which mostly says that the token limit is wrong.
+# Why a reply gave no rating. One cut off mostly says that the token limit is wrong.
 type NoRating = Literal["unreadable", "cut-off"]
 
 
@@ -36,11 +35,11 @@ class State(TypedDict, total=False):
 
 
 async def _rate(state: State, runtime: Runtime[Context]) -> State:
-    """Ask the model; a reply that is no valid rating is no rating.
+    """A reply that is no valid rating is not asked for again.
 
-    Such a reply is not retried: the same prompt would likely get the same
-    answer, and each try costs the person. The parser's exception quotes the
-    reply, so it is dropped here, never logged. A failed request raises.
+    The same prompt would likely get the same answer, and each try costs the person.
+    The parser's exception quotes the reply, so it is dropped here, never logged. A
+    failed request raises.
     """
     messages = prompt_messages(runtime.context.provider, state["profile"], state["text"])
     try:
@@ -66,7 +65,7 @@ RATING_GRAPH = _build()
 async def rate(
     provider: Provider, model: RatingModel, profile: str, text: str
 ) -> Rating | NoRating:
-    """The model's rating of one posting's ``text`` against the rendered ``profile``, or why not.
+    """The rating of a posting's ``text`` against the rendered ``profile``, or why there is none.
 
     Raises ``TimeoutError`` once the whole request has taken ``reply_seconds``. The
     client's own limit holds for each wait, so many short ones could pass it, and

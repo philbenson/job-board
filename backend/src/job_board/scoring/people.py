@@ -1,15 +1,12 @@
 """Who is scored.
 
-A person is scored when they have a key of a provider known here, with no
-recorded failure, and at least one target title. No profile, a profile without
-titles and an empty list of titles all mean no titles. A person scored is rated
-against their whole profile.
+Everyone with a key of a provider known here, with no recorded failure, and at least one
+target title.
 
-Each job is rated once, so the schedule waits until a profile has gone
-SETTLED_AFTER without a change: a person's first ratings would otherwise be made
-against a profile they are still filling in. The wait is ``people_on_schedule``'s
-alone. Whoever runs the command asks for ratings now, and the scoring function
-asks ``eligible_people`` whose keys open, which has nothing to do with it.
+Each job is rated once, so the schedule waits until a profile has gone SETTLED_AFTER
+without a change: a person's first ratings would otherwise be made against a profile they
+are still filling in. The wait is ``people_on_schedule``'s alone: whoever runs the command
+asks for ratings now.
 """
 
 import logging
@@ -88,7 +85,6 @@ def _candidate(row: Row[*_Columns]) -> Candidate | Literal["unreadable"] | None:
 
 
 async def eligible_people(session: AsyncSession) -> list[int]:
-    """Everyone to score, in order of id."""
     rows = await session.execute(_with_a_working_key())
     return [found.person_id for row in rows if isinstance(found := _candidate(row), Candidate)]
 

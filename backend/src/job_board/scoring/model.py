@@ -36,41 +36,38 @@ MIN_SCORE = 1
 MAX_SCORE = 5
 MAX_REASON_LENGTH = 200  # one sentence, short enough to show beside a posting's title
 MAX_FIT = 100
-# How far a fit may stand from its score. The two are one judgement made on two
-# scales, so past half the scale one of them is wrong, and the score is the one
-# the rating rests on.
+# How far a fit may stand from its score, the same judgement on another scale. Past half the
+# scale one of the two is wrong, and the rating rests on the score.
 MAX_FIT_FROM_SCORE = MAX_FIT // 2
-MAX_LINES = 5  # matches, and gaps: enough to judge a posting by without opening it
-MAX_LINE_LENGTH = 120  # a few words naming one fact
+MAX_LINES = 5  # of matches, and as many of gaps
+MAX_LINE_LENGTH = 120
 MAX_OFFICE_DAYS = 5
-# How many times what the person asks for a pay ask may be. The posted pay it is held under is
-# in the same reply, which a posting's own words may lead, so this is the one limit on it that
-# the posting has no say in. A better paid posting may still raise the ask well above theirs.
+# How many times the person's own ask a pay ask may be. The posted pay it is held under is in the
+# same reply, which a posting's words may lead, so this is the one limit on it that the posting
+# has no say in. A better paid posting may still raise the ask well above theirs.
 MOST_TIMES_THEIR_ASK = 3
-# A rating is a small judgement, paid for from the person's own key, so a higher effort has to
-# be shown to rate a measured set of postings better.
+# The person pays for it, so a higher effort has to be shown to rate a measured set better.
 EFFORT: Effort = "low"
-# What the model thinks counts toward the limit as well as what it writes. The limit leaves room
-# for short thinking at that effort, and for the longest rating the rules below allow, some
-# 1,700 characters, and still bounds what a runaway reply costs.
+# Thinking counts toward it as well as writing. It leaves room for short thinking at that effort,
+# and for the longest rating the rules below allow, some 1,700 characters, and still bounds what
+# a runaway reply costs.
 MAX_TOKENS = 5120
-# A rating that runs past its timeout is passed over, or stops the person's
-# batch, and records nothing, so the same posting would be asked for, and paid
-# for, on every run.
-# The timeout is therefore sized to let the whole token limit arrive, at the
-# slowest its provider is taken to write: 5,120 tokens at 25 a second is about
-# 205 seconds, and 30 more for reading the input makes about 235.
 
 
 def reply_seconds(provider: Provider) -> float:
-    """The longest one rating is waited for."""
+    """The longest one rating is waited for: the time the whole token limit can take.
+
+    A rating cut off sooner may be paid for and lost, and its posting is asked about
+    again a day later. At 25 tokens a second, the slowest a provider is taken to
+    write, 5,120 take about 205 seconds, and reading the input 30 more.
+    """
     return provider.longest_reply(MAX_TOKENS)
 
 
 # A model that takes the prompt's messages and answers a Rating, or raises.
 type RatingModel = Runnable[LanguageModelInput, Any]
-# Opens the model for one batch on that person's key. Only the tests give one: None
-# in its place asks for the real model, ``rating_model``.
+# Opens the model on a person's key. Only the tests give one: None in its place asks for the
+# real model, ``rating_model``.
 type ModelFactory = Callable[[str], AbstractAsyncContextManager[RatingModel]]
 
 
@@ -83,8 +80,8 @@ class RatingCutOff(Exception):
 
 def _one_line(text: str, kind: str, longest: int) -> str:
     """The text trimmed, with nothing hidden in it, or a ValueError naming the rule it breaks."""
-    # Looked for in the text as it came, since they are hidden too. They would reorder the
-    # sentence where it is shown, as they would a target title.
+    # They reorder the sentence where it is shown. Looked for first, since ``without_hidden``
+    # would take them out.
     if not DIRECTION_CONTROLS.isdisjoint(text):
         raise ValueError(f"{kind} holds a text direction control")
     trimmed = without_hidden(text).strip()
@@ -102,9 +99,8 @@ def _one_line(text: str, kind: str, longest: int) -> str:
 
 
 def _every_field_required(schema: dict[str, Any]) -> None:
-    # The model answers every field, with a null where it has nothing to say,
-    # though a reply that lacks one is still read. A default has no place in a
-    # schema whose every field is required.
+    # So that the model answers every field, with a null where it has nothing to say. A reply
+    # that lacks one is still read. A required field has no use for a default.
     schema["required"] = list(schema["properties"])
     for field in schema["properties"].values():
         field.pop("default", None)
@@ -121,10 +117,9 @@ class Rating(BaseModel):
     # most of them in the descriptions alone. Strict, so a score sent as text or as a fraction
     # is no score.
     #
-    # The score and the reason are the rating: a reply that breaks a rule of
-    # either is no rating. Everything after them is a detail, and the person
-    # has paid for the rest: a detail that breaks its rule is left out alone,
-    # as null, and a line that breaks one leaves its list.
+    # A reply that breaks a rule of the score or the reason is no rating. Everything after
+    # them is a detail: one that breaks its rule is left out alone, a value as null and a line
+    # from its list, since the person has paid for the rest.
     model_config = ConfigDict(strict=True, json_schema_extra=_every_field_required)
 
     score: int = Field(
@@ -138,8 +133,8 @@ class Rating(BaseModel):
             f"One plain sentence saying why, on one line, at most {MAX_REASON_LENGTH} characters."
         )
     )
-    # Null only when the reply's fit breaks its rule or stands too far from the
-    # score, so the model is asked for a number and never offered the null.
+    # The model is never offered the null, which is only for a fit that is missing, breaks its
+    # rule or stands too far from the score.
     fit: Annotated[
         Annotated[int, Field(ge=0, le=MAX_FIT)] | None, WithJsonSchema({"type": "integer"})
     ] = Field(
@@ -261,11 +256,8 @@ class Rating(BaseModel):
     def ask_within(self, pay: Pay | None) -> int | None:
         """The pay ask, or None when the person could not use it.
 
-        That is when they gave no pay to ask from, when it is below their floor
-        or far above what they ask for, and when it is above both the top of the
-        posted pay and their floor: the floor may still be asked for where the
-        posting pays less than it. A person who asks for nothing gives no
-        measure of what is far above.
+        Where the posting pays less than their floor, the floor may still be asked for.
+        A person who asks for nothing gives no measure of an ask far above theirs.
         """
         if self.pay_ask is None or pay is None or self.pay_ask < pay.floor_usd:
             return None
@@ -286,16 +278,13 @@ def _is_whole_json(text: str) -> bool:
 
 
 def _one_rating(provider: Provider, answer: dict[str, Any]) -> Any:
-    """The rating in a reply, or the reason there is none, raised.
+    """The rating in a reply; one that holds none raises.
 
     The parser mends unclosed JSON, so a reply that ended early inside its
     reason would read as a rating with half a sentence: a reply counts only when
-    its text is whole JSON on its own, however it ended. Structured output makes
-    a finished reply whole, so this costs nothing. One that is not whole raises
-    RatingCutOff when it stopped early, and is unreadable otherwise. A
-    refusal, which may hold part of a reply or none, is raised first, as it
-    came. A reply that is whole but no rating raises the parser's own error as
-    it came; it quotes the reply, so it is never logged.
+    its text is whole JSON on its own, however it ended. A refusal, which may hold
+    part of a reply, is raised first. The parser's own error quotes the reply, so
+    it is never logged.
     """
     raw: AIMessage = answer["raw"]
     error: BaseException | None = answer["parsing_error"]
@@ -318,13 +307,10 @@ async def rating_model(
     base_url: str | None = None,
     timeout_seconds: float | None = None,
 ) -> AsyncIterator[RatingModel]:
-    """The provider's model on the person's own key, answering a Rating, for as long as it is used.
+    """The provider's model on the person's own key, for as long as it is used.
 
     No retries: the schedule is the retry, and a retried call costs the person
-    twice. ``base_url`` and ``timeout_seconds`` are for the tests, which point it at a
-    local server. The raw reply comes back beside the parsed one only so its
-    text can be checked whole and a reply cut off told apart; what
-    leaves this model is a Rating, or an exception.
+    twice. ``base_url`` and ``timeout_seconds`` are for the tests.
 
     A scoring function's process runs batch after batch, each on an event loop of
     its own, so nothing connected in one may outlast it: the model is closed with
