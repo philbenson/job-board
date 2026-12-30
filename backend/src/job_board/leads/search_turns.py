@@ -1,11 +1,11 @@
-"""A person's turns at searching their own leads."""
+"""One search of a person's leads at a time."""
 
 import asyncio
 from weakref import WeakValueDictionary
 
 
 class SearchTurns:
-    """One search of a person's leads at a time; that person's others wait for it.
+    """A person's searches of their leads wait for each other.
 
     A search reads every lead of theirs in a thread, which shares the interpreter
     with every other request, while it keeps one of the database connections that
@@ -20,5 +20,5 @@ class SearchTurns:
         self._turns: WeakValueDictionary[int, asyncio.Lock] = WeakValueDictionary()
 
     def of(self, person_id: int) -> asyncio.Lock:
-        """The person's turn, to be held for the whole search and by nothing longer."""
+        """The person's turn. The caller holds it for the whole search and no longer."""
         return self._turns.setdefault(person_id, asyncio.Lock())

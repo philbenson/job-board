@@ -1,18 +1,14 @@
 """What the model is asked: the instructions and the person's profile, then one posting.
 
 Invariant: every posting in a batch is sent the same system block, byte for
-byte. It holds the instructions and the profile, rendered once for the batch,
-between ``<profile>`` tags, and is marked for caching the provider's way: past
-the model's minimum length the first posting writes the cache and the rest read
-it, and below it nothing is cached and nothing more is charged. The user message
-is the posting alone, between ``<posting>`` tags.
+byte. It holds the instructions and the profile, and is marked for caching the
+provider's way: past the model's minimum length the first posting writes the
+cache and the rest read it, and below it nothing is cached and nothing more is
+charged.
 
-Invariant: neither the posting nor the person's text can close or open a
-block. The posting is copied from a job board, written by whoever posted it,
-and the profile holds the person's own words; any such tag inside either is
-broken first, in any case or spacing, and however hidden or written in fullwidth
-forms (see ``job_board.text.prompt_blocks``). Text holding no such tag is sent as it was,
-byte for byte.
+Invariant: neither the posting, a stranger's text, nor the person's own can close
+or open a block: every tag of a block inside either is broken first, as
+``job_board.text.prompt_blocks`` says.
 """
 
 from langchain_core.messages import BaseMessage, HumanMessage
@@ -72,7 +68,6 @@ _as_data = tag_breaker("posting", "profile")
 
 
 def prompt_messages(provider: Provider, profile: str, text: str) -> list[BaseMessage]:
-    """The messages for rating one posting, ``text``, against the rendered ``profile``."""
     system = f"{INSTRUCTIONS}\n\n<profile>\n{_as_data(profile)}\n</profile>"
     return [
         provider.cached_system(system),

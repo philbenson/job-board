@@ -7,8 +7,7 @@ scoring run does.
 
 A dropped posting is recorded as the last scoring run found it (see
 ``job_board.title_filters.dropped``), so a list just saved shows there after the
-next run. The preview judges the open titles when asked, one preview at a time
-(see ``preview_turns``), and records nothing.
+next run. The preview records nothing.
 """
 
 from typing import Annotated
@@ -87,9 +86,8 @@ async def preview_filter_words(
     profile = await profile_of(session, person.id)
     now = Seeker(profile, await stored_words(session, person.id))
     _, heads = await left_to_rate(session, person.id)
-    # Searching every title and judging it twice takes half a second or more at
-    # 10,000 of them: long enough to hold neither a database connection, while
-    # it waits for its turn too, nor the other requests.
+    # Judging takes half a second or more at 10,000 titles, and waits for its turn first. So the
+    # connection is given back until the session is next used, and a thread does the judging.
     person_id = person.id
     await session.close()
     turns: PreviewTurns = request.app.state.preview_turns
@@ -113,7 +111,7 @@ async def preview_filter_words(
 @router.get(
     "/filters/dropped",
     responses=SIGN_IN_REQUIRED,
-    # The page says it: only the newest are listed when there are more.
+    # The web app says how many of the newest are listed when there are more.
     openapi_extra={"x-most-listed": MAX_DROPPED},
 )
 async def read_dropped_postings(person: SignedIn, session: Database) -> FilteredPostings:

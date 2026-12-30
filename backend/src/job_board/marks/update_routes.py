@@ -4,8 +4,6 @@ Invariant: a person writes only on their own applications. A posting they never
 marked, one they passed on and another person's application all answer the same
 404, and so do an update that is not there and one that is on another
 application.
-
-The updates are read with the marks they are on, in ``GET /marks``.
 """
 
 from collections.abc import Iterator

@@ -2,8 +2,7 @@
 
 Invariant: after ``update_data_set`` the data set holds the files' rows and no
 others. An example edited or added by hand in LangSmith is put back or removed:
-the files are the source. Each example carries its row's name among its
-inputs, and a row that has not changed is not sent again.
+the files are the source. A row that has not changed is not sent again.
 """
 
 from collections.abc import Mapping, Sequence
@@ -17,8 +16,6 @@ NAME = "name"  # the input that says which row an example is
 
 @dataclass(frozen=True)
 class Row:
-    """One case: what goes in, and what should come out, both plain JSON."""
-
     name: str
     inputs: Mapping[str, Any]
     expected: Mapping[str, Any]
@@ -28,7 +25,6 @@ class Row:
 
 
 def update_data_set(client: Client, name: str, description: str, rows: Sequence[Row]) -> None:
-    """Makes the data set ``name`` when there is none, then makes its examples match ``rows``."""
     if client.has_dataset(dataset_name=name):
         data_set = client.read_dataset(dataset_name=name)
     else:

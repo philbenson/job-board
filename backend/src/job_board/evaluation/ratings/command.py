@@ -76,7 +76,6 @@ def add_arguments(parts: argparse._SubParsersAction[argparse.ArgumentParser]) ->
 
 
 def planned(arguments: argparse.Namespace) -> Plan:
-    """The run the arguments ask for, or CannotStart."""
     plan = Plan(read_labeled_set(arguments.file), times=arguments.times)
     if plan.calls > arguments.calls:
         raise CannotStart(
@@ -89,7 +88,7 @@ def planned(arguments: argparse.Namespace) -> Plan:
 
 
 def measure(plan: Plan, opening: AbstractAsyncContextManager[RatingModel]) -> bool:
-    """Rates and prints; True when every call was made and answered, whatever the agreement."""
+    """True when every call was made and answered, whatever the agreement."""
     log.info("calling the model %d times", plan.calls)
     outcomes = Outcomes(plan.calls)
     try:

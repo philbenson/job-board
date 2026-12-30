@@ -1,14 +1,13 @@
-"""The checks that drop a posting by its title, each from a person to a verdict.
+"""The checks that drop a posting by its title.
 
-A check is made once for a person, which reads their words, titles and skills,
-and then asked about each posting, which costs a few microseconds. It answers
-the drop, naming its kind and the word that did it, or None.
+A check reads the person's words, titles and skills once, when it is made, and
+then answers for each posting.
 
 Invariant: only what a title says is read. A source's own level tag is wrong
 often enough, a staff role tagged entry level, that no check is given one.
 
-Invariant: no check drops a higher level than the person asked for. That is
-the scorer's to judge, with the whole posting in front of it.
+Invariant: no check but their own words drops a higher level than the person asked
+for. That is the scorer's to judge, with the whole posting in front of it.
 """
 
 from collections.abc import Callable
@@ -38,15 +37,12 @@ class Drop:
 
 @dataclass(frozen=True)
 class Seeker:
-    """One person as the checks see them."""
-
     # The person's own words, kept out of every repr and so out of every traceback.
     profile: Profile = field(repr=False)
     own_words: tuple[str, ...] = field(repr=False)
 
     @cached_property
     def typed_titles(self) -> tuple[str, ...]:
-        """Each target and nearby title, as the person typed it."""
         nearby = self.profile.title_range.nearby_titles if self.profile.title_range else []
         return (*self.profile.target_titles, *nearby)
 
@@ -58,10 +54,10 @@ def by_own_words(seeker: Seeker) -> Check:
     """Drops a title whose role holds a word or phrase on the person's list.
 
     "Senior" drops "Sr." too, and "engineer" "Engineers", as ``one_spelling`` says.
-    Only ``PostingHead.role`` is read, so a team or a place named before the role
-    or after it drops nothing. A posting that is one of their target or nearby
-    titles is what they asked for, whatever else its role says, and is kept;
-    ``wanted_titles`` says when it is.
+    The words are looked for in ``PostingHead.role`` alone, so a team or a place
+    named before the role or after it drops nothing. A posting that is one of their
+    target or nearby titles, as ``wanted_titles`` tells, is kept whatever else its
+    role says.
     """
     phrases = [(entry, words(entry), one_spelling(entry)) for entry in seeker.own_words]
     wanted = wanted_titles(seeker.typed_titles)
@@ -86,12 +82,12 @@ def by_own_words(seeker: Seeker) -> Check:
 def by_level(seeker: Seeker) -> Check:
     """Drops a title that names a level below the person's, anywhere in it.
 
-    Training is the lowest level and junior the next, so someone whose target
-    or nearby title names training loses neither, and someone who wants junior,
-    by such a title or by saying a role one level down is fine, loses training
-    alone. Junior waits for an answer on how far they will look: until there is
-    one, nothing says it is below them, and a job lost unseen is the worse
-    mistake. ``titles/levels.py`` says where a level's word is no level.
+    Training is the lowest level and junior the next. Someone whose target or
+    nearby title names training loses neither. Someone who wants junior, by such
+    a title or by saying that a role one level down is fine, loses training
+    alone. Someone who has not said how far they will look keeps junior too:
+    nothing says that it is below them, and a job lost unseen is the worse mistake.
+    ``titles/levels.py`` says where a level's word is no level.
     """
     title_range = seeker.profile.title_range
     wanted = [words(title) for title in seeker.typed_titles]
@@ -114,14 +110,15 @@ def by_language(seeker: Seeker) -> Check:
     """Drops a title that names programming languages, none of them among the person's skills.
 
     It waits until their skills name a language this code knows: before that,
-    nothing says which ones they lack. Django says that they know Python, and
-    not that they know nothing else. A title that holds any of their skills
+    nothing says which ones they lack. A title that holds any of their skills
     as whole words is kept, so "C/C++" is for someone who knows C, and "Ruby on
     Rails" for someone who knows Rails.
     """
     listed = seeker.profile.skills.skills if seeker.profile.skills else []
     skills = [words(skill.name) for skill in listed]
     known = {language for skill in skills for language in known_from(skill)}
+    # A framework alone does not start the check: Django says that they know Python, and not that
+    # they know nothing else.
     if known:
         known = known.union(*map(known_from_frameworks, skills))
 

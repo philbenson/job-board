@@ -1,18 +1,16 @@
 """The record of the postings that a person's checks drop, as their last batch found them.
 
-What the person is shown of it is in ``preview.py``.
-
 Invariant: after a batch the person's rows in ``dropped_postings`` are exactly the
 postings still to be rated, inside their search, that the checks drop, one to a
 posting however many boards list its job. A posting they pasted the link of has none,
 and neither have its twins. A posting the checks let back has no row and can be
-picked; one already scored is never dropped. An open posting with neither a score nor
-a row is outside the search, or waiting for a later batch, or its job is marked by the
-person or rated by a twin on another board, or it is an old copy on a board nobody
-reads any more (``job_board.postings.duplicates`` has the last three).
+picked; one already scored is never dropped. An open posting with neither a score nor a
+row may be outside the search, waiting for a later batch, or left out by
+``job_board.postings.duplicates``.
 
-Invariant: all the drops are given at once, under the person's scoring lock and in the
-transaction that chooses what to rate, so two batches never write one person's drops at once.
+Invariant: the caller gives all the drops at once, under the person's scoring lock and in
+the transaction that chooses what to rate, so two batches never write one person's drops at
+once.
 """
 
 from sqlalchemy import BigInteger, any_, delete, literal, select

@@ -4,11 +4,10 @@ Invariant: a person reads, makes and takes back only their own marks, and marks
 only what was rated for them. A posting that is not there, one never rated for
 them and another person's lead all answer the same 404.
 
-A marked job leaves the person's leads at once and is not rated for them again
-(``job_board.postings.duplicates`` says which postings that covers). Its lead is kept as
-they saw it, so the list reads the same after the posting closes, changes or is
-rated anew. A job they applied for comes with what has happened since, which
-``job_board.marks.update_routes`` writes.
+A marked job leaves the person's leads at once and is not rated for them again, except
+by a batch that had already chosen it. ``job_board.postings.duplicates`` says which
+postings a mark covers. The lead is kept as they saw it, so the list reads the same
+after the posting closes, changes or is rated anew.
 """
 
 from typing import Annotated, Literal
@@ -35,8 +34,8 @@ from job_board.web.recognized_refusals import NO_SUCH_LEAD, NO_SUCH_MARK, LeadNo
 from job_board.web.request_state import get_session
 from job_board.web.signed_in_person import SIGN_IN_REQUIRED, current_person
 
-MAX_MARKS = 100  # a page, as of the leads
-MAX_REASON_LENGTH = 200  # a sentence, which is what the interviewer reads
+MAX_MARKS = 100  # a page
+MAX_REASON_LENGTH = 200  # a sentence, for the interviewer to read
 
 OTHER_MARK: dict[MarkKind, str] = {
     "applied": "You already marked this job as applied. Undo that first to pass on it.",
@@ -82,7 +81,8 @@ class UndoRefused(BaseModel):
 
 
 def _would_lose(updates: int) -> str:
-    """Said beside a lead just marked too, where its updates are not shown, so it says where.
+    """This is said beside a lead just marked too, where its updates are not shown, so it
+    says where they are.
 
     The page says the same when this answer is lost: ``wouldLose`` in
     ``frontend/src/components/job/useLeadChanges.ts``, to be reworded with this.

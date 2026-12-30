@@ -10,17 +10,13 @@ Invariants:
 - A person is queued while ``job_board.postings.duplicates.still_to_be_rated``
   has a posting for them, unless their profile changed within
   ``job_board.scoring.people.SETTLED_AFTER``. What the batch then leaves out in
-  plain code is not known here: the postings outside their search by title or by
-  place, those their title filters drop, and an old copy of a job on a board
-  nobody reads any more.
-  Someone with nothing else left is queued every time, for a run that asks the
-  model nothing, and so is someone at their daily limit, whose run still
-  records the postings dropped.
-- A person still waiting in the queue, or whose runs are failing, is queued
-  again: nothing here looks at the queue. No posting is recorded twice for it,
-  since one batch runs at a time under the person's lock and each rates only
-  what has no score yet. A run that fails after the model's reply, before the
-  rating is recorded, has paid for that one posting, and a later run pays again.
+  plain code is not known here: the postings outside their search, those their
+  title filters drop, and an old copy of a job on a board nobody reads any more.
+  So someone with nothing else left is queued every time, for a run that asks the
+  model nothing. So is someone at their daily limit, whose run still records the
+  postings dropped.
+- Nothing here looks at the queue, so a person still waiting in it, or whose runs
+  are failing, is queued again. ``scoring.py`` says what that can cost them.
 - Someone whose every posting left waits a day, after a refusal or a request
   that got no answer, is not queued until one of them has waited it.
 - Nobody is queued until everybody has been asked about, one question for each,
@@ -79,7 +75,7 @@ async def _find(address: URL) -> _Found:
 
 
 def _send(people: list[int], queue_url: str) -> int:
-    """Queue a message for each person, and give how many the queue did not take."""
+    """How many messages the queue did not take."""
     failed = 0
     with closing(boto3.client("sqs", config=AWS_LIMITS)) as queue:
         for batch in batched(people, MESSAGES_PER_REQUEST, strict=False):
@@ -108,7 +104,6 @@ def _kind(error: ClientError | BotoCoreError) -> str:
 
 
 def handler(event: object, context: object) -> None:
-    """Dispatch once. The schedule's event says nothing this reads."""
     with failing_by_kind():
         start()
         queue_url = setting("SCORING_QUEUE_URL")
