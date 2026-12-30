@@ -2,14 +2,12 @@
 
 import logging
 from contextlib import nullcontext
-from datetime import timedelta
 
 import pytest
 from langchain_core.language_models import LanguageModelInput
 from langchain_core.runnables import RunnableLambda
 from planted_batches import (
     SERVICE_KEY,
-    START,
     add_person,
     add_posting,
     end_the_locks_session,
@@ -17,7 +15,7 @@ from planted_batches import (
     unrated_of,
 )
 from planted_batches import engine as engine
-from scripted_ratings import GOOD, UNREADABLE, Fake, run, status_error
+from scripted_ratings import GOOD, Fake, run, status_error
 from sqlalchemy import create_engine, text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
@@ -201,63 +199,3 @@ async def test_a_look_at_the_key_that_fails_is_told_from_a_lost_lock(
     result = await run(engine, person, fake)
     assert (result.end, result.reason) == ("stopped", "unexpected: ProgrammingError")
     assert fake.calls == 0
-
-
-async def test_holds_no_transaction_open_while_the_model_answers(
-    engine: AsyncEngine, module_database_url: str
-) -> None:
-    person = await add_person(engine)
-    for _ in range(2):
-        await add_posting(engine)
-    probe = create_engine(module_database_url, isolation_level="AUTOCOMMIT")
-    seen: list[int] = []
-
-    def factory(key: str) -> nullcontext[RatingModel]:
-        async def answer(messages: LanguageModelInput) -> Rating:
-            with probe.connect() as connection:
-                seen.append(
-                    connection.execute(
-                        text(
-                            "SELECT count(*) FROM pg_stat_activity WHERE datname = "
-                            "current_database() AND state LIKE 'idle in transaction%'"
-                        )
-                    ).scalar_one()
-                )
-            return GOOD
-
-        return nullcontext(RunnableLambda(answer))
-
-    await run(engine, person, factory)
-    probe.dispose()
-    assert seen == [0, 0]
-
-
-async def test_writes_down_each_answer_before_it_asks_for_the_next(engine: AsyncEngine) -> None:
-    """So a run that is killed between two requests forgets none that it may have paid for."""
-    person = await add_person(engine)
-    refused, rated, unreadable, unanswered, _ = [
-        await add_posting(engine, seen=START - timedelta(n)) for n in range(5)
-    ]
-    replies = iter([status_error(400), GOOD, UNREADABLE, status_error(500), GOOD])
-    written: list[object] = []
-
-    def factory(key: str) -> nullcontext[RatingModel]:
-        async def answer(messages: LanguageModelInput) -> object:
-            written.append((await unrated_of(engine, person), await scores_of(engine, person)))
-            reply = next(replies)
-            if isinstance(reply, Exception):
-                raise reply
-            return reply
-
-        return nullcontext(RunnableLambda(answer))
-
-    await run(engine, person, factory)
-    refusal, silence = (refused, "refused-400", True), (unanswered, "server-error", True)
-    good, bad = (rated, "scored", 4), (unreadable, "unreadable", None)
-    assert written == [
-        ([], []),
-        ([refusal], []),
-        ([refusal], [good]),
-        ([refusal], [good, bad]),
-        ([refusal, silence], [good, bad]),
-    ]

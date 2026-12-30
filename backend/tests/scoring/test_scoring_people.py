@@ -1,13 +1,18 @@
-"""Who is scored: whoever has a title to look for and a key that works."""
+"""Who is scored: whoever has a title to look for and a key that works.
 
+A batch that stops is one person's alone: the others get theirs.
+"""
+
+import pytest
 from canned_anthropic import canned_anthropic, rating
 from planted_batches import RULE, SERVICE_KEY, WHOLE_PROFILE, add_person, add_posting
 from planted_batches import engine as engine
 from scripted_ratings import GOOD, Fake, real, run
-from sqlalchemy.ext.asyncio import AsyncEngine
+from sqlalchemy.exc import OperationalError
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from job_board.database import make_sessionmaker
-from job_board.scoring.batch import score_everyone
+from job_board.scoring.batch import BatchResult, score_everyone
 from job_board.scoring.people import candidate, eligible_people
 
 
@@ -64,3 +69,26 @@ async def test_scores_everyone_who_qualifies_in_order_of_id(engine: AsyncEngine)
     )
     assert [result.person_id for result in results] == people
     assert all(result.end == "finished" and result.rated == 1 for result in results)
+
+
+async def test_a_connection_the_database_refuses_stops_that_person_alone(
+    engine: AsyncEngine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    people = [await add_person(engine) for _ in range(3)]
+    await add_posting(engine)
+    connect, asked = AsyncEngine.connect, iter(range(3))
+
+    def second_refused(self: AsyncEngine) -> AsyncConnection:
+        if next(asked) == 1:
+            raise OperationalError("too many connections", None, Exception())
+        return connect(self)
+
+    monkeypatch.setattr(AsyncEngine, "connect", second_refused)
+    results = await score_everyone(
+        engine, make_sessionmaker(engine), service_key=SERVICE_KEY, model_factory=Fake(GOOD)
+    )
+    assert results == [
+        BatchResult(people[0], 1, 0, "finished"),
+        BatchResult(people[1], 0, 0, "stopped", "unexpected: OperationalError"),
+        BatchResult(people[2], 1, 0, "finished"),
+    ]

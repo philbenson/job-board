@@ -38,7 +38,7 @@ from scripted_ratings import (
     run,
     status_error,
 )
-from sqlalchemy import text
+from sqlalchemy import create_engine, text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from job_board.database import make_sessionmaker
@@ -658,3 +658,63 @@ async def test_a_batch_opens_one_model_and_closes_it_however_it_ends(engine: Asy
     ):
         assert (await run(engine, person, fake)).reason == ended
         assert (fake.openings.times, fake.openings.still_open) == (1, 0)
+
+
+async def test_holds_no_transaction_open_while_the_model_answers(
+    engine: AsyncEngine, module_database_url: str
+) -> None:
+    person = await add_person(engine)
+    for _ in range(2):
+        await add_posting(engine)
+    probe = create_engine(module_database_url, isolation_level="AUTOCOMMIT")
+    seen: list[int] = []
+
+    def factory(key: str) -> nullcontext[RatingModel]:
+        async def answer(messages: LanguageModelInput) -> Rating:
+            with probe.connect() as connection:
+                seen.append(
+                    connection.execute(
+                        text(
+                            "SELECT count(*) FROM pg_stat_activity WHERE datname = "
+                            "current_database() AND state LIKE 'idle in transaction%'"
+                        )
+                    ).scalar_one()
+                )
+            return GOOD
+
+        return nullcontext(RunnableLambda(answer))
+
+    await run(engine, person, factory)
+    probe.dispose()
+    assert seen == [0, 0]
+
+
+async def test_writes_down_each_answer_before_it_asks_for_the_next(engine: AsyncEngine) -> None:
+    """So a run that is killed between two requests forgets none that it may have paid for."""
+    person = await add_person(engine)
+    refused, rated, unreadable, unanswered, _ = [
+        await add_posting(engine, seen=START - timedelta(n)) for n in range(5)
+    ]
+    replies = iter([status_error(400), GOOD, UNREADABLE, status_error(500), GOOD])
+    written: list[object] = []
+
+    def factory(key: str) -> nullcontext[RatingModel]:
+        async def answer(messages: LanguageModelInput) -> object:
+            written.append((await unrated_of(engine, person), await scores_of(engine, person)))
+            reply = next(replies)
+            if isinstance(reply, Exception):
+                raise reply
+            return reply
+
+        return nullcontext(RunnableLambda(answer))
+
+    await run(engine, person, factory)
+    refusal, silence = (refused, "refused-400", True), (unanswered, "server-error", True)
+    good, bad = (rated, "scored", 4), (unreadable, "unreadable", None)
+    assert written == [
+        ([], []),
+        ([refusal], []),
+        ([refusal], [good]),
+        ([refusal], [good, bad]),
+        ([refusal, silence], [good, bad]),
+    ]
