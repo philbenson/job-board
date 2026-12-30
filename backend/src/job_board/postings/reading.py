@@ -1,4 +1,4 @@
-"""Postings read whole, and the text a model is sent of one: to rate it, or to write from it."""
+"""Postings read by number, and the text a model is sent of one: to rate it, or to write from it."""
 
 import asyncio
 from collections.abc import Callable, Sequence
@@ -46,6 +46,11 @@ async def whole_postings(session: AsyncSession, ids: Sequence[int]) -> dict[int,
         ).where(Posting.id.in_(ids))
     )
     return {row[0]: ChosenPosting(*row) for row in rows}
+
+
+async def is_open(session: AsyncSession, posting_id: int) -> bool | None:
+    """Whether a posting is still open, or None when there is no such posting."""
+    return await session.scalar(select(Posting.closed_at.is_(None)).where(Posting.id == posting_id))
 
 
 def text_to_rate(posting: ChosenPosting) -> str:
