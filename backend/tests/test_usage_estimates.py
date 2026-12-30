@@ -187,7 +187,7 @@ def test_a_brief_is_one_request_with_the_posting_the_profile_and_the_resume(
     figures = estimates(provider)
     assert figures.brief == pytest.approx(written(1_600, 7_500, MAX_POSTING_TEXT_CHARACTERS, 3_500))
     assert figures.longest_brief == pytest.approx(
-        written(48_547, 15_000, MAX_POSTING_TO_WRITE_FROM, 8_000)
+        written(LONGEST_PROFILE_CHARACTERS, 15_000, MAX_POSTING_TO_WRITE_FROM, 8_000)
     )
 
 
@@ -219,7 +219,7 @@ def test_the_longest_day_reads_nothing_back_and_has_everything_at_its_longest(
 ) -> None:
     bill = Bill(provider)
     for _ in range(100):
-        opening = bill.tokens(RATING_INSTRUCTIONS, Rating.model_json_schema(), 48_547)
+        opening = bill.tokens(RATING_INSTRUCTIONS, Rating.model_json_schema(), LONGEST_PROFILE_CHARACTERS)
         bill.opening(opening, sent_before=False)
         bill.reads(bill.tokens(MAX_POSTING_TEXT_CHARACTERS))
         bill.writes(5_120)

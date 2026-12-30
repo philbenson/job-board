@@ -16,7 +16,7 @@ from with_anthropic import anthropic_interviewer, system_message
 
 from job_board.interview.model import reply_seconds
 from job_board.interview.prompt import SAY_IT_AGAIN, answer_message, notice, opening_message
-from job_board.interview.tools import TOOLS
+from job_board.interview.tools import SECTION_TOOLS, TOOLS
 from job_board.providers.anthropic import ANTHROPIC, CUT_OFF
 from job_board.providers.anthropic import MODEL as CHECK_MODEL
 
@@ -54,7 +54,7 @@ async def test_one_request_carries_the_settings_the_tools_the_cached_system_bloc
     assert body["thinking"] == {"type": "adaptive", "display": "omitted"}
     assert body["output_config"] == {"effort": "medium"}
     assert body["tools"] == list(TOOLS)
-    assert len(body["tools"]) == 10
+    assert len(body["tools"]) == len(SECTION_TOOLS) + 1  # and the one that ends it
     [system] = body["system"]
     assert system["cache_control"] == {"type": "ephemeral"}
     assert RESUME in system["text"]
