@@ -1,14 +1,13 @@
-from pathlib import Path
-
 import pytest
 from alembic import command
 from alembic.config import Config
 from alembic.script import ScriptDirectory
+from repository_paths import BACKEND
 from schema_catalog import Catalog, catalog, differences
 from sqlalchemy import create_engine, text
 from sqlalchemy.exc import OperationalError
 
-ALEMBIC_INI = Path(__file__).resolve().parents[1] / "alembic.ini"
+ALEMBIC_INI = BACKEND / "alembic.ini"
 # Every table the migrations create, in name order; base holds alembic_version alone.
 HEAD_TABLES = [
     "alembic_version",

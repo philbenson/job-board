@@ -14,7 +14,7 @@ to the model as data between tags (``found_block``), and together no more of it 
 ``MAX_TEXT_READ`` characters.
 
 A tool added here keeps all three, and is put to the test of an obedient model in
-``tests/test_question_runs.py``. The schemas are built once, so every request carries
+``tests/questions/test_question_runs.py``. The schemas are built once, so every request carries
 the same tool list.
 """
 

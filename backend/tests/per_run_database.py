@@ -9,9 +9,9 @@ checkouts can test against one PostgreSQL.
 import os
 from collections.abc import Iterator
 from contextlib import ExitStack, contextmanager
-from pathlib import Path
 
 import pytest
+from repository_paths import BACKEND
 from sqlalchemy import URL, create_engine, make_url, text
 
 from job_board.evaluation.run_database import NoDatabase, run_database
@@ -19,7 +19,7 @@ from job_board.settings import sqlalchemy_url
 
 # The tests read DATABASE_URL, else this file's URL; never backend/.env, which
 # is the service's own and may point at a database the tests must not touch.
-EXAMPLE_FILE = Path(__file__).resolve().parents[1] / ".env.example"
+EXAMPLE_FILE = BACKEND / ".env.example"
 START_COMMAND = "docker compose up -d --wait db"
 NAME_PREFIX = "job_board_test_"
 

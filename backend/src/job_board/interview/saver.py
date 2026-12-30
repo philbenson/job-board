@@ -8,7 +8,7 @@ setting here narrows; any other type is left as its raw fields, never
 constructed, and LangGraph logs a warning once for each such type.
 
 The tables are the migrations'; nothing here creates or alters them (see
-``tests/test_checkpoint_tables.py``).
+``tests/interview/test_checkpoint_tables.py``).
 """
 
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
