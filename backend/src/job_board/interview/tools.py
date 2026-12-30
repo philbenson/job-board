@@ -1,14 +1,13 @@
 """The interviewer's tools: one save for each profile section, and the end of the interview.
 
-Invariant: the interviewer can change only the signed-in person's profile, and
-only with input that section's own route would accept. The person's id comes
-from the run's context alone: no tool's schema has a field for it, and a call
-carrying one is refused, as the route refuses any key it does not name. Each
-save is checked by the section's request model, the route's own, and written by
-the one statement the routes use, so it stores exactly what the route would.
+Invariant: the interviewer can change only the signed-in person's profile, and only with
+input that section's own route would accept. The person's id comes from the run's context
+alone: no tool's schema has a field for it, and a call carrying one is refused, as the route
+refuses any key it does not name. Each save is checked by the route's own request model and
+written by the one statement the routes use.
 
-The schemas are built once, here, and never change within an interview, so
-every request carries the same tool list.
+The schemas are built once, here, and never change within an interview, so every request
+carries the same tool list.
 """
 
 import json
@@ -35,7 +34,6 @@ from job_board.profiles.sections import (
 
 FINISH = "finish_interview"
 
-# The Profile fields a tool saves: one for each section.
 SectionName = Literal[
     "target_titles",
     "title_range",
@@ -53,9 +51,9 @@ SectionName = Literal[
 class SectionTool:
     section: SectionName  # the Profile field it replaces
     body: type[BaseModel]  # the request model of that section's route
-    subject: str  # what the section holds, for the tool's description
-    # The one field of the body stored as the whole section, for the target
-    # titles, which are stored as a bare list; None stores the whole body.
+    subject: str
+    # The one field of the body stored as the whole section, for the target titles, which are
+    # stored as a bare list; None stores the whole body.
     stored_field: str | None = None
 
     @property
@@ -89,7 +87,6 @@ def _schema(tool: SectionTool) -> dict[str, Any]:
     }
 
 
-# In the form ``job_board.providers.provider`` says, which each provider turns into its own.
 TOOLS: tuple[dict[str, Any], ...] = (
     *(_schema(tool) for tool in SECTION_TOOLS),
     {
@@ -104,10 +101,8 @@ TOOLS: tuple[dict[str, Any], ...] = (
 
 
 def saved_section(answer: ToolMessage) -> SectionName | None:
-    """The section a save's answer says was stored, or None.
-
-    None for a refusal, for the end, and for a section the profile no longer
-    has, which the saved steps of an interview may still hold.
+    """The section a save's answer says was stored. None for a refusal, for the end, and for a
+    section the profile no longer has, which the saved steps of an interview may still hold.
     """
     tool = _BY_NAME.get(answer.name or "")
     return tool.section if tool is not None and answer.status == "success" else None
@@ -120,10 +115,7 @@ def finished(call: ToolCall) -> ToolMessage:
 async def save(
     call: ToolCall, person_id: int, sessionmaker: async_sessionmaker[AsyncSession]
 ) -> ToolMessage:
-    """Runs one save call for ``person_id``, answering the section as stored or why not.
-
-    Running it again with the same call stores the same section again.
-    """
+    """Runs one save call for ``person_id``, answering the section as stored or why not."""
     tool = _BY_NAME.get(call["name"])
     if tool is None:
         return refused(call, NO_SUCH_TOOL)
