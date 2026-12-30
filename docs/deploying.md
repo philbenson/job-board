@@ -1,6 +1,6 @@
 # Deploying
 
-This page puts a job board of your own on [Render](https://render.com/), a company that hosts web services and databases, and says how you invite people to it and remove them. It is for the person who will run it, and costs about $14.50 a month on Render. [What it costs](#what-it-costs) says what else is billed.
+This page puts a job board of your own on [Render](https://render.com/), a company that hosts web services and databases, and says how you invite people to it and remove them. It is for the person who will run it. [Who bills for what](#who-bills-for-what) links to the prices of each company it uses.
 
 The web service runs from one container image. It serves the web app at `/` and the API under `/api`, from one address, so the web app never asks another site for anything but sign-in. [`render.yaml`](../render.yaml) describes that service and its database to Render, which builds the image from the [`Dockerfile`](../Dockerfile).
 
@@ -199,15 +199,11 @@ Where the two differ, put the new digest in the file. Change the tag beside it t
 
 An earlier version of the service kept the files of resumes in a storage bucket. If your deployment has one, empty it and delete it once this version is up and you are sure you will not go back to an earlier one, which needs the bucket and its settings. This version never reads it, and [a deletion does not reach it](personal-data.md#what-a-deletion-does-not-reach). Then turn off its access key, and remove the five `S3_` settings on the Environment page. The database still has the column that named each file, `object_key` in `resumes`: this version neither reads nor writes it, and a later one drops it.
 
-## What it costs
+## Who bills for what
 
-These are Render's prices as read on December 18, 2026, for the plans in `render.yaml`:
-
-| What | Each month |
-| --- | --- |
-| Web service, half a processor and 512 MB | $7.00 |
-| Database, 256 MB | $6.00 |
-| 5 GB of database storage, at $0.30 each | $1.50 |
-| **Total** | **$14.50** |
-
-Render also has a free web service and a free database. The first sleeps after fifteen quiet minutes, and the second expires after thirty days, so neither suits this. Clerk bills for itself, [the scheduled functions](../infra/README.md#what-it-costs) by AWS, and each person's use of a model goes to their own key.
+| What | Who bills for it | Prices |
+| --- | --- | --- |
+| The web service, the database and the database's storage | Render, for the plans and the size in `render.yaml` | [Render's prices](https://render.com/pricing) |
+| Sign-in | Clerk | [Clerk's prices](https://clerk.com/pricing) |
+| The scheduled functions, if you run them | AWS | [the price page of each service they use](../infra/README.md#what-aws-bills-for) |
+| What a model does for a person | the company their own key is with, which bills them and not you | [the model key panel](what-it-does.md#the-model-key) says about what each choice costs |

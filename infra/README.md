@@ -51,38 +51,38 @@ There are two Terraform folders, because the deployment needs some things to exi
 
 **No failed schedule is retried.** The next start is the retry. Scoring is tried three times by its queue, and then set aside.
 
-## What it costs
+## What AWS bills for
 
-**Expect well under a dollar a month**, nearly all of it for storing images, and at most about 36 dollars if scoring never stopped and every other run took as long as its limit allows. Model calls are not part of this: each person's scoring is paid by their own key.
+AWS bills the account that the functions run in. What a model does is not part of that: each person's scoring is paid by their own key.
 
-The table is for a month of 30 days in `us-east-1`. The lengths of the runs are assumptions, not measurements: four minutes for the fetcher, five seconds for dispatch, and ten scoring batches a day, each of the full fifteen minutes its limit allows. A gigabyte-second is one second of a function that has one gigabyte of memory.
+| What | Prices |
+|---|---|
+| The functions: how often they start, how long they run and how much memory they have | [Lambda](https://aws.amazon.com/lambda/pricing/) |
+| The two schedules | [EventBridge](https://aws.amazon.com/eventbridge/pricing/) |
+| The queues, which Lambda asks for work all day, empty or not | [SQS](https://aws.amazon.com/sqs/pricing/) |
+| The stored images | [Elastic Container Registry](https://aws.amazon.com/ecr/pricing/) |
+| The alarms and the logs | [CloudWatch](https://aws.amazon.com/cloudwatch/pricing/) |
+| The alarms' emails | [SNS](https://aws.amazon.com/sns/pricing/) |
+| The two secrets, and the key that encrypts them | [Systems Manager](https://aws.amazon.com/systems-manager/pricing/) and [Key Management Service](https://aws.amazon.com/kms/pricing/) |
+| Terraform's bucket | [S3](https://aws.amazon.com/s3/pricing/) |
+| Traffic out of AWS, to the database and the job boards | [EC2](https://aws.amazon.com/ec2/pricing/on-demand/), under data transfer |
+| The budget | [AWS Budgets](https://aws.amazon.com/aws-cost-management/aws-budgets/pricing/) |
 
-| Part | In a month | Free every month | Price beyond that | Cost |
-|---|---|---|---|---|
-| [Lambda](https://aws.amazon.com/lambda/pricing/), running time | fetcher 30 × 240 s × 1 GB = 7,200; dispatch 2,880 × 5 s × 0.5 GB = 7,200; scoring 300 × 900 s × 0.5 GB = 135,000; together 149,400 gigabyte-seconds | 400,000 gigabyte-seconds | $0.0000133334 each | $0 |
-| Lambda, starts | 30 + 2,880 + 300 = 3,210 | 1,000,000 | $0.20 a million | $0 |
-| [EventBridge Scheduler](https://aws.amazon.com/eventbridge/pricing/) | 30 + 2,880 = 2,910 starts | 14,000,000 | $1.00 a million | $0 |
-| [Queue](https://aws.amazon.com/sqs/pricing/) | Lambda asks the empty queue for work all day. At five askers waiting 20 seconds each, 5 × 3 × 43,200 minutes = 648,000 requests | 1,000,000 | $0.40 a million | $0 |
-| [Images](https://aws.amazon.com/ecr/pricing/) | ten images of about 0.3 GB = 3 GB, less what they share | 0.5 GB, in a new customer's first year | $0.10 a GB | up to $0.30 |
-| [Alarms](https://aws.amazon.com/cloudwatch/pricing/) | 7 | 10 | $0.10 each | $0 |
-| Logs | a few megabytes | 5 GB | $0.50 a GB | $0 |
-| [Alarm emails](https://aws.amazon.com/sns/pricing/) | a handful | 1,000 | $2.00 for 100,000 | $0 |
-| [Stored secrets](https://aws.amazon.com/systems-manager/pricing/) and [their key](https://aws.amazon.com/kms/pricing/) | 2 secrets, at most a few thousand reads | standard parameters, 20,000 uses of the key | $0.03 for 10,000 uses | $0 |
-| [Terraform's bucket](https://aws.amazon.com/s3/pricing/) | under 1 MB, a few dozen requests | none counted | $0.023 a GB, $0.005 for 1,000 writes | under $0.01 |
-| [Traffic out of AWS](https://aws.amazon.com/ec2/pricing/on-demand/) to the database and the job boards | a few gigabytes | 100 GB | not worked out | $0 |
-| [Budget](https://aws.amazon.com/aws-cost-management/aws-budgets/pricing/) | 1 | budgets that only warn are free | | $0 |
+The budget only warns. What holds back a function that runs away is the limits below.
 
-The most it could cost is set by the limits in `app/`. Two scoring runs going every second of the month use 2 × 2,592,000 s × 0.5 GB = 2,592,000 gigabyte-seconds. Every dispatch run taking its full five minutes adds 2,880 × 300 × 0.5 = 432,000, and every fetcher run taking its full fifteen minutes adds 30 × 900 × 1 = 27,000. That is 3,051,000, less the free 400,000: 2,651,000 × $0.0000133334 = **$35.35**, and the images make it about $36. The budget's emails would have come long before.
+### How long the runs take
 
-The pages and AWS's published price lists were read on 18 December 2026. Prices change, and a new account also starts with credits: see [the free plan](https://aws.amazon.com/free/).
+| Function | Starts | Is stopped after |
+|---|---|---|
+| Fetcher | once a day | 15 minutes |
+| Dispatch | every fifteen minutes | 5 minutes |
+| Scoring | for each person in the queue, at most two at once | 15 minutes |
 
-### Where the lengths of the runs come from
+**The fetcher** reads the job boards, then at most 300 application forms, half a second or more apart. That many take at least two and a half minutes. Only the first runs have so many to read, and the runs after an update that has every form read again. The others read only the forms of new and changed jobs.
 
-The fetcher's four minutes are one for the job boards and three for the application forms it reads after them. It reads at most 300 forms a run, half a second or more apart, which is at least two and a half minutes. Those three minutes are for the first runs alone, while the jobs already stored wait to have their forms read. After that a run reads only the forms of new and changed jobs, and should take little more than a minute: 30 × 60 s × 1 GB = 1,800 gigabyte-seconds a month. The table counts every run as one of the first.
+**Scoring** rates at most 25 postings in a batch, and one rating can take about four minutes. A batch stops when it has no time left for another, so slow ones are spread over more batches.
 
-A batch rates at most 25 postings, so that is 36 seconds for each rating. A batch stops when it has no time left for another rating, so slower ones are spread over more batches. If all 250 ratings of a day took the longest one may, about 235 seconds, the running time would cost about $7 a month.
-
-Dispatch queues everyone with a posting left to rate, before the scoring function applies their search and their title filters. So a person with postings left, but none that passes both, is still queued each quarter of an hour: 2,880 more messages and 2,880 more short scoring runs a month for each such person, none of which calls the model. A person who has reached the limit of 100 ratings in 24 hours is queued in the same way, until there is room again. Only a person whose profile changed in the last half hour is left out, and dispatch says in its log how many it held back.
+**Dispatch** queues everyone with a posting left to rate, before the scoring function applies their search and their title filters. So a person with postings left, but none that passes both, is still queued each quarter of an hour, for a short scoring run that never calls the model. A person who has reached the limit of 100 ratings in 24 hours is queued in the same way, until there is room again. Only a person whose profile changed in the last half hour is left out, and dispatch says in its log how many it held back.
 
 ## Setting it up
 

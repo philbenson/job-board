@@ -73,7 +73,7 @@ When the job board is deployed, the service hands out the built web app too, fro
 | The fetcher | once a day when deployed, and by hand elsewhere | one run, which reads every board and exits |
 | Scoring | every fifteen minutes when deployed, for each person with postings left whose profile has not changed for half an hour, and by hand elsewhere | one batch of at most 25 postings for each person |
 
-On AWS, a small function finds who has postings left and a profile that has not just changed, and puts one message for each in a queue. The scoring function takes one person from it at a time, with at most two running at once. [The scheduled functions](../infra/README.md) has their picture, their costs and their alarms.
+On AWS, a small function finds who has postings left and a profile that has not just changed, and puts one message for each in a queue. The scoring function takes one person from it at a time, with at most two running at once. [The scheduled functions](../infra/README.md) has their picture and their alarms.
 
 Run by hand, `python -m job_board.scoring` goes through everyone with postings left in turn, however new their profile, and exits. Both ways use the same batch, `scoring/batch.py`, and one person never has two at once.
 
