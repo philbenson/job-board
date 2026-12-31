@@ -134,7 +134,8 @@ async def _found(session: AsyncSession, graph: InterviewGraph, person_id: int) -
 async def _from_the_start(
     session: AsyncSession, person_id: int, resume_text: str
 ) -> InterviewState:
-    """What an interview opens with: the resume, the profile and the latest passes, as they are.
+    """What an interview opens with: the resume, the profile and the latest passes, as they stand
+    now.
 
     Read through the request's own session, which holds a connection by now: requests that
     each waited for a second one could between them hold every one there is.

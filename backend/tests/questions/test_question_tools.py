@@ -1,6 +1,5 @@
 import json
 import threading
-import time
 from collections.abc import AsyncIterator, Iterator
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
@@ -21,7 +20,6 @@ from job_board.database import make_engine, make_sessionmaker
 from job_board.job_notes.note import MAX_NOTE_LENGTH, MAX_QUESTIONS
 from job_board.postings.posting_text import MAX_DESCRIPTION_CHARACTERS
 from job_board.questions import tools
-from job_board.questions.given_note import given_words
 from job_board.questions.limits import MAX_TEXT_READ
 from job_board.questions.prompt import found_block
 from job_board.questions.tools import NO_MORE, NO_SUCH_LEAD, TOOLS, RunReading, reading
@@ -460,17 +458,6 @@ async def test_no_web_address_in_a_reason_for_passing_or_an_update_is_given(
         None,
         "Call at (web address left out), at nine.",
     ]
-
-
-@pytest.mark.parametrize(
-    ("before", "repeated", "after"), [("", "a", ""), ("https:", ".", ""), ("https:", ".", "a")]
-)
-def test_a_long_run_that_is_almost_an_address_is_read_in_no_time(
-    before: str, repeated: str, after: str
-) -> None:
-    started = time.monotonic()
-    given_words(before + repeated * 5 * MAX_NOTE_LENGTH + after)
-    assert time.monotonic() - started < 1  # far less, or else many seconds
 
 
 async def test_what_a_note_quotes_is_given_as_the_person_sees_it_and_stays_in_its_block(

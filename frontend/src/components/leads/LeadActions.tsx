@@ -182,8 +182,9 @@ export function LeadActions({
             Cancel
           </button>
           <p id={noteId}>
-            It changes no score. The interviewer reads your latest reasons, as you wrote them,
-            when your next interview starts, and a question about your leads can read them too.
+            It changes no score. The interviewer reads your latest reasons when your next
+            interview starts, and a question about your leads can read them too. The web addresses
+            in them that begin with https:// or www. are left out.
           </p>
         </form>
       )
