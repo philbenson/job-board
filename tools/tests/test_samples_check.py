@@ -34,6 +34,7 @@ REPOSITORY = {
         'parser.add_argument("--person")\n'
         'parser.add_argument("again")\n'
         'print("person %d: %d rated, %s", number, scored, "finished")\n'
+        'STATE = "unread"\n'
     ),
     "backend/src/job_board/models.py": (
         "class Person(Base):\n"
@@ -45,7 +46,10 @@ REPOSITORY = {
         '    __tablename__ = "scores"\n'
         "    person_id: Mapped[int]\n"
         "    outcome: Mapped[str]\n"
+        "    provider: Mapped[str]\n"
+        "    CheckConstraint(\"outcome IN ('rated', 'unreadable')\")\n"
     ),
+    "backend/src/job_board/table_codes.py": 'PROVIDERS = ("invented",)\n',
     "backend/tests/test_app.py": 'os.environ.get("SHOW_WHAT_IS_SENT")\n',
     "fetcher/go.mod": "module example.com/fetcher\n",
     "fetcher/cmd/fetcher/main.go": 'func main() {\n\tos.Getenv("BOARD_LIST")\n}\n',
@@ -300,6 +304,70 @@ KINDS = [
         'docker compose exec db psql -c "SELECT name FROM people"',
         "name",
     ),
+    (
+        "a value in a query",
+        "",
+        "docker compose exec db psql -c \"DELETE FROM scores WHERE outcome = 'unreadable'\"",
+        "docker compose exec db psql -c \"DELETE FROM scores WHERE outcome = 'unread'\"",
+        "unread",
+    ),
+    (
+        "a value from a list of codes",
+        "",
+        "docker compose exec db psql -c \"DELETE FROM scores WHERE provider = 'invented'\"",
+        "docker compose exec db psql -c \"DELETE FROM scores WHERE provider = 'imagined'\"",
+        "imagined",
+    ),
+    (
+        "a file that is copied",
+        "",
+        "cp tools/words.py a.py",
+        "cp tools/word.py a.py",
+        "tools/word.py",
+    ),
+    (
+        "a file that is moved",
+        "",
+        "mv tools/words.py a/b.py",
+        "mv tools/word.py a/b.py",
+        "tools/word.py",
+    ),
+    ("a file that is shown", "", "cat tools/words.py", "cat tools/word.py", "tools/word.py"),
+    (
+        "a shorter version",
+        "fetcher",
+        "go run example.com/cmd/linter@2.1.0 ./...",
+        "go run example.com/cmd/linter@2.1 ./...",
+        "example.com/cmd/linter@2.1",
+    ),
+]
+
+# Commands that are right, and hold a word that is easily taken for a name of ours.
+RIGHT = [
+    ("the packages under a folder", "fetcher", "go test ./internal/store/..."),
+    ("what a command makes", "fetcher", "go build -o bin/fetcher ./cmd/fetcher"),
+    ("where a command writes", "", "sh tools/hooks.sh > temp/said.txt"),
+    ("a number before a service", "", "docker compose logs --tail 50 db"),
+    ("a number and no service", "", "docker compose logs --tail 50"),
+    ("a person before a service", "", "docker compose exec -u postgres db psql"),
+    ("the value of an option of uv", "backend", "uv run --group dev pytest"),
+    ("a file of settings for uv", "backend", "uv run --env-file .env python -m job_board.scoring"),
+    ("the value of an option of a script", "", "python3 tools/words.py --all origin"),
+    ("a container", "", "docker exec job-board-db-1 pg_dump"),
+    ("a container's new name", "", "docker run --name job-board-try job-board"),
+    ("another program's version", "", "brew install postgresql@18"),
+    ("a function", "", 'docker compose exec db psql -c "SELECT count(*) FROM people"'),
+    (
+        "a function in a condition",
+        "",
+        'docker compose exec db psql -c "SELECT id FROM people WHERE created_at > now()"',
+    ),
+    (
+        "other names for a table and a column",
+        "",
+        'docker compose exec db psql -c "SELECT p.id AS number FROM people p'
+        ' JOIN scores AS s ON s.person_id = p.id"',
+    ),
 ]
 
 
@@ -399,6 +467,11 @@ class EachKindOfNameTest(SamplesTestCase):
                 self.assert_holds(f"{said(start)}, `{right}` does it.\n", commands=1)
                 self.assert_fails(f"{said(start)}, `{wrong}` does it.\n", f"{name}: not found in ")
 
+    def test_a_right_command_is_let_through(self) -> None:
+        for kind, start, command in RIGHT:
+            with self.subTest(kind=kind):
+                self.assert_holds(sample(f"cd ./{start}\n{command}"), samples=1)
+
     def test_a_failure_says_the_page_the_line_and_where_it_looked(self) -> None:
         self.assertEqual(
             self.check(sample("cd frontend\nnpm run built")).stdout.splitlines()[0],
@@ -415,6 +488,9 @@ class OtherSamplesTest(SamplesTestCase):
         self.assert_holds(sample(held, label="sql"), samples=1)
         self.assert_fails(sample(held.replace("scores", "ratings"), label="sql"), "ratings: not")
         self.assert_fails(sample(held.replace("outcome", "result"), label="sql"), "result: not")
+        self.assert_fails(
+            sample(held.replace("no name here", "unread"), label="sql"), "unread: not"
+        )
         # A column of another table is not one of this table.
         self.assert_fails(sample("DELETE FROM people WHERE outcome = 1", label="sql"), "outcome")
 
@@ -467,6 +543,11 @@ class MarkTest(SamplesTestCase):
         page = sample("cd backend").replace("```sh", f"{self.MARK}\n```sh")
         self.assert_fails(page, f"{self.MARK}: the sample below")
 
+    def test_a_sample_in_which_nothing_was_looked_up_says_both_ways_out(self) -> None:
+        said = self.check(sample("make all")).stdout
+        self.assertIn("write <!-- not checked: why --> above", said)
+        self.assertIn("teach tools/samples_check.py the command", said)
+
     def test_a_wrong_name_fails_in_a_marked_sample_too(self) -> None:
         page = sample("cd backends").replace("```sh", f"{self.MARK}\n```sh")
         self.assert_fails(page, self.MARK, "backends: not found")
@@ -505,6 +586,13 @@ class StartingFolderTest(SamplesTestCase):
         page = sample("git clone https://example.com/any.git\ncd any\ncd backend")
         self.assert_holds(page, samples=1)
 
+    def test_a_command_in_brackets_has_a_folder_of_its_own(self) -> None:
+        for command in ("(cd frontend && npm run build)", 'echo "$(cd frontend && npm test)"'):
+            with self.subTest(command=command):
+                self.assert_holds(sample(f"{command}\ncd backend"), samples=1)
+                self.assert_fails(sample(f"{command}\nnpm test"), "package.json: not found")
+        self.assert_fails(sample("(cd frontend && npm run built)"), "built: not found")
+
     def test_a_folder_that_a_page_starts_in_is_there(self) -> None:
         self.assert_fails("Words.\n\nFrom `front/`.\n", "front/: not found")
 
@@ -519,13 +607,29 @@ class CommandInTextTest(SamplesTestCase):
     def test_a_placeholder_is_no_name(self) -> None:
         self.assert_holds("From `infra/`, `terraform -chdir=<root> init`.\n")
         self.assert_holds("From `backend/`, `uv run pytest <file or test>`.\n", commands=1)
+        for start, command, held in (
+            ("backend", "uv run python -m job_board.<module>", 1),
+            ("backend", "uv run <program>", 1),
+            ("frontend", "npm run <script>", 1),
+            ("", "gh workflow run <file>", 0),
+            ("", "cd <folder>", 0),
+        ):
+            with self.subTest(command=command):
+                self.assert_holds(f"{said(start)}, `{command}`.\n", commands=held)
 
     def test_an_option_is_the_one_of_its_own_program(self) -> None:
         self.assert_holds("From `backend/`, `uv run pytest -m 'not slow'`.\n", commands=1)
 
-    def test_a_setting_of_another_program_or_a_variable_of_the_page(self) -> None:
-        self.assert_holds(sample("GIT_DIR=/dev/null uv run pytest", "backend"), samples=1)
-        self.assert_holds(sample('export FIRST=1\nuv run pytest "$FIRST"', "backend"), samples=1)
+    def test_a_setting_that_our_code_does_not_read_is_a_known_one(self) -> None:
+        for known in ("GIT_DIR=/dev/null uv run pytest", "export OLD_DATABASE_URL\nuv sync"):
+            with self.subTest(known=known):
+                self.assert_holds(sample(known, "backend"), samples=1)
+        # Using a name again does not make it right.
+        page = sample('export FIRST=1\nuv run pytest "$FIRST"', "backend")
+        self.assert_fails(page, "FIRST: not found")
+        page = sample("NODE_ENV=production npm run build", "frontend")
+        self.assert_fails(page, "NODE_ENV: not found")
+        self.assertIn("add it to THEIRS in tools/samples_check.py", self.check(page).stdout)
 
 
 class FenceTest(SamplesTestCase):
@@ -543,6 +647,14 @@ class FenceTest(SamplesTestCase):
 
     def test_a_shell_line_that_cannot_be_read(self) -> None:
         self.assert_fails(sample("cd backend\necho 'half"), "cd backend: cannot be read as shell")
+
+    def test_every_label_of_a_shell(self) -> None:
+        for label in ("bash", "shell", "console"):
+            with self.subTest(label=label):
+                self.assert_holds(sample("$ cd backend\n$ uv run pytest", label=label), samples=1)
+                self.assert_fails(sample("$ cd backends", label=label), "backends: not")
+        first = sample("cd frontend", label="bash")
+        self.assert_holds(f"{first}\nIn the same terminal, `npm test`.\n", 1, commands=1)
 
     def test_a_label_with_no_reader_needs_a_mark(self) -> None:
         self.assert_fails(sample("backend: 1", label="yaml"), "backend: 1: no name")
