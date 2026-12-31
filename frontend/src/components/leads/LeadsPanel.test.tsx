@@ -258,7 +258,7 @@ describe('LeadsPanel', () => {
     render(<LeadsPanel />)
     const theirs = () =>
       screen
-        .getAllByText('You added this job.')
+        .getAllByText('You added this job yourself.')
         .map((line) => within(line.closest('li')!).getByRole('heading').textContent)
     const added = ['Platform Lead', 'Harbour Engineer', 'Lamp Engineer']
     await shownLeads()
