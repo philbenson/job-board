@@ -53,7 +53,7 @@ Each request goes to the company whose key the person saved, Anthropic, OpenAI o
 | Trying a key | the key, and the name of the model it is to be used with |
 | The interview | the resume's checked text, the profile, their answers, and the title, company and reason of up to twenty of the latest jobs they passed on with a reason |
 | Scoring | the profile, and each posting it rates; of a job that the person added, its text and what they said of it, but for its address and its days |
-| A question about leads | the question, and whatever the model looks up to answer it: their leads, the postings, their notes beside jobs, without the web addresses that begin with `https://` or `www.`, their profile, and the jobs they marked, with their reasons, and their updates with what they noted on each |
+| A question about leads | the question, and whatever the model looks up to answer it: their leads, the postings, their notes beside jobs without the web addresses that begin with `https://` or `www.`, their profile, and the jobs they marked, with their reasons, and their updates with what they noted on each |
 | A brief | the posting, the profile, and the resume's checked text |
 | A tailored resume | the posting and the resume's checked text |
 
