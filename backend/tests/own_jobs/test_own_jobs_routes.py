@@ -399,6 +399,38 @@ async def test_what_was_done_with_a_boards_posting_covers_a_job_while_the_words_
         assert (await mark_on_it())["posting_id"] == listed_too
 
 
+async def test_what_a_person_keeps_on_a_job_stays_on_it_once_a_board_lists_it(
+    planted: Planted,
+) -> None:
+    reader, someone = planted.person(), planted.person()
+    said = {"own_fit": 4, "note": "Ask about the tide."}
+    async with client_for(planted.database_url) as client:
+        own = await added(client, reader)
+        planted.star(reader, own)
+        planted.note(reader, own, **said)
+        document = planted.document(reader, own)
+        boards = planted.posting(title="Harbour Engineer", company="Quillfeather", location=None)
+        planted.score(someone, boards)
+
+        async def in_the_list(who: Reader) -> dict[int, list[Any]]:
+            names = ("starred", "own_fit", "noted", "keeps_documents")
+            leads = (await listed(client, who)).items()
+            return {posting: [lead[name] for name in names] for posting, lead in leads}
+
+        async def beside_it(who: Reader) -> tuple[dict[str, Any], list[int]]:
+            """What is said in the note, and the documents."""
+            note = await client.get(f"/leads/{boards}/note", headers=who.headers)
+            documents = await client.get(f"/leads/{boards}/documents", headers=who.headers)
+            assert (note.status_code, documents.status_code) == (200, 200)
+            filled = {name: value for name, value in note.json().items() if value is not None}
+            return filled, [one["id"] for one in documents.json()]
+
+        assert await in_the_list(reader) == {boards: [True, 4, True, True]}
+        assert await beside_it(reader) == (said, [document])
+        assert await in_the_list(someone) == {boards: [False, None, False, False]}
+        assert await beside_it(someone) == ({}, [])
+
+
 def _without_what_stands_on(posting: int, rows: Rows) -> Rows:
     """The rows but for the posting and what is on it, and a question about it asked of no job."""
     left: Rows = {}
