@@ -10,7 +10,7 @@ import secrets
 from collections.abc import AsyncIterator, Iterator
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import date, timedelta
 from typing import Any
 
 import httpx
@@ -241,7 +241,15 @@ class Passes:
         self.database_url = database_url
         self.board = f"board-{secrets.token_hex(6)}"
 
-    def add(self, who: Someone, title: str, reason: str | None, *, hours_ago: int = 0) -> None:
+    def add(
+        self,
+        who: Someone,
+        title: str,
+        reason: str | None,
+        *,
+        hours_ago: int = 0,
+        happened_on: date | None = None,
+    ) -> None:
         [posting] = run(
             self.database_url,
             "INSERT INTO postings (source, board, external_id, title, url, first_seen_at, "
@@ -253,14 +261,15 @@ class Passes:
         )
         run(
             self.database_url,
-            "INSERT INTO lead_marks (person_id, posting_id, kind, reason, lead, marked_at) VALUES "
-            "(:person, :posting, 'passed', :reason, CAST(:lead AS jsonb), "
-            "now() - make_interval(hours => :hours_ago))",
+            "INSERT INTO lead_marks (person_id, posting_id, kind, reason, lead, marked_at, "
+            "happened_on) VALUES (:person, :posting, 'passed', :reason, CAST(:lead AS jsonb), "
+            "now() - make_interval(hours => :hours_ago), :happened_on)",
             person=who.person_id(),
             posting=posting.id,
             reason=reason,
             lead=json.dumps({"title": title, "company": "Example Co"}),
             hours_ago=hours_ago,
+            happened_on=happened_on,
         )
 
     def remove(self) -> None:

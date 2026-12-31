@@ -232,6 +232,55 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/leads/{posting_id}/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Documents
+         * @description Every document that the person keeps beside a job, on whichever board's posting: by kind,
+         *     and then the latest written first.
+         */
+        get: operations["read_documents_leads__posting_id__documents_get"];
+        put?: never;
+        /**
+         * Add Document
+         * @description Keep a document beside a job. Every part is sent, null for one that there is none of.
+         */
+        post: operations["add_document_leads__posting_id__documents_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/leads/{posting_id}/documents/{document_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Replace Document
+         * @description Put this in the place of all that one document says.
+         */
+        put: operations["replace_document_leads__posting_id__documents__document_id__put"];
+        post?: never;
+        /**
+         * Remove Document
+         * @description Remove one document from beside a job.
+         */
+        delete: operations["remove_document_leads__posting_id__documents__document_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/lead-weights": {
         parameters: {
             query?: never;
@@ -330,7 +379,7 @@ export interface paths {
         };
         /**
          * Read Marks
-         * @description The signed-in person's marks of one kind, newest first, from the ``offset``-th on.
+         * @description The signed-in person's marks of one kind, latest first, from the ``offset``-th on.
          */
         get: operations["read_marks_marks_get"];
         put?: never;
@@ -460,8 +509,8 @@ export interface paths {
         post?: never;
         /**
          * Remove Own Job
-         * @description Remove a job that the person added, with its rating, their mark, star and note on it, and
-         *     what was written about it. What they have on a board's posting of the job stays.
+         * @description Remove a job that the person added, with its rating, their mark, star, note and documents
+         *     on it, and what was written about it. What they have on a board's posting of the job stays.
          */
         delete: operations["remove_own_job_own_jobs__posting_id__delete"];
         options?: never;
@@ -969,6 +1018,11 @@ export interface components {
              * @enum {string}
              */
             kind: "applied";
+            /**
+             * Happened On
+             * @description The day they applied, when that was before they marked it.
+             */
+            happened_on?: string | null;
         };
         /**
          * AsShown
@@ -1137,6 +1191,58 @@ export interface components {
              * @description Whether a posting from a recruiting agency, not the employer, rules it out.
              */
             no_agencies: boolean;
+        };
+        /**
+         * Document
+         * @description A document as it is kept. The text is what the person brought, and no HTML is meant by it.
+         *
+         *     What is stored is not held to the rules again. A job can hold more than a million letters of
+         *     these, and each check goes over every one.
+         */
+        Document: {
+            /** Id */
+            id: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "resume" | "cover-letter" | "interview-guide" | "notes" | "briefing";
+            /** Title */
+            title: string;
+            /** About */
+            about: string | null;
+            /**
+             * Written On
+             * @description A day, with no time and no time zone.
+             */
+            written_on: string | null;
+            /** Text */
+            text: string;
+        };
+        /**
+         * DocumentToWrite
+         * @description The body that adds a document, or takes the place of all that one says.
+         *
+         *     Every field is there, null or not, as in a note: a writer that does not know one is refused,
+         *     where it would otherwise empty what it never showed.
+         */
+        DocumentToWrite: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "resume" | "cover-letter" | "interview-guide" | "notes" | "briefing";
+            /** Title */
+            title: string;
+            /**
+             * About
+             * @description What it is and how it stands, such as a draft that was not sent.
+             */
+            about: string | null;
+            /** Written On */
+            written_on: string | null;
+            /** Text */
+            text: string;
         };
         /** @enum {string} */
         DropKind: "word" | "level" | "language";
@@ -1499,6 +1605,12 @@ export interface components {
              * @default false
              */
             still_weighing: boolean;
+            /**
+             * Closed
+             * @description Whether to give, in place of the open leads, the jobs that have closed: those that no board they stood on lists any longer.
+             * @default false
+             */
+            closed: boolean;
             /** @default best */
             sort: components["schemas"]["Sort"];
             /**
@@ -1748,6 +1860,11 @@ export interface components {
              */
             rank: number;
             /**
+             * Closed At
+             * @description When its board stopped listing the job, or the day the person gave for one that they added. Null while it is open.
+             */
+            closed_at: string | null;
+            /**
              * Starred
              * @description Whether the person starred this job, on any board. Starred leads come first.
              */
@@ -1782,6 +1899,11 @@ export interface components {
              * @description Whether the person keeps a note beside this job.
              */
             noted: boolean;
+            /**
+             * Keeps Documents
+             * @description Whether the person keeps documents of their own beside this job.
+             */
+            keeps_documents: boolean;
         };
         /**
          * Mark
@@ -1803,6 +1925,11 @@ export interface components {
              * Format: date-time
              */
             marked_at: string;
+            /**
+             * Happened On
+             * @description The day they applied or passed, if they gave one: a day, with no time and no time zone. The mark is listed by it, and otherwise by ``marked_at``.
+             */
+            happened_on: string | null;
             /**
              * Still Open
              * @description Whether the posting is still open on its board today. Of a job that the person added, whether they have not closed it.
@@ -1833,6 +1960,11 @@ export interface components {
              * @description Whether the person keeps a note beside this job.
              */
             noted: boolean;
+            /**
+             * Keeps Documents
+             * @description Whether the person keeps documents of their own beside this job.
+             */
+            keeps_documents: boolean;
             lead: components["schemas"]["Lead"];
             /**
              * Updates
@@ -1865,7 +1997,7 @@ export interface components {
         };
         /**
          * Marks
-         * @description A page of one kind of the person's marks, newest first, and how many there are in all.
+         * @description A page of one kind of the person's marks, latest first, and how many there are in all.
          */
         Marks: {
             /** Marks */
@@ -1969,6 +2101,11 @@ export interface components {
             kind: "passed";
             /** Reason */
             reason?: string | null;
+            /**
+             * Happened On
+             * @description The day they passed on it, when that was before they marked it.
+             */
+            happened_on?: string | null;
         };
         /**
          * Pay
@@ -3435,6 +3572,219 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LeadNotThere"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_documents_leads__posting_id__documents_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                posting_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Document"][];
+                };
+            };
+            /** @description No valid session token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description No such lead */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeadNotThere"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_document_leads__posting_id__documents_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                posting_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DocumentToWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Document"];
+                };
+            };
+            /** @description No valid session token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description No such lead */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeadNotThere"];
+                };
+            };
+            /** @description The job, or the person, has all it can hold */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    replace_document_leads__posting_id__documents__document_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                posting_id: number;
+                document_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DocumentToWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Document"];
+                };
+            };
+            /** @description No valid session token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description No such document beside this job */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_document_leads__posting_id__documents__document_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                posting_id: number;
+                document_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No valid session token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description No such document beside this job */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
                 };
             };
             /** @description Validation Error */

@@ -184,7 +184,7 @@ Under `src/job_board/`, the larger parts are packages and the smaller ones are m
 | `evaluation` | measures the interviewer on made-up people, and the ratings against labels a person gave |
 | `functions` | the two scheduled functions: one queues who has postings left, one scores for one person |
 | `interview` | the interviewer, which asks one question at a time and fills in the profile |
-| `job_notes` | what a person keeps beside a job for themselves: a note, their own fit, and the details that they looked up |
+| `job_notes` | what a person keeps beside a job for themselves: a note with their own fit and the details that they looked up, and the documents that they brought |
 | `job_search` | which titles and places a posting must have to be rated for a person; the order and the search of the leads read places through it too |
 | `leads` | lists a person's leads, as they search and order them; works out each one's rank, with the weights they chose or the defaults; keeps the weights they chose, and which jobs they starred |
 | `links` | reads a pasted job address, and says how each pasted job stands |
@@ -192,7 +192,7 @@ Under `src/job_board/`, the larger parts are packages and the smaller ones are m
 | `model_key` | tries a person's model key, seals it, and never shows it again; keeps why it failed, or why scoring last stopped on it |
 | `model_runs` | what everything a person asks a model for shares: one at a time, the day's limit, how a run goes on after its route has answered, and how it ends |
 | `own_jobs` | the jobs that a person adds themselves: adding one, correcting it, closing it, and removing it with all that is on it |
-| `postings` | which postings count for a person, which are one job listed on several boards, which are left to rate, which a rating, a mark, a star, a note or a writing covers, what a job that a person added holds, and the text of one as a model reads it |
+| `postings` | which postings count for a person, which are one job listed on several boards, which are left to rate, which a rating, a mark, a star, a note, a document or a writing covers, what a job that a person added holds, and the text of one as a model reads it |
 | `profiles` | what a person says of their work and of the job they want: what each section may hold, the one document that keeps them all, and its text as a model reads it |
 | `provider_choice` | what a person is shown when they choose a model provider: whose keys they can save, about what each use of one would cost, and how many ratings, questions, briefs and tailored resumes a day may have |
 | `providers` | everything the service knows of each model provider: client, model, prices, failures, refused settings |

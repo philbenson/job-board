@@ -1,7 +1,11 @@
 """A person's leads: the open jobs rated for them or added by them, a page at a time.
 
-Invariant: a person sees only what is theirs. Every row of the list comes through
-``leads_of``, and a posting read by its number (``lead_now``) through ``theirs_to_act_on``.
+In place of the open ones the list can give the closed (``LeadFilters.closed``), by the same
+filters and in the same order.
+
+Invariant: a person sees only what is theirs. Every row of the list comes through ``leads_of``
+or ``closed_leads_of``, and a posting read by its number (``lead_now``) through
+``theirs_to_act_on``.
 
 Invariant: a job listed on several boards is one lead, and the total counts it
 once. ``job_board.postings.duplicates`` says which of its postings is shown.
@@ -31,7 +35,17 @@ from decimal import Decimal
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
-from sqlalchemy import ColumnElement, Integer, Select, and_, cast, exists, func, select
+from sqlalchemy import (
+    ColumnElement,
+    Integer,
+    Select,
+    Subquery,
+    and_,
+    cast,
+    exists,
+    func,
+    select,
+)
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.job_search.places import FoundPlaces, found_for
@@ -41,6 +55,8 @@ from job_board.leads.search_request import LeadSearch, companies_named, conditio
 from job_board.leads.weights import weights_of
 from job_board.models import JobNotes, Posting, PostingForm, Score
 from job_board.postings.duplicates import (
+    closed_leads_of,
+    keeps_documents,
     leads_of,
     notes_by_posting,
     rating_read,
@@ -120,6 +136,10 @@ def address_to_keep(lead: Lead) -> str:
 class ListedLead(Lead):
     """A lead as the list shows it, with what is true of it now and no kept lead says."""
 
+    closed_at: datetime | None = Field(
+        description="When its board stopped listing the job, or the day the person gave for one "
+        "that they added. Null while it is open."
+    )
     starred: bool = Field(
         description="Whether the person starred this job, on any board. Starred leads come first."
     )
@@ -151,6 +171,9 @@ class ListedLead(Lead):
         "not."
     )
     noted: bool = Field(description="Whether the person keeps a note beside this job.")
+    keeps_documents: bool = Field(
+        description="Whether the person keeps documents of their own beside this job."
+    )
 
 
 class Leads(BaseModel):
@@ -227,8 +250,9 @@ def is_starred(person_id: int) -> ColumnElement[bool]:
 def _changed_since_rated() -> ColumnElement[bool]:
     """Whether the posting's own date of change is later than its rating.
 
-    A change that its board made between the fetcher's last reading and the
-    rating is missed: the rating read the older text, and is the later of the two.
+    A rating is dated by when it read the posting, so a change made while the model answered
+    is seen. One that its board made between the fetcher's last reading and the rating is
+    missed: the rating read the older text, and is the later of the two.
 
     A posting listed after its rating shows one made from another board's posting,
     of which its own date of change says nothing. The answer for it is False, even
@@ -241,6 +265,11 @@ def _changed_since_rated() -> ColumnElement[bool]:
         ),
         False,
     )
+
+
+def _asked_of(person_id: int, search: LeadSearch) -> Subquery:
+    """The leads that the search's filters choose from: the open ones or the closed."""
+    return closed_leads_of(person_id) if search.closed else leads_of(person_id)
 
 
 def leads_statement(
@@ -261,14 +290,16 @@ def leads_statement(
     """
     # One statement for the page and the count, so the two always agree. No index orders it: the
     # sort runs over one person's leads, which are found by their ratings and by their own jobs.
-    mine = leads_of(person_id)
+    mine = _asked_of(person_id, search)
     starred = is_starred(person_id)
     found = (
         _described(rank, person_id)
         .add_columns(
+            Posting.closed_at,
             starred.label("starred"),
             QUICK_APPLY.label("quick_apply"),
             *has_each_writing(person_id),
+            keeps_documents(person_id).label("keeps_documents"),
             _changed_since_rated().label("changed_since_rated"),
             func.count().over().label("total"),
             func.row_number().over(order_by=order(search.sort, starred, rank)).label("standing"),
@@ -396,7 +427,7 @@ async def leads_found(
 ) -> Leads:
     """``also`` and ``limit`` are those of ``leads_statement``."""
     now = datetime.now(UTC)
-    mine = leads_of(person_id)
+    mine = _asked_of(person_id, search)
     named = _NamedOnce(
         session,
         select(Posting.location, Posting.company).join(mine, mine.c.posting_id == Posting.id),

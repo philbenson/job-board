@@ -20,7 +20,7 @@ the same tool list.
 import json
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from typing import Any
 
@@ -29,6 +29,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from sqlalchemy import ColumnElement, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from job_board.job_notes.keeping import note_on_job
 from job_board.leads.listing import (
     QUICK_APPLY,
     Lead,
@@ -45,6 +46,7 @@ from job_board.models import LARGEST_BIGINT
 from job_board.postings.reading import is_open, read_apart, text_to_rate, whole_postings
 from job_board.profiles.profile import profile_of
 from job_board.questions.answer import NamedLead, named_lead
+from job_board.questions.given_note import given_note, given_words
 from job_board.questions.limits import MAX_TEXT_READ
 from job_board.questions.prompt import as_data, found_block, job_block
 from job_board.table_codes import MarkKind
@@ -58,6 +60,7 @@ NO_MORE = (
     "could not look at if the answer needs it."
 )
 NO_SUCH_LEAD = "No lead of theirs has that id."
+NOTE_LEFT_OUT = "They keep a note beside this job, too long to be given here."
 
 
 class FindLeads(LeadFilters):
@@ -120,6 +123,8 @@ class _Found:
     named: list[NamedLead]  # the leads in it, which an answer may then name
     # The key of the list in ``whole`` that may be given in part, one item for each lead named.
     listed: str | None = None
+    # What is given where a whole with no such list does not fit.
+    instead: _Found | None = None
 
     def within(self, most: int) -> _Found | None:
         """The same with no more of its items than ``most`` characters hold, or None for none.
@@ -136,8 +141,8 @@ class _Found:
         return self
 
     def shorter(self) -> _Found | None:
-        """The same with one item fewer, or None with none to spare."""
-        return self._first(len(self.named) - 1)
+        """The same with one item fewer, or what stands in for it, or None with neither."""
+        return self.instead if self.listed is None else self._first(len(self.named) - 1)
 
     def _first(self, count: int) -> _Found | None:
         """The same with its first ``count`` items, saying how many they are, or None for none."""
@@ -162,7 +167,8 @@ def _day(moment: datetime | None) -> str | None:
 
 
 def _said_of(lead: Lead) -> dict[str, Any]:
-    # Named one by one: what a person keeps beside a job, their own fit among it, goes to no model.
+    # Named one by one. The lead that a mark keeps has what the person said on that day, so
+    # their own fit is given beside this, as they say it now.
     return {
         "id": lead.posting_id,
         "title": as_seen(lead.title),
@@ -179,8 +185,27 @@ def _said_of(lead: Lead) -> dict[str, Any]:
     }
 
 
+def _theirs(job: ListedLead | Mark) -> dict[str, Any]:
+    """What a list gives of the note beside a job.
+
+    Each only where they said it, so that a job with no note costs no more to send.
+    """
+    said: dict[str, Any] = {}
+    if job.own_fit is not None:
+        said["their_own_fit"] = job.own_fit
+    if job.still_weighing is not None:
+        said["still_weighing"] = given_words(job.still_weighing)
+    return said
+
+
 def _listed_lead(lead: ListedLead) -> dict[str, Any]:
-    return {**_said_of(lead), "starred": lead.starred, "quick_apply": lead.quick_apply}
+    return {
+        **_said_of(lead),
+        **_theirs(lead),
+        "closed": _day(lead.closed_at),
+        "starred": lead.starred,
+        "quick_apply": lead.quick_apply,
+    }
 
 
 async def _find_leads(session: AsyncSession, person_id: int, asked: FindLeads) -> _Found:
@@ -222,7 +247,15 @@ async def _lead_whole(session: AsyncSession, person_id: int, posting_id: int) ->
         "gaps": lead.gaps,
         "posting": await read_apart(text_to_rate, posting),
     }
-    return _Found(whole, [named_lead(lead)])
+    alone = _Found(whole, [named_lead(lead)])
+    note = await note_on_job(session, person_id, posting_id)
+    if note is None or not note.says_something():
+        return alone
+    return replace(
+        alone,
+        whole={**whole, "their_note": given_note(note)},
+        instead=replace(alone, whole={**whole, "their_note": NOTE_LEFT_OUT}),
+    )
 
 
 async def _read_lead(session: AsyncSession, person_id: int, asked: ReadLead) -> _Found | None:
@@ -230,11 +263,12 @@ async def _read_lead(session: AsyncSession, person_id: int, asked: ReadLead) -> 
 
 
 def _marked_job(mark: Mark) -> dict[str, Any]:
-    """The job as it stood when they marked it, and what they have said of it."""
+    """The job as it stood when they marked it, and what they say of it."""
     return {
         **_said_of(mark.lead),
+        **_theirs(mark),
         "still_open": mark.still_open,
-        "marked": _day(mark.marked_at),
+        "marked": mark.happened_on.isoformat() if mark.happened_on else _day(mark.marked_at),
         "reason_for_passing": mark.reason,
         "updates": [
             {"on": update.happened_on.isoformat(), "stage": update.stage, "note": update.note}
@@ -278,14 +312,17 @@ _TOOLS = (
         "Find the person's leads: open postings rated for them, and jobs that they added, which "
         "they have not applied to or passed on. It gives up to "
         f"{MOST_LISTED} at a time, starred ones first. Every filter given must hold, and none "
-        "gives them all. The answer has the total, and offset gives the ones after the first.",
+        "gives them all. With closed, it gives the ones that have closed instead, each with the "
+        "day. Each lead comes with the fit they gave it and why they are still weighing it, where "
+        "they said so. The answer has the total, and offset gives the ones after the first.",
         FindLeads,
         _find_leads,
     ),
     _Tool(
         "read_lead",
         "Read one lead or marked job of the person's, by its id: its rating if it has one, what "
-        "matches, what is missing, whether it is still open, and the posting's own text.",
+        "matches, what is missing, whether it is still open, the posting's own text, and the note "
+        "that they keep beside it, in their own words.",
         ReadLead,
         _read_lead,
     ),
@@ -293,8 +330,8 @@ _TOOLS = (
         "find_marked",
         "Find the jobs the person applied to, each with its dated updates, or the jobs they "
         f"passed on, each with the reason they gave: the latest first, up to {MOST_LISTED} at a "
-        "time, with the total. Each is as it stood when they marked it, and still_open says "
-        "whether its posting has closed since.",
+        "time, with the total. Each is as it stood when they marked it, but for still_open, "
+        "their_own_fit and still_weighing, which are as they are now.",
         FindMarked,
         _find_marked,
     ),
@@ -346,7 +383,8 @@ class RunReading:
     def _give(self, found: _Found, as_block: Callable[[str], str]) -> str | None:
         """What of it fits in what is left to give, or None, after which nothing more is given."""
         part = found.within(self.left)
-        while part is not None:  # again only when the text around the items takes it over
+        # Again only when the text around the items takes it over, or for a job with a long note.
+        while part is not None:
             block = as_block(_written(part.whole))
             if len(block) <= self.left:
                 self.left -= len(block)

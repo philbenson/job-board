@@ -40,7 +40,16 @@ NO_SUCH_NUMBER = LARGEST_BIGINT
 # What the numbers that a request takes are the numbers of. One with a low limit, such as a year
 # or a share of a hundred, can be the number of no row and is not looked at.
 NAMES_A_POSTING = {"posting_id", "about"}
-NUMBERS_SOMETHING_ELSE = {"brief", "edits", "link_id", "losing", "offset", "resume", "update_id"}
+NUMBERS_SOMETHING_ELSE = {
+    "brief",
+    "document_id",
+    "edits",
+    "link_id",
+    "losing",
+    "offset",
+    "resume",
+    "update_id",
+}
 
 
 @dataclass(frozen=True)
@@ -50,10 +59,12 @@ class Kept:
     brief: int = NO_SUCH_NUMBER
     resume: int = NO_SUCH_NUMBER
     update: int = NO_SUCH_NUMBER
+    document: int = NO_SUCH_NUMBER
 
 
 FILLED: Mapping[str, Callable[[Kept], Any]] = {
     "brief": lambda kept: kept.brief,
+    "document_id": lambda kept: kept.document,
     "edits": lambda _: 0,
     "happened_on": lambda _: "2026-10-01",
     "losing": lambda _: 1,
@@ -99,12 +110,13 @@ def _numbers_in(name: str, schema: Schema) -> Iterator[str]:
             yield from _numbers_in(field, inside)
 
 
-def _fields_of(sent: Any) -> Iterator[str]:
-    """The name of each field, however deep, of what a request sends."""
+def _numbers_sent(sent: Any) -> Iterator[str]:
+    """The name of each field, however deep, that a request sends a number in."""
     if isinstance(sent, dict):
         for field, inside in sent.items():
-            yield field
-            yield from _fields_of(inside)
+            if isinstance(inside, int):
+                yield field
+            yield from _numbers_sent(inside)
 
 
 class Unfilled(Exception):
@@ -160,7 +172,8 @@ class Request:
                 "posting that belongs to somebody else."
             )
         takes = [name for name in self.numbers() if name in NAMES_A_POSTING]
-        sends = [name for name in _fields_of({**by_place, "body": body}) if name in NAMES_A_POSTING]
+        numbers = _numbers_sent({**by_place, "body": body})
+        sends = [name for name in numbers if name in NAMES_A_POSTING]
         assert len(sends) == len(takes), (
             f"{self} takes a posting's number, and this file sends {len(sends)} of {len(takes)}. "
             "Have Request._value fill the field, or pick the shape of the body, that it leaves "
@@ -180,8 +193,8 @@ class Request:
         return Answer(answer.status_code, answer.text, dict(answer.headers))
 
     def _value(self, name: str, schema: Schema, posting: int, kept: Kept) -> Any:
-        if name in NAMES_A_POSTING:
-            return posting
+        if name in NAMES_A_POSTING and name in _numbers_in(name, schema):
+            return posting  # a text can have the same name
         if name in FILLED:
             return FILLED[name](kept)
         first = _options(schema)[0]
@@ -238,8 +251,8 @@ async def client(planted: Planted) -> AsyncIterator[httpx.AsyncClient]:
 
 
 def keeps_everything(planted: Planted, reader: Reader, posting: int) -> Kept:
-    """The person stars the posting, applies, writes an update and a note, and has both documents
-    written.
+    """The person stars the posting, applies, writes an update and a note, keeps a document, and
+    has a brief and a resume written.
     """
     lines = RESUME.splitlines()
     tailored = {
@@ -264,6 +277,13 @@ def keeps_everything(planted: Planted, reader: Reader, posting: int) -> Kept:
         person=reader.id,
         posting=posting,
     )
+    (document,) = run(
+        planted.database_url,
+        "INSERT INTO job_documents (person_id, posting_id, kind, title, text) "
+        "VALUES (:person, :posting, 'resume', 'Mine', 'Mine.') RETURNING id",
+        person=reader.id,
+        posting=posting,
+    )
     (update,) = run(
         planted.database_url,
         "WITH marked AS (INSERT INTO lead_marks (person_id, posting_id, kind, lead) VALUES "
@@ -280,6 +300,7 @@ def keeps_everything(planted: Planted, reader: Reader, posting: int) -> Kept:
             planted, reader, posting, seconds_ago=60, kind="resume", document=tailored
         ),
         update=update.id,
+        document=document.id,
     )
 
 

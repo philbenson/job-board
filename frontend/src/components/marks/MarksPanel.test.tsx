@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Mark } from '../../api/marks.ts'
 import { leadWith, markWith, NEWER, NO_RATING, updateWith } from '../../test/markAnswers.ts'
 import { comeBack, marksService as service, settle } from '../../test/marksService.ts'
+import { dayText } from '../wording/dayText.ts'
 import { MarksPanel } from './MarksPanel.tsx'
 
 const clerk = vi.hoisted(() => ({
@@ -93,6 +94,19 @@ describe('MarksPanel', () => {
     expect(within(list).getByText('Eight years of Go')).toBeInTheDocument()
   })
 
+  it.each([
+    ['applied', 'Applied', 'Jobs you applied to, newest first'],
+    ['passed', 'Passed on', 'Jobs you passed on, newest first'],
+  ] as const)('shows the day a job was %s, where the person gave one, in place of the day of the mark', async (kind, said, name) => {
+    service([markWith({ kind, marked_at: '2026-11-07T12:00:00Z', happened_on: '2026-11-02' })])
+
+    render(<MarksPanel kind={kind} />)
+
+    const list = await screen.findByRole('list', { name })
+    expect(within(list).getByText(`${said} ${dayText('2026-11-02')}`)).toBeInTheDocument()
+    expect(list).not.toHaveTextContent('Marked')
+  })
+
   it('says of a job that the person added that they closed it, since no board lists it', async () => {
     service([markWith({ lead: leadWith({ source: 'own' }), still_open: false })])
 
@@ -110,6 +124,7 @@ describe('MarksPanel', () => {
         own_fit: 4,
         still_weighing: 'The commute.',
         noted: true,
+        keeps_documents: true,
       }),
     ])
 
@@ -117,6 +132,7 @@ describe('MarksPanel', () => {
 
     expect(await screen.findByText('Still weighing: The commute.')).toBeVisible()
     expect(screen.getByRole('button', { name: /^Show your note/ })).toBeVisible()
+    expect(screen.getByRole('button', { name: /^Show your documents/ })).toBeVisible()
     expect(screen.getByText('Your fit 4 out of 5')).toBeVisible()
     expect(screen.getByText('Your fit 2 out of 5').closest('details')).not.toBeNull()
   })
@@ -229,7 +245,7 @@ describe('MarksPanel', () => {
     expect(screen.getByLabelText('elsewhere')).toHaveFocus()
   })
 
-  it('says an undone job that has closed comes back only from another board', async () => {
+  it('says where an undone job that has closed is found', async () => {
     const user = userEvent.setup()
     service([markWith({ still_open: false, lead: leadWith({ title: 'Job 1' }) })])
     render(<MarksPanel kind="applied" />)
@@ -239,7 +255,7 @@ describe('MarksPanel', () => {
     await settle()
 
     expect(screen.getByRole('status')).toHaveTextContent(
-      'Undone. Its board no longer lists this job, so it returns to your leads only if another board does.',
+      'Undone. This job has closed, so it is back among your closed jobs, unless another board lists it.',
     )
   })
 

@@ -70,8 +70,16 @@ from job_board.tailoring.model import tailoring_model
 from job_board.tailoring.runs import write_resume
 
 KEY = "an invented key"
-# What the person keeps beside each lead that a model is asked about. None of it is in a file.
-NEVER_SENT = {"note": "PRIVATE", "still_weighing": "PRIVATE", "own_fit": 4, "agency": "PRIVATE"}
+# What the person keeps beside each posting that a model is asked about. Their own words go
+# with a question alone, and what is private here goes nowhere.
+OWN_WORDS = "The crew lead answers on Tuesdays"
+NOTED = {
+    "note": f"{OWN_WORDS}: https://private.example.com",
+    "still_weighing": f"{OWN_WORDS}.",
+    "own_fit": 4,
+    "agency": f"{OWN_WORDS}, at www.private.example.com",
+}
+A_DOCUMENT = {"title": "PRIVATE", "about": "PRIVATE", "text": "PRIVATE"}
 # The headers that name the computer, the run, or the versions of Python and of the client.
 THIS_COMPUTER = {
     "host",
@@ -88,6 +96,11 @@ GAPS = {"apply_with": ["Kubernetes"], "trade_offs": []}
 each_provider = pytest.mark.parametrize(
     "canned", EVERY, ids=[canned.provider.code for canned in EVERY]
 )
+
+
+def keeps_beside(planted: Planted, reader: Reader, posting: int) -> None:
+    planted.note(reader, posting, **NOTED)
+    planted.document(reader, posting, **A_DOCUMENT)
 
 
 def shown(where: str, headers: Mapping[str, str], body: object) -> dict[str, Any]:
@@ -150,8 +163,13 @@ async def test_the_scoring(module_database_url: str, engine: AsyncEngine, canned
     # Or this person would be given the postings added for another provider too.
     run(module_database_url, "TRUNCATE postings CASCADE")
     person = await add_person(engine, WHOLE_PROFILE, key=KEY, provider=provider.code)
-    await add_posting(engine, workplace="remote", pay="$180,000 - $200,000", level="Senior")
-    await add_posting(engine, title="Platform Lead", company=None, content=None)
+    planted = Planted(module_database_url)
+    for posting in (
+        await add_posting(engine, workplace="remote", pay="$180,000 - $200,000", level="Senior"),
+        await add_posting(engine, title="Platform Lead", company=None, content=None),
+    ):
+        keeps_beside(planted, Reader(person, {}), posting)
+    planted.remove()  # its connection: the postings and the person are not its own
     rated = canned.said('{"score": 4, "reason": "A close match."}')
     with canned_server(rated, keeps_open=True) as server:
         result = await score_person(
@@ -218,7 +236,7 @@ async def test_a_question_about_a_lead(
         save_key(who, sealed=sealed, provider=provider.code)
         lead = planted.posting(workplace="remote")
         planted.score(Reader(person, who.headers), lead, fit=70, gaps=["No Rust."])
-        planted.note(Reader(person, who.headers), lead, **NEVER_SENT)
+        keeps_beside(planted, Reader(person, who.headers), lead)
         async with sessions() as session:
             asked = await take_question(session, person, "Does this one say what it pays?", lead)
         with canned_server(
@@ -248,7 +266,7 @@ async def test_a_brief_about_a_lead(
         run(module_database_url, "INSERT INTO profiles VALUES (:p, :d)", p=person, d=profile)
         lead = planted.posting(workplace="remote")
         planted.score(Reader(person, who.headers), lead)
-        planted.note(Reader(person, who.headers), lead, **NEVER_SENT)
+        keeps_beside(planted, Reader(person, who.headers), lead)
         async with sessions() as session:
             asked = await take_brief(session, person, lead)
         with canned_server(canned.said(json.dumps(DRAFT))) as server:
@@ -273,7 +291,7 @@ async def test_a_resume_tailored_for_a_lead(
         save_resume_text(who)
         lead = planted.posting(workplace="remote")
         planted.score(Reader(person, who.headers), lead)
-        planted.note(Reader(person, who.headers), lead, **NEVER_SENT)
+        keeps_beside(planted, Reader(person, who.headers), lead)
         async with sessions() as session:
             asked = await take_resume(session, person, lead)
         with canned_server(canned.said("{}")) as server:
@@ -282,6 +300,17 @@ async def test_a_resume_tailored_for_a_lead(
         assert len(server.received) == 1
         held_to_the_file("tailored resume", received(server), provider=provider.code)
     planted.remove()
+
+
+@each_provider
+def test_a_note_goes_with_a_question_alone_and_an_address_or_a_document_with_nothing(
+    canned: Canned,
+) -> None:
+    sent = json.loads(file_of(canned.provider.code).read_text())
+    assert {use for use, requests in sent.items() if OWN_WORDS in json.dumps(requests)} == {
+        "question"
+    }
+    assert "private" not in json.dumps(sent).lower()
 
 
 async def test_the_evaluations_choice_of_an_answer() -> None:

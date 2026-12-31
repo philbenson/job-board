@@ -1,6 +1,6 @@
 """A person's marks as they are read back: one, or a page of one kind."""
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 
 from pydantic import BaseModel, Field
@@ -9,8 +9,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.leads.listed_writings import has_each_writing
 from job_board.leads.listing import OF_A_NOTE, Lead, beside_the_notes
+from job_board.marks.order import LATEST_MARK_FIRST
 from job_board.marks.updates import Update, updates_on
 from job_board.models import LeadMark, Posting
+from job_board.postings.duplicates import keeps_documents
 from job_board.table_codes import OWN, MarkKind
 
 
@@ -23,6 +25,10 @@ class Mark(BaseModel):
     kind: MarkKind
     reason: str | None  # why they passed, if they said
     marked_at: datetime
+    happened_on: date | None = Field(
+        description="The day they applied or passed, if they gave one: a day, with no time and no "
+        "time zone. The mark is listed by it, and otherwise by ``marked_at``."
+    )
     still_open: bool = Field(
         description="Whether the posting is still open on its board today. Of a job that the "
         "person added, whether they have not closed it."
@@ -44,6 +50,9 @@ class Mark(BaseModel):
         "not."
     )
     noted: bool = Field(description="Whether the person keeps a note beside this job.")
+    keeps_documents: bool = Field(
+        description="Whether the person keeps documents of their own beside this job."
+    )
     lead: Lead
     updates: list[Update] = Field(
         description="What has happened since they applied, latest first; none for a pass."
@@ -51,7 +60,7 @@ class Mark(BaseModel):
 
 
 class Marks(BaseModel):
-    """A page of one kind of the person's marks, newest first, and how many there are in all."""
+    """A page of one kind of the person's marks, latest first, and how many there are in all."""
 
     marks: list[Mark]
     total: int
@@ -69,6 +78,7 @@ def _answer(mark: LeadMark, updates: list[Update], today: RowMapping) -> Mark:
             "kind": mark.kind,
             "reason": mark.reason,
             "marked_at": mark.marked_at,
+            "happened_on": mark.happened_on,
             "lead": mark.lead if address is None else {**mark.lead, "url": address},
             "updates": updates,
         }
@@ -82,6 +92,7 @@ def _of_today(person_id: int) -> Select[*tuple[Any, ...]]:
         case((Posting.source == OWN, Posting.url)).label("address_of_their_own"),
         *has_each_writing(person_id),
         *OF_A_NOTE,
+        keeps_documents(person_id).label("keeps_documents"),
     )
     return beside_the_notes(today.select_from(Posting), person_id)
 
@@ -106,7 +117,7 @@ async def marks_of(
         .add_columns(LeadMark)
         .join(LeadMark, LeadMark.posting_id == Posting.id)
         .where(*theirs)
-        .order_by(LeadMark.marked_at.desc(), LeadMark.id.desc())
+        .order_by(*LATEST_MARK_FIRST)
         .offset(offset)
         .limit(limit)
     )

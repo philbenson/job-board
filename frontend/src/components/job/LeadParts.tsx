@@ -3,6 +3,7 @@ import { HIGHEST_RANK } from '../../api/serviceLimits.ts'
 import { Facts } from '../panel/Facts.tsx'
 import { dayOfMoment } from '../wording/dayText.ts'
 import { NamedLines } from './NamedLines.tsx'
+import { dayOfJob } from './ownJob.ts'
 import { dollars, postedPayWords } from './payText.ts'
 import { fitFacts } from './scoreText.ts'
 import { SourceCredit } from './SourceCredit.tsx'
@@ -57,7 +58,7 @@ export function LeadRating({ lead }: { lead: Lead }) {
       />
       <Facts
         facts={[
-          lead.published_at !== null && `Published ${dayOfMoment(lead.published_at)}`,
+          lead.published_at !== null && `Published ${dayOfJob(lead, lead.published_at)}`,
           lead.scored_at !== null && `Rated ${dayOfMoment(lead.scored_at)}`,
         ]}
       />

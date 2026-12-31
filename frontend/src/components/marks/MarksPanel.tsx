@@ -11,6 +11,7 @@ import { focusHere } from '../controls/focusHere.ts'
 import type { OnUnsent } from '../controls/useUnsent.ts'
 import { AskAboutButton } from '../job/AskAboutButton.tsx'
 import { jobHeading } from '../job/jobHeading.ts'
+import { LeadDocuments } from '../job/LeadDocuments.tsx'
 import { LeadNote } from '../job/LeadNote.tsx'
 import { LeadName, LeadRating } from '../job/LeadParts.tsx'
 import { isOwnJob } from '../job/ownJob.ts'
@@ -29,7 +30,7 @@ import {
   shownMore,
   useListPages,
 } from '../panel/useListPages.ts'
-import { dayOfMoment } from '../wording/dayText.ts'
+import { dayOfMoment, dayText } from '../wording/dayText.ts'
 import { LeadWritings } from '../writings/LeadWritings.tsx'
 import { type AllWritings, useLeadWritings } from '../writings/useLeadWritings.ts'
 import type { Typing } from '../writings/useResumes.ts'
@@ -37,16 +38,19 @@ import { joined } from '../writings/useWritings.ts'
 import { ApplicationUpdates } from './ApplicationUpdates.tsx'
 import type { UpdateOutcome } from './UpdateForm.tsx'
 
-type Words = { jobs: string; none: string }
+// `did` comes before the day the person gave.
+type Words = { jobs: string; none: string; did: string }
 
 const WORDS: Record<MarkKind, Words> = {
   applied: {
     jobs: 'the jobs you applied to',
     none: 'None yet. A lead you say you applied to moves here.',
+    did: 'Applied',
   },
   passed: {
     jobs: 'the jobs you passed on',
     none: 'None yet. A lead you pass on moves here.',
+    did: 'Passed on',
   },
 }
 
@@ -54,8 +58,8 @@ const UNDOING = 'Undoing…'
 const UNDONE = 'Undone'
 // What is known of the marked posting alone: an open copy on another board is
 // a lead again.
-const UNDONE_UNLISTED =
-  'Undone. Its board no longer lists this job, so it returns to your leads only if another board does.'
+const UNDONE_CLOSED =
+  'Undone. This job has closed, so it is back among your closed jobs, unless another board lists it.'
 
 type ChangeWords = { running: string; made: string; failed: string; unsure: string }
 
@@ -247,7 +251,7 @@ export function MarksPanel({
       return
     }
     setAsking(null)
-    setStatus(mark.still_open ? UNDONE : UNDONE_UNLISTED)
+    setStatus(mark.still_open ? UNDONE : UNDONE_CLOSED)
     if (focusHere(item)) {
       const beside = item?.nextElementSibling ?? item?.previousElementSibling
       const next = jobHeading(beside) ?? heading.current
@@ -377,6 +381,13 @@ export function MarksPanel({
   )
 }
 
+/** The day the person gave for it, else the day they marked it. */
+function whenMarked({ kind, happened_on, marked_at }: Mark): string {
+  return happened_on === null
+    ? `Marked ${dayOfMoment(marked_at)}`
+    : `${WORDS[kind].did} ${dayText(happened_on)}`
+}
+
 /**
  * A marked job. `losing` is null until its undo is asked about, in place of the
  * Undo button, and then how many updates would go.
@@ -413,7 +424,7 @@ function MarkItem({
       <LeadName lead={lead} />
       <Facts
         facts={[
-          `Marked ${dayOfMoment(mark.marked_at)}`,
+          whenMarked(mark),
           latest !== undefined && updateText(latest),
           ownFitFact(mark.own_fit),
           !mark.still_open &&
@@ -422,6 +433,7 @@ function MarkItem({
       />
       {mark.reason !== null && <p>Your reason: {mark.reason}</p>}
       <LeadNote lead={lead} listed={mark} under="h3" />
+      <LeadDocuments lead={lead} listed={mark} under="h3" />
       {mark.kind === 'applied' && (
         <ApplicationUpdates
           job={spokenPosting(lead)}

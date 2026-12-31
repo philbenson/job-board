@@ -284,8 +284,10 @@ export function QuestionPanel({
       </p>
       <p>
         {sentOnYourKey(provider)} your question and what is read to answer it:
-        your leads and their postings, your profile, and the jobs you marked,
-        with your reasons and updates. Your resume is not sent.
+        your leads and their postings, your notes beside jobs, your profile, and
+        the jobs you marked, with your reasons and updates. The web addresses in
+        your notes that begin with https:// or www. are left out. Your resume and
+        the documents you keep beside jobs are not sent.
       </p>
       {about !== null && (
         <p>

@@ -5,6 +5,7 @@ import { EVERY_LEAD, type LeadQuery, type ListedLead } from '../../api/leads.ts'
 import type { Mark, MarkToMake } from '../../api/marks.ts'
 import { leadsBody, listedLeadWith } from '../../test/listedLeads.ts'
 import { marksAnswer, markWith, standingAnswer, undoneAnswer } from '../../test/markAnswers.ts'
+import { dayOfMoment } from '../wording/dayText.ts'
 import { LeadsPanel } from './LeadsPanel.tsx'
 
 const clerk = vi.hoisted(() => ({
@@ -22,8 +23,8 @@ type Asked = LeadQuery & { offset: number }
 
 /**
  * The search route over `leads`, two to a page, which finds by the company
- * and by what is still weighed, turns the list about for any order but the best first, and puts the
- * starred leads first; the marks route, which takes the lead marked off them
+ * and by what is still weighed or has closed, turns the list about for any order but the best
+ * first, and puts the starred leads first; the marks route, which takes the lead marked off them
  * and puts it back; the stars route; and how a lead stands after those. `fail`
  * answers the next request a 500, `refuse` the next search the rule its text
  * breaks, `order` puts the leads in the order of these numbers, `lose` has the
@@ -101,8 +102,10 @@ function service(leads: ListedLead[]) {
     const body = JSON.parse(String(init?.body)) as Asked
     asked.push(body)
     const found = kept.filter(
-      ({ company, still_weighing }) =>
-        company.includes(body.company ?? '') && (!body.still_weighing || still_weighing !== null),
+      ({ company, still_weighing, closed_at }) =>
+        company.includes(body.company ?? '') &&
+        (!body.still_weighing || still_weighing !== null) &&
+        body.closed === (closed_at !== null),
     )
     const ordered = (body.sort === 'best' ? found : found.toReversed()).toSorted(
       (one, other) => Number(other.starred) - Number(one.starred),
@@ -179,6 +182,12 @@ function job(posting_id: number, company = 'Ottermere Example'): ListedLead {
   return listedLeadWith({ posting_id, title: `Job ${posting_id}`, company })
 }
 
+const CLOSED = '2026-09-20T12:00:00Z'
+
+function closedJob(posting_id: number): ListedLead {
+  return { ...job(posting_id), closed_at: CLOSED }
+}
+
 /** Jobs 1 and 3 at Ottermere Example, 2 and 4 at Harbour Example. */
 function fourJobs(): ListedLead[] {
   return [job(1), job(2, 'Harbour Example'), job(3), job(4, 'Harbour Example')]
@@ -191,6 +200,7 @@ function titles(): (string | null)[] {
 const form = () => screen.getByRole('search', { name: 'Find a lead' })
 const company = () => within(form()).getByRole('textbox', { name: 'Company' })
 const place = () => within(form()).getByRole('textbox', { name: 'Place' })
+const jobsShown = () => within(form()).getByRole('combobox', { name: 'Jobs' })
 const stillWeighing = () =>
   within(form()).getByRole('checkbox', { name: 'Only jobs you are still weighing' })
 const find = () => within(form()).getByRole('button', { name: 'Find leads' })
@@ -259,6 +269,7 @@ describe('finding a lead', () => {
         workplaces: ['remote', 'on-site'],
         published_within_days: 7,
         still_weighing: false,
+        closed: false,
         sort: 'newest',
         by_company: true,
         offset: 0,
@@ -413,6 +424,67 @@ describe('finding a lead', () => {
     await settle()
     expect(titles()).toEqual(['Job 1', 'Job 2'])
     expect(within(form()).queryByText('Only jobs you are still weighing')).not.toBeInTheDocument()
+  })
+
+  it('shows the closed jobs in place of the open, each with the day, and all that can be done', async () => {
+    const { user, api } = await shown([job(1), closedJob(2), closedJob(3), closedJob(4)])
+    expect(titles()).toEqual(['Job 1'])
+    expect(screen.queryByText(/No longer listed/)).not.toBeInTheDocument()
+    expect(screen.getByText('It is not known how long the application form is.')).toBeVisible()
+
+    await user.selectOptions(jobsShown(), 'Closed jobs')
+    await user.click(find())
+    await settle()
+
+    expect(api.asked.at(-1)).toEqual({ ...EVERY_LEAD, closed: true, offset: 0 })
+    expect(titles()).toEqual(['Job 2', 'Job 3'])
+    const list = screen.getByRole('list', { name: 'Your closed jobs, best first' })
+    expect(within(list).getAllByText(/^No longer listed on its board since /)[0]).toHaveTextContent(
+      `No longer listed on its board since ${dayOfMoment(CLOSED)}`,
+    )
+    // Nobody applies on a form that is gone.
+    expect(within(list).queryByText(/application form/)).not.toBeInTheDocument()
+    await user.click(more())
+    await settle()
+    expect(titles()).toEqual(['Job 2', 'Job 3', 'Job 4'])
+
+    await user.click(star('Job 3, Ottermere Example'))
+    await settle()
+    expect(screen.getByRole('status')).toHaveTextContent(/^Starred\. It moves up/)
+    await user.click(screen.getByRole('button', { name: 'I applied to Job 2, Ottermere Example, Remote' }))
+    await settle()
+    expect(screen.getByRole('status')).toHaveTextContent(/^Saved$/)
+  })
+
+  it('says that the person closed a job that they added', async () => {
+    const own = { ...closedJob(2), source: 'own' }
+    const { user } = await shown([job(1), own])
+
+    await user.selectOptions(jobsShown(), 'Closed jobs')
+    await user.click(find())
+    await settle()
+
+    expect(screen.getByText(`You closed this job on ${dayOfMoment(CLOSED)}`)).toBeVisible()
+    expect(screen.queryByText(/on its board/)).not.toBeInTheDocument()
+  })
+
+  it('leads somebody with no open lead to the closed ones, and back', async () => {
+    const { user, api } = await shown([closedJob(1)])
+    expect(screen.getByText(/^No leads to show/)).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Show closed jobs' }))
+    await settle()
+
+    expect(titles()).toEqual(['Job 1'])
+    expect(jobsShown()).toHaveDisplayValue('Closed jobs')
+    expect(heading()).toHaveFocus()
+
+    api.remove(1)
+    await comeBack()
+    expect(screen.getByText(/^No closed jobs\. /)).toBeInTheDocument()
+    await user.click(clear())
+    await settle()
+    expect(screen.getByText(/^No leads to show/)).toBeInTheDocument()
   })
 
   it('tells the Place box how a place is read', async () => {

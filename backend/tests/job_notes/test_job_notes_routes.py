@@ -11,6 +11,7 @@ from planted_leads import Planted, Reader, client_for
 from sqlalchemy import text
 from table_rows import run
 from waiting_sessions import another_connection, until_waiting
+from whole_note import A_LINK, EVERYTHING, FORM, NOTHING, RATING
 
 from job_board.job_notes.note import (
     MAX_AGENCY_LENGTH,
@@ -25,52 +26,6 @@ from job_board.job_notes.note import (
 from job_board.text.web_address import MAX_ADDRESS_LENGTH
 from job_board.web.recognized_refusals import NO_SUCH_LEAD
 from job_board.web.unreadable_stored_data import Unreadable
-
-RATING = {
-    "score": 4.1,
-    "given_by": 1_200,
-    "whose": "Workplace Reviews",
-    "url": "https://reviews.example.com/quillfeather",
-}
-FORM = {
-    "questions": ["Why a harbour?", "What have you repaired?"],
-    "written_answers": 2,
-    "long_answers": 1,
-    "read_on": "2026-10-03",
-}
-A_LINK = {"name": "The harbour's own page", "url": "https://harbour.example.com/?a=b#c"}
-NOTHING: dict[str, Any] = {
-    "note": None,
-    "own_fit": None,
-    "still_weighing": None,
-    "pay_to_ask": None,
-    "pay_asked": None,
-    "posted_pay_low": None,
-    "posted_pay_high": None,
-    "office_days": None,
-    "must_move": None,
-    "agency": None,
-    "technologies": None,
-    "workplace_rating": None,
-    "application_form": None,
-    "further_links": None,
-}
-EVERYTHING: dict[str, Any] = {
-    "note": "Ask about the tide.\n\n\tAnd the crane.",
-    "own_fit": 4,
-    "still_weighing": "Waiting to hear about the move.",
-    "pay_to_ask": 175_000,
-    "pay_asked": 170_000,
-    "posted_pay_low": 150_000,
-    "posted_pay_high": 180_000,
-    "office_days": 3,
-    "must_move": False,
-    "agency": "Saltmarsh Search",
-    "technologies": "Go, PostgreSQL",
-    "workplace_rating": RATING,
-    "application_form": FORM,
-    "further_links": [A_LINK],
-}
 
 
 @pytest.fixture

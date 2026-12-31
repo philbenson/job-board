@@ -9,7 +9,7 @@ These rules hold:
 
 - A posting counts for a person if the fetcher's settings name its board, if
   they hold a live link to a posting of that board, or if they added it
-  (``_counts_for``). So a board that only links brought in, or a job that one person
+  (``counts_for``). So a board that only links brought in, or a job that one person
   added, changes nothing for anyone else: neither what is rated on their key nor
   which copy of a job they see. The rule is asked wherever open postings are listed.
   What reads one posting by its id goes by what the person has on it instead, so a
@@ -22,9 +22,9 @@ These rules hold:
 - A person pays for one rating of a job, however many boards list it
   (``still_to_be_rated``, then ``one_board_each``).
 - A job is one lead (``leads_of``), and is listed once among those that the checks
-  dropped (``shown_among``).
-- A mark covers every posting with the job's key, and a star, a writing and a note reach
-  as far (``marks_of_job``).
+  dropped (``shown_among``) and among those that have closed (``closed_leads_of``).
+- A mark covers every posting with the job's key, and a star, a writing, a note and a
+  document reach as far (``marks_of_job``).
 
 A job is rated and shown twice when its boards write its company, title or place
 in different words. It is too when it moves along three boards and is never open on
@@ -63,6 +63,7 @@ from sqlalchemy.orm import InstrumentedAttribute, aliased
 from sqlalchemy.sql.base import ReadOnlyColumnCollection
 
 from job_board.models import (
+    JobDocument,
     JobNotes,
     LeadMark,
     LeadStar,
@@ -110,10 +111,14 @@ class Listing(Protocol):
     def fresh(self) -> bool: ...
 
 
-def _counts_for(
+def counts_for(
     person_id: int, posting: type[Posting], *, or_did: bool = False
 ) -> ColumnElement[bool]:
     """Whether the settings name a posting's board, or the person links to it or added the posting.
+
+    It asks nothing else. A posting that counts may be closed, unrated or of a job that they
+    marked, and one that they added may give way to a board's (``_giving_way``). One that
+    does not count may still be theirs to act on (``theirs_to_act_on``).
 
     ``or_did`` counts a link that they took back as well.
 
@@ -141,7 +146,7 @@ def _lists_the_job_of(
     return and_(
         listed.job_key == added.job_key,
         listed.person_id.is_(None),
-        _counts_for(person_id, listed),
+        counts_for(person_id, listed),
         or_(listed.closed_at.is_(None), listed.closed_at >= the_day),
     )
 
@@ -247,27 +252,43 @@ def twins(one: type[Posting], other: type[Posting]) -> ColumnElement[bool]:
     )
 
 
+def _reads_its_twin(
+    posting: type[Posting], rated: type[Posting], person_id: int
+) -> ColumnElement[bool]:
+    """Whether a posting, open or closed, can read this person's rating of its twin ``rated``.
+
+    The rating of a posting that they added is read by a board's posting of that job alone. They
+    chose its words, and could otherwise act on any posting that has the same ones, such as one
+    on a board that only somebody else linked.
+    """
+    readable = or_(rated.person_id.is_(None), _lists_the_job_of(posting, rated, person_id))
+    return and_(twins(posting, rated), readable)
+
+
+def _first_to_read(posting: type[Posting], rated: type[Posting]) -> tuple[ColumnElement[Any], ...]:
+    """The order that puts first, of the ratings a posting can read, the one that it does.
+
+    That is its own, or else the one from the first board.
+    """
+    own = rated.id == posting.id
+    return (own.desc(), *_place(rated.source, rated.board), rated.id.asc())
+
+
 def rating_read(posting: type[Posting], person_id: int) -> ScalarSelect[int]:
     """The id of the score this person has for a posting, open or closed, or null.
 
     It is the posting's own, or else the twin's that ``leads_of`` would read. Of another
     person's own posting it can be a twin's too, and nothing here asks whose it is: that
     is for ``theirs_to_act_on``.
-
-    The rating of a posting that they added is read by a board's posting of that job alone. They
-    chose its words, and could otherwise act on any posting that has the same ones, such as one
-    on a board that only somebody else linked.
     """
     rated = aliased(Posting)
-    own = rated.id == posting.id
-    readable = or_(rated.person_id.is_(None), _lists_the_job_of(posting, rated, person_id))
     return (
         select(Score.id)
         .join(rated, rated.id == Score.posting_id)
         .where(rated.job_key == posting.job_key)
-        .where(or_(own, and_(twins(posting, rated), readable)))
+        .where(or_(rated.id == posting.id, _reads_its_twin(posting, rated, person_id)))
         .where(Score.person_id == person_id, Score.outcome == "scored")
-        .order_by(own.desc(), *_place(rated.source, rated.board), rated.id)
+        .order_by(*_first_to_read(posting, rated))
         .limit(1)
         .correlate(posting)
         .scalar_subquery()
@@ -278,23 +299,24 @@ def _anybodys_or_theirs(person_id: int) -> ColumnElement[bool]:
     return or_(Posting.person_id.is_(None), Posting.person_id == person_id)
 
 
+def _of_a_job_they_added(person_id: int) -> ColumnElement[bool]:
+    """Whether the person added the posting, or it is a board's of a job that they added."""
+    added = aliased(Posting)
+    listed = exists().where(
+        added.person_id == person_id, _lists_the_job_of(Posting, added, person_id)
+    )
+    return or_(Posting.person_id == person_id, listed.correlate(Posting))
+
+
 def theirs_to_act_on(person_id: int) -> ColumnElement[bool]:
     """Whether a posting, open or closed, is one the person can do something about.
 
     It is an expression over ``postings``. The posting is anybody's or their own, and is one
     that they added, one of a job that they added, or one whose job is rated for them.
     """
-    added = aliased(Posting)
-    of_one_added = exists().where(
-        added.person_id == person_id, _lists_the_job_of(Posting, added, person_id)
-    )
     return and_(
         _anybodys_or_theirs(person_id),
-        or_(
-            Posting.person_id == person_id,
-            of_one_added.correlate(Posting),
-            rating_read(Posting, person_id).is_not(None),
-        ),
+        or_(_of_a_job_they_added(person_id), rating_read(Posting, person_id).is_not(None)),
     )
 
 
@@ -312,7 +334,7 @@ async def awaits_its_text(session: AsyncSession, posting_id: int) -> bool:
 def job_key_of(person_id: int, posting_id: int) -> ScalarSelect[str]:
     """The key of a posting's job, or null for one that does not exist or is another person's.
 
-    With a null key there is no mark, star, writing or note of the job to find.
+    With a null key there is no mark, star, writing, note or document of the job to find.
     """
     return (
         select(Posting.job_key)
@@ -396,6 +418,21 @@ def notes_by_posting(person_id: int) -> Subquery:
     )
 
 
+def documents_of_job(person_id: int, job_key: _Column[str]) -> Select[int]:
+    """The ids of the documents that this person keeps beside a job."""
+    kept = aliased(Posting)
+    return (
+        select(JobDocument.id)
+        .join(kept, kept.id == JobDocument.posting_id)
+        .where(JobDocument.person_id == person_id, kept.job_key == job_key)
+    )
+
+
+def keeps_documents(person_id: int) -> ColumnElement[bool]:
+    """Whether this person keeps any beside a posting's job, in a statement over ``postings``."""
+    return documents_of_job(person_id, Posting.job_key).correlate(Posting).exists()
+
+
 def still_to_be_rated(person_id: int) -> Subquery:
     """The open postings that are left to rate for this person.
 
@@ -427,7 +464,7 @@ def still_to_be_rated(person_id: int) -> Subquery:
         )
         .join(Score, Score.posting_id == rated.id)
         .where(Score.person_id == person_id, Score.outcome == "scored")
-        .where(_counts_for(person_id, rated, or_did=True))
+        .where(counts_for(person_id, rated, or_did=True))
         .group_by(rated.job_key, rated.source, rated.board)
         # Worked out on its own. Dispatch asks only whether any posting is left, and to
         # give a first row soon PostgreSQL 18 would look up a rating for every posting
@@ -446,7 +483,7 @@ def still_to_be_rated(person_id: int) -> Subquery:
             Posting.first_seen_at,
             _fresh(Posting.last_seen_at, Posting.job_key).label("fresh"),
         )
-        .where(Posting.closed_at.is_(None), _counts_for(person_id, Posting))
+        .where(Posting.closed_at.is_(None), counts_for(person_id, Posting))
         .where(Posting.id.not_in(_giving_way(person_id, for_rating=True)))
         .where(~_WAITS_FOR_ITS_TEXT)
         .subquery()
@@ -580,16 +617,13 @@ def _rated_leads(person_id: int) -> CTE:
             Score.id.label("score_id"),
             own.label("own"),
             func.row_number()
-            .over(
-                partition_by=Posting.id,
-                order_by=(own.desc(), *_place(rated.source, rated.board), rated.id),
-            )
+            .over(partition_by=Posting.id, order_by=_first_to_read(Posting, rated))
             .label("choice"),
         )
         .join(rated, and_(rated.job_key == Posting.job_key, or_(own, twin)))
         .join(Score, Score.posting_id == rated.id)
         .where(Posting.closed_at.is_(None), Score.person_id == person_id, Score.outcome == "scored")
-        .where(_counts_for(person_id, Posting), Posting.id.not_in(_giving_way(person_id)))
+        .where(counts_for(person_id, Posting), Posting.id.not_in(_giving_way(person_id)))
         .where(~marks_of_job(person_id, Posting.job_key).correlate(Posting).exists())
         .subquery()
     )
@@ -610,6 +644,61 @@ def _rated_leads(person_id: int) -> CTE:
     return leads.where(placed.c.shown).cte()
 
 
+def closed_leads_of(person_id: int) -> Subquery:
+    """The jobs that have closed for the person, in the columns of ``leads_of``.
+
+    A job has closed when no posting of it that counts for them is open, rated or not. A posting of
+    their own that is still open, and that gives way to a board's (``_giving_way``), does not keep
+    the job open. Without this, a job that its board has closed would be in neither list.
+
+    Each is shown by the posting that closed last, of those that have a rating to read and those
+    of a job that the person added. One rated for them is here even when its board counts for them
+    no more, since it stays theirs to act on.
+    """
+    rated, added, listed = aliased(Posting), aliased(Posting), aliased(Posting)
+    reads = or_(
+        rated.id == Posting.id,
+        and_(counts_for(person_id, Posting), _reads_its_twin(Posting, rated, person_id)),
+    )
+    with_a_rating = (
+        select(Posting.id.label("posting_id"), Score.id.label("score_id"))
+        .join(rated, rated.job_key == Posting.job_key)
+        .join(Score, Score.posting_id == rated.id)
+        .where(Posting.closed_at.is_not(None), reads)
+        .where(Score.person_id == person_id, Score.outcome == "scored")
+        .ext(distinct_on(Posting.id))
+        .order_by(Posting.id, *_first_to_read(Posting, rated))
+    )
+    of_one_added = select(Posting.id, null()).where(
+        Posting.closed_at.is_not(None),
+        Posting.job_key.in_(select(added.job_key).where(added.person_id == person_id)),
+        _of_a_job_they_added(person_id),
+    )
+    closed = union_all(with_a_rating.subquery().select(), of_one_added).subquery().c
+    giving_way = _giving_way(person_id)
+    still_open = exists().where(
+        listed.job_key == Posting.job_key,
+        listed.closed_at.is_(None),
+        counts_for(person_id, listed),
+        listed.id.not_in(giving_way),
+    )
+    return (
+        select(closed.posting_id, closed.score_id)
+        .join(Posting, Posting.id == closed.posting_id)
+        .where(Posting.id.not_in(giving_way), ~still_open.correlate(Posting))
+        .where(~marks_of_job(person_id, Posting.job_key).correlate(Posting).exists())
+        .ext(distinct_on(Posting.job_key))
+        .order_by(
+            Posting.job_key,
+            Posting.closed_at.desc(),
+            *_place(Posting.source, Posting.board),
+            Posting.id,
+            closed.score_id.nulls_last(),
+        )
+        .subquery()
+    )
+
+
 def shown_among(postings: Select[int], person_id: int) -> Subquery:
     """Of these open postings, given by id, the ``posting_id`` of each to show the person.
 
@@ -625,7 +714,7 @@ def shown_among(postings: Select[int], person_id: int) -> Subquery:
             Posting.board,
             _fresh(Posting.last_seen_at, Posting.job_key).label("fresh"),
         )
-        .where(Posting.id.in_(postings), _counts_for(person_id, Posting))
+        .where(Posting.id.in_(postings), counts_for(person_id, Posting))
         .subquery()
     )
     placed = select(given.c.posting_id, _on_the_board_shown(given.c).label("shown")).subquery()

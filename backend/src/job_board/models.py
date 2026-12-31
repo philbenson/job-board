@@ -36,10 +36,12 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, column_property, mapped_colu
 
 from job_board import company_names
 from job_board.table_codes import (
+    DOCUMENT_KINDS,
     OWN,
     PURPOSES,
     RUN_FAILURES,
     WRITING_KINDS,
+    DocumentKind,
     DropKind,
     KeyFailure,
     LinkSource,
@@ -474,6 +476,8 @@ class Score(Base):
     workplace: Mapped[str | None] = mapped_column(Text)
     office_days: Mapped[int | None] = mapped_column(SmallInteger)  # a week, as the posting says
     model: Mapped[str] = mapped_column(Text)
+    # When its posting was read, and not when the model answered: a change of the posting in
+    # between is one that the rating was made without.
     scored_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
@@ -501,7 +505,9 @@ class LeadMark(Base):
     kind: Mapped[str] = mapped_column(Text)
     reason: Mapped[str | None] = mapped_column(Text)  # why they passed, if they said
     lead: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    # The moment of the click, whatever day they give: an undo names the mark by it.
     marked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    happened_on: Mapped[date | None] = mapped_column(Date)  # the day it happened, if they gave one
 
 
 class ApplicationUpdate(Base):
@@ -588,6 +594,32 @@ class JobNotes(Base):
     workplace_rating: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     application_form: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     further_links: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONB(none_as_null=True))
+
+
+class JobDocument(Base):
+    """A text of the person's own that they keep beside a job, such as the letter they sent.
+
+    It covers its posting's job on every board and goes with its posting, as a note does. A brief
+    and a tailored resume, which the app writes, are rows of ``LeadWriting``: nothing written
+    there touches these.
+    """
+
+    __tablename__ = "job_documents"
+    __table_args__ = (
+        CheckConstraint(is_one_of("kind", DOCUMENT_KINDS), name="kind"),
+        Index(None, "person_id", "posting_id"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    person_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("people.id", ondelete="CASCADE"))
+    posting_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("postings.id", ondelete="CASCADE")
+    )
+    kind: Mapped[DocumentKind] = mapped_column(Text)
+    title: Mapped[str] = mapped_column(Text)
+    about: Mapped[str | None] = mapped_column(Text)  # what it is and how it stands
+    written_on: Mapped[date | None] = mapped_column(Date)
+    text: Mapped[str] = mapped_column(Text)
 
 
 class LeadWeightsRow(Base):

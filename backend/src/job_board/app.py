@@ -13,6 +13,7 @@ from job_board.environment_refusal import RefusedEnvironment, refused_settings
 from job_board.interview import routes as interview_routes
 from job_board.interview.graph import build_interview_graph
 from job_board.interview.saver import interview_saver, saver_pool
+from job_board.job_notes import document_routes as job_document_routes
 from job_board.job_notes import routes as job_note_routes
 from job_board.leads import routes as lead_routes
 from job_board.leads import star_routes, weight_routes
@@ -102,6 +103,7 @@ def create_app(settings: Settings | None = None, *, routes_page: bool = True) ->
     app.include_router(health.router)
     app.include_router(interview_routes.router)
     app.include_router(job_note_routes.router)
+    app.include_router(job_document_routes.router)
     app.include_router(weight_routes.router)
     app.include_router(lead_routes.router)
     app.include_router(links_routes.router)

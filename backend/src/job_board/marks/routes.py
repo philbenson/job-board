@@ -11,11 +11,12 @@ postings a mark covers. The lead is kept as they saw it, so the list reads the s
 after the posting closes, changes or is rated anew.
 """
 
+from datetime import date
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from fastapi.responses import JSONResponse
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
+from pydantic import AfterValidator, AwareDatetime, BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.marks.reading import Mark, Marks, as_marks_has_it, marks_of
@@ -28,6 +29,7 @@ from job_board.marks.saving import (
 )
 from job_board.models import LARGEST_BIGINT, Person
 from job_board.table_codes import MarkKind
+from job_board.text.days import day_up_to_today
 from job_board.text.length_limits import text_up_to
 from job_board.text.number_with_noun import with_noun
 from job_board.web.posting_id import PostingId
@@ -50,6 +52,7 @@ NEWER_MARK: dict[MarkKind, str] = {
 }
 
 Reason = Annotated[str, text_up_to("a reason", MAX_REASON_LENGTH)]
+HappenedOn = Annotated[date, AfterValidator(day_up_to_today(": give the day it happened"))]
 
 router = APIRouter()
 
@@ -60,6 +63,9 @@ class Applied(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     kind: Literal["applied"]
+    happened_on: HappenedOn | None = Field(
+        default=None, description="The day they applied, when that was before they marked it."
+    )
 
 
 class Passed(BaseModel):
@@ -69,6 +75,9 @@ class Passed(BaseModel):
 
     kind: Literal["passed"]
     reason: Reason | None = None
+    happened_on: HappenedOn | None = Field(
+        default=None, description="The day they passed on it, when that was before they marked it."
+    )
 
 
 class MarkRefused(BaseModel):
@@ -101,7 +110,7 @@ async def read_marks(
     session: Annotated[AsyncSession, Depends(get_session)],
     offset: Annotated[int, Query(ge=0, le=LARGEST_BIGINT)] = 0,
 ) -> Marks:
-    """The signed-in person's marks of one kind, newest first, from the ``offset``-th on."""
+    """The signed-in person's marks of one kind, latest first, from the ``offset``-th on."""
     return await marks_of(session, person.id, kind, offset=offset, limit=MAX_MARKS)
 
 
@@ -123,7 +132,9 @@ async def mark(
     """Mark one of the person's leads, or answer the mark its job already has."""
     reason = to_mark.reason if isinstance(to_mark, Passed) else None
     try:
-        made = await mark_lead(session, person.id, posting_id, to_mark.kind, reason)
+        made = await mark_lead(
+            session, person.id, posting_id, to_mark.kind, reason, to_mark.happened_on
+        )
     except MarkedOtherwise as other:
         body = MarkRefused(detail=OTHER_MARK[other.kind], marked=other.kind)
         return JSONResponse(status_code=status.HTTP_409_CONFLICT, content=body.model_dump())

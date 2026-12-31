@@ -4,9 +4,10 @@ before anything reads it.
 Invariant: no route runs with a body over its cap, or with part of one. A body declared
 over the cap is refused unread, and any other as soon as it passes the cap; only a whole
 one reaches the app. So the refusal comes before the sign-in check, and a request holds no
-more in memory than the cap and the part that passed it. It holds that for
-``LONGEST_ARRIVAL_SECONDS`` at most: uvicorn has no limit on how long a body takes, so a
-sender who stops half way, signed in or not, could hold a connection for good.
+more in memory than the cap and the part that passed it, but for the moment in which the
+parts are joined. The rest of a body is waited for ``LONGEST_ARRIVAL_SECONDS`` at most:
+uvicorn has no limit on how long one takes, so a sender who stops half way, signed in or
+not, could hold a connection for good.
 
 The one exception is a route in ``READS_ITS_OWN_BODY``, whose body is passed through
 unread. That route checks the sign-in before it reads a byte, and caps the body and the
@@ -24,7 +25,9 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 # The longest body that a route here takes is a note on a job: 217,000 bytes with every field
 # full of letters of three bytes each, such as Chinese. Only a full note of mostly emoji, at
-# four bytes each, is over this, and refused.
+# four bytes each, is over this, and refused. A document beside a job fits even then, at
+# 245,000 bytes. These are of UTF-8: letters sent as ``\u`` escapes take two or three times as
+# much, so the longest texts of them are refused.
 LARGEST_BODY_BYTES = 256 * 1024
 # A body at the cap arrives in this at about 9 KB a second. On a slower line the longest
 # bodies are refused, and one of a few thousand letters still arrives.
@@ -53,27 +56,19 @@ class BodyLimit:
             await refuse(send, 413, TOO_LARGE)
             return
 
-        chunks: list[bytes] = []
-        size = 0
-        more = True
+        whole: Message | None
         try:
             async with asyncio.timeout(self.longest_arrival_seconds):
-                while more and size <= LARGEST_BODY_BYTES:
-                    message = await receive()
-                    if message["type"] != "http.request":
-                        return  # the client went away before sending the whole body
-                    chunks.append(message.get("body", b""))
-                    size += len(chunks[-1])
-                    more = message.get("more_body", False)
+                whole = await arrived(receive)
         except TimeoutError:
             # Closed, or the sender could go on as slowly on the same connection.
             await refuse(send, 408, TOO_SLOW, (b"connection", b"close"))
             return
-        if size > LARGEST_BODY_BYTES:
+        except OverTheCap:
             await refuse(send, 413, TOO_LARGE)
             return
-
-        whole: Message | None = {"type": "http.request", "body": b"".join(chunks)}
+        if whole is None:
+            return
 
         async def replay() -> Message:
             nonlocal whole
@@ -83,6 +78,31 @@ class BodyLimit:
             return await receive()  # after the body, only a disconnect is left to hear
 
         await self.app(scope, replay, send)
+
+
+class OverTheCap(Exception):
+    """More of the body arrived than a route may have."""
+
+
+async def arrived(receive: Receive) -> Message | None:
+    """The whole body as one message, or None when the client went away before sending it all.
+
+    The parts live in this call alone. Held any longer, they would be a second copy of the body
+    for as long as its route runs, and a sender need not be signed in.
+    """
+    parts: list[bytes] = []
+    size = 0
+    more = True
+    while more:
+        message = await receive()
+        if message["type"] != "http.request":
+            return None
+        parts.append(message.get("body", b""))
+        size += len(parts[-1])
+        if size > LARGEST_BODY_BYTES:
+            raise OverTheCap
+        more = message.get("more_body", False)
+    return {"type": "http.request", "body": b"".join(parts)}
 
 
 def route_path(scope: Scope) -> str:

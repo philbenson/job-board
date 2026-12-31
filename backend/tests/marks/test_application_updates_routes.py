@@ -327,6 +327,18 @@ async def test_a_day_that_cannot_be_is_refused_in_words_a_person_can_act_on(
     assert (oldest.status_code, newest.status_code) == (201, 201)
 
 
+async def test_an_update_may_be_of_a_day_before_the_one_they_applied_on(planted: Planted) -> None:
+    reader = planted.person()
+
+    async with client_for(planted.database_url) as client:
+        posting = await applied(client, planted, reader)
+        dated = {"kind": "applied", "happened_on": "2026-09-08"}
+        made = await client.put(f"/marks/{posting}", json=dated, headers=reader.headers)
+        added = await add(client, reader, posting, {**HEARD_BACK, "happened_on": "2026-09-01"})
+
+    assert (made.json()["happened_on"], added.status_code) == ("2026-09-08", 201)
+
+
 def test_today_is_the_day_it_is_where_the_day_starts_first() -> None:
     assert today_somewhere(datetime(2026, 12, 18, 9, 59, tzinfo=UTC)) == date(2026, 12, 18)
     assert today_somewhere(datetime(2026, 12, 18, 10, 0, tzinfo=UTC)) == date(2026, 12, 19)

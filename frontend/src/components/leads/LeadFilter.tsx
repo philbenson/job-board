@@ -13,6 +13,13 @@ import { WITHIN_CHOICES } from './leadSearchText.ts'
 
 const WORKPLACE_CHOICES = Object.entries(WORKPLACE_NAMES) as [Workplace, string][]
 
+const OPEN = 'open'
+const CLOSED = 'closed'
+const JOBS_CHOICES: readonly Choice<string>[] = [
+  [OPEN, 'Open jobs'],
+  [CLOSED, 'Closed jobs'],
+]
+
 const SORT_CHOICES: readonly Choice<LeadSort>[] = [
   ['best', 'Best first'],
   ['newest', 'Newest first'],
@@ -23,8 +30,8 @@ const SORT_CHOICES: readonly Choice<LeadSort>[] = [
  * What to look for among the leads, and how to order and group them. Nothing is asked
  * while it is being filled in. Neither Find nor Clear is held while leads are read,
  * since each takes the place of the search before it. `shown` is what the list on show
- * was asked with, to start from: the form leaves the page while there are no leads, and
- * comes back with the order that the person chose. `weighing` is whether they are still
+ * was asked with, to start from: the form leaves the page while there are no open leads,
+ * and comes back with the order that the person chose. `weighing` is whether they are still
  * weighing any job: nobody else is offered to find those alone.
  */
 export function LeadFilter({
@@ -56,6 +63,15 @@ export function LeadFilter({
       }}
     >
       <h3 id={headingId}>Find a lead</h3>
+      <ChoiceField
+        label="Jobs"
+        options={JOBS_CHOICES}
+        value={typed.closed ? CLOSED : OPEN}
+        held={false}
+        onChange={(jobs) => {
+          edit({ closed: jobs === CLOSED })
+        }}
+      />
       <TextField
         label="Company"
         value={typed.company}

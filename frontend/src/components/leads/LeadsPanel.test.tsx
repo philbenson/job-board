@@ -76,6 +76,8 @@ const PLATFORM_LEAD = {
   changed_since_rated: false,
   still_weighing: null,
   noted: false,
+  keeps_documents: false,
+  closed_at: null,
 } satisfies ListedLead
 
 // Rated before the details were asked for, so it has none.
@@ -106,6 +108,8 @@ const STAFF_ENGINEER = {
   changed_since_rated: false,
   still_weighing: null,
   noted: false,
+  keeps_documents: false,
+  closed_at: null,
 } satisfies ListedLead
 
 function answer(status: number, body: LeadsBody | { detail: string }): Promise<Response> {
@@ -220,10 +224,10 @@ describe('LeadsPanel', () => {
     expect(other).not.toHaveTextContent(CHANGED_SINCE)
   })
 
-  it('says why a lead is still being weighed, and offers the note of that one alone', async () => {
+  it('says why a lead is still being weighed, and offers the note and the documents of that one alone', async () => {
     service(() =>
       leads(
-        { ...PLATFORM_LEAD, own_fit: 2, still_weighing: 'The commute.', noted: true },
+        { ...PLATFORM_LEAD, own_fit: 2, still_weighing: 'The commute.', noted: true, keeps_documents: true },
         STAFF_ENGINEER,
       ),
     )
@@ -234,7 +238,8 @@ describe('LeadsPanel', () => {
     expect(weighed).toHaveTextContent('Your fit 2 out of 5')
     expect(weighed).toHaveTextContent('Still weighing: The commute.')
     expect(within(weighed).getByRole('button', { name: /^Show your note/ })).toBeVisible()
-    expect(within(other).queryByRole('button', { name: /your note/ })).toBeNull()
+    expect(within(weighed).getByRole('button', { name: /^Show your documents/ })).toBeVisible()
+    expect(within(other).queryByRole('button', { name: /your (note|documents)/ })).toBeNull()
   })
 
   it('says of a job that the person added that they changed it, since no board did', async () => {

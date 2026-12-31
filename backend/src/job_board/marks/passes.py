@@ -9,6 +9,7 @@ from typing import NamedTuple
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from job_board.marks.order import LATEST_MARK_FIRST
 from job_board.models import LeadMark
 from job_board.text.unseen_characters import as_seen
 
@@ -37,7 +38,7 @@ async def passed_lately(session: AsyncSession, person_id: int) -> list[PassedOn]
             LeadMark.kind == "passed",
             LeadMark.reason.is_not(None),
         )
-        .order_by(LeadMark.marked_at.desc(), LeadMark.id.desc())
+        .order_by(*LATEST_MARK_FIRST)
         .limit(PASSES_READ)
     )
     return [

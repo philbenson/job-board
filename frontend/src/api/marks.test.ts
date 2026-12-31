@@ -42,6 +42,7 @@ describe('readMarks', () => {
     const marks = [
       markWith({ posting_id: 9, kind: 'passed', reason: 'Too junior.' }),
       markWith({ posting_id: 3, still_open: false, updates: [updateWith(), updateWith({ note: 'x' })] }),
+      markWith({ posting_id: 4, happened_on: '2026-11-02' }),
     ]
     const fetchMock = stubFetch(() => marksAnswer(200, { marks, total: 40 }))
 
@@ -71,7 +72,10 @@ describe('readMarks', () => {
     ['a mark without its posting', listing({ posting_id: undefined })],
     ['a reason that is not text', listing({ reason: 5 })],
     ['a time that is none', listing({ marked_at: 'today' })],
+    ['a mark that does not say whether it has a day', listing({ happened_on: undefined })],
+    ['a mark on a day with a time', listing({ happened_on: '2026-11-02T00:00:00Z' })],
     ['a mark that does not say whether it has a note', listing({ noted: undefined })],
+    ['a mark that does not say whether it has documents', listing({ keeps_documents: undefined })],
     ['a reason to weigh it that is not text', listing({ still_weighing: 1 })],
     ['a fit of the person’s own above the scale', listing({ own_fit: 6 })],
     ['a mark that does not say whether it is still open', listing({ still_open: undefined })],

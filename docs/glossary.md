@@ -42,12 +42,14 @@ This page is for a reader who meets a common word here that seems to mean someth
 | Word | What it means here |
 | --- | --- |
 | Lead | an open posting that still reaches the person and that they have not marked, and that was rated for them or is of a job that they added |
+| Closed job | a job that was a lead until it closed on every board that the person sees it from, or that they added and then closed. They ask for these in place of their leads |
 | Rank | the number out of 100 that the leads are put in order by, unless the person asks for another order. It is made of fit, newness, pay and place, each counting as much as the person's weights say. The web app shows it as "Overall" |
 | Mark | a person's word that they applied to a job, or passed on it. The job then leaves their leads. In the rank, a mark is what each part gives, from 0 to 1, such as the middle mark of a part that the posting does not state |
 | Star | what a person puts on a lead to keep it above the others. It leaves the score as it was |
 | Standing, of a lead | the person's mark and star on its job, as they are now. The web app asks for it when a mark, an undo or a star got no answer, to learn whether it was made, and when another mark had a mark or an undo refused. A pasted link has a state instead, such as open or closed, which `links/link_status.py` works out |
 | Update | a stage that an application reached, such as an interview, with its day and a note if the person wrote one |
-| Note, on a job | what a person keeps beside a job for themselves alone, in the table `job_notes`. Its own text is one part of it. An update has a note too, which is a line about that stage |
+| Note, on a job | what a person keeps beside a job, seen by nobody else, in the table `job_notes`. Its own text is one part of it. An update has a note too, which is a line about that stage |
+| Document, beside a job | a text that the person brought and keeps there, such as a cover letter, in the table `job_documents`. What a model writes about a job is a brief or a tailored resume, and never one of these |
 | Own fit | how well the person finds that a job fits them, from 1 to 5, in their note. The fit is a model's |
 | Still weighing | what a job is while the person's note says why they have not made up their mind about it |
 
