@@ -48,7 +48,7 @@ The settings, and the ones refused, are in [Settings](backend/README.md#settings
 ### Fetcher, from `fetcher/` (Go 1.27.3 or newer)
 
 - `test -z "$(gofmt -l .)"`, `go vet ./...` and `go run honnef.co/go/tools/cmd/staticcheck@2026.2.2 ./...`
-- `go test -race ./...` (needs the database and uv: each package makes its own database)
+- `go test -race ./...` (needs the database and uv: each package makes and migrates its own)
 - `GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -tags lambda.norpc -o bootstrap ./cmd/fetcher-lambda` builds the scheduled function
 - `go run ./cmd/fetcher` asks real job boards. [Its page](fetcher/README.md#running-it-once-by-hand) has the settings
 
@@ -64,8 +64,8 @@ The settings, and the ones refused, are in [Settings](backend/README.md#settings
 - `uvx check-jsonschema==0.40.0 --schemafile https://render.com/schema/render.yaml.json render.yaml` checks the blueprint; the continuous integration runs it only when that file or its workflow changes
 - `python3 -m unittest discover -s tools/tests`
 - `python3 tools/public_check.py --tracked`, `--history` and `--refs`
-- `python3 tools/samples_check.py` finds commands on the pages that no longer match the code. Above a sample, say which folder it starts in, and [mark](tools/README.md#the-check-of-the-samples) one that names nothing of ours
-- `sh tools/install-hooks.sh` makes git run the public check before each commit and push. Whoever owns the clone runs it, once; an agent never does
+- `python3 tools/samples_check.py` finds commands on pages that name what is gone. Above one, say where it starts, and [mark](tools/README.md#the-check-of-the-samples) one that names nothing of ours
+- `sh tools/install-hooks.sh` makes git run the public check before each commit and push. Whoever owns the clone runs it once; an agent never does
 
 ## Code conventions
 
@@ -90,7 +90,7 @@ Read [the rules of a package](docs/changing-the-code.md#before-you-change-a-pack
 - **A tailored resume adds nothing.** Never loosen the check of that to pass one honest line without looking for the made-up line that would pass with it.
 - **The ratings' evaluation** never reaches LangSmith: it turns tracing off around its calls.
 
-Some of the places to change have no test behind them.
+When you add one of these, read its section first: some of its places have no test.
 
 | What you add | Read it before changing anything | What no test notices |
 | --- | --- | --- |

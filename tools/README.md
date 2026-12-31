@@ -117,7 +117,7 @@ Its tests never ask GitHub anything. They put a stand-in in place of `github`, t
 
 ## The check of the samples
 
-The pages give commands to copy, and a page does not change by itself when a file or an option is renamed. `samples_check.py` reads every sample, which is a block of code on a tracked page, and every command inside a line of text. It looks up each name in them that this repository makes: files and folders, modules and their options, npm scripts, settings, Docker's services and arguments, names on AWS and in Terraform, tables and columns, the versions that the workflows use, and the message, the fields or the counts of a printed line. One that is gone fails, with its page and line and where it was looked for.
+The pages give commands to copy, and a page does not change by itself when a file or an option is renamed. `samples_check.py` reads every sample, which is a block of code on a tracked page, and every command inside a line of text. It looks up names in them that this repository makes: files and folders, modules and their options, npm scripts, settings, Docker's services and arguments, names on AWS and in Terraform, the tables, columns and codes in SQL, the versions that the workflows use, and the message, the fields or the counts of a printed line. One that is gone fails, with its page and line and where it was looked for.
 
 From the repository root:
 
@@ -127,11 +127,20 @@ python3 tools/samples_check.py
 
 When you write a sample:
 
-- **Say where it starts**, in words above it, in the same section or in one that holds that section: "from `backend/`", "from this folder", "from the repository root" or "in the same terminal". The nearest of these counts, and a path is looked up from there alone.
-- **Mark one that names nothing of this repository**, or it fails. The mark goes right above the sample, and gives the reason to whoever edits the page next: `<!-- not checked: every name in it is Amazon's -->`. The page as shown on GitHub leaves it out. A mark above a sample in which something can be looked up fails too.
+- **Say where it starts**, in words above it, in the same section or in one that holds that section: "from `backend/`", "from this folder", "from the repository root" or "in the same terminal", which is where the sample before it ended. The nearest of these counts, and a path is looked up from there alone.
+- **Label it** `sh`, `bash`, `shell` or `console` for commands, `sql` for a query, and `text` for printed lines. With no label, it is read as a drawing of folders.
+- **Mark one that names nothing of this repository**, or it fails. The mark goes right above the sample, and gives the reason: `<!-- not checked: every name in it is Amazon's -->`. GitHub does not show it. One above a sample that can be looked up fails too.
+- **Teach the script** a command that is right and fails, or that it does not know, with a test. A setting that another program reads goes in its list `THEIRS`.
 
-It runs no sample. So it cannot tell that a command works, that it prints what the page says, that the steps are in the right order, that an option of another program exists, or that a name from AWS, GitHub, Clerk or Render is right. It does not check what the words around a sample say, and it passes a name that only a comment in the code still holds.
+It runs no sample, so it cannot tell that a command works, prints what the page says, or comes in the right order. Nor does it look at:
 
-It needs only Python 3.9 or newer. It exits 0 when nothing failed, 1 when something did, and 2 when it could not run. The workflow `.github/workflows/samples-check.yml` runs it on every push. On `main` a failure is only noted on the run, which passes all the same: Render deploys a commit once all of its checks have passed, and a wrong page should not hold a deployment back.
+- options of other programs, and names from AWS, GitHub, Clerk or Render;
+- a program that it does not know, and what is given to it;
+- the value of most options, or an option alone in a line of text;
+- words that a log is searched for, values in a printed line, and versions of base images;
+- the words around a sample, and one that is only indented;
+- where a name is found: a comment, or another thing's name, will do.
 
-Its tests write their own pages in a small invented repository, so no change to a real page can fail them.
+It needs only Python 3.9 or newer. It exits 0 when nothing failed, 1 when something did, and 2 when it could not run. The workflow `.github/workflows/samples-check.yml` runs it on every push. On `main` a failure is only noted on the run, which passes all the same, since Render waits for every check and a wrong page should not hold a deployment back.
+
+Its tests write their own pages in a small invented repository, so no change to a real page can fail them. They run in the public check, which does hold a deployment back.
