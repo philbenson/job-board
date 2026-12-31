@@ -133,7 +133,7 @@ A budget is a smoke alarm and not a fuse. AWS works the spending out up to three
 
 ### 3. The rest of bootstrap
 
-Create everything else, and keep a copy of what Terraform knows and of what you told it:
+In the same terminal, create everything else, and keep a copy of what Terraform knows and of what you told it:
 
 ```sh
 terraform apply
@@ -147,7 +147,7 @@ cd ..
 
 `bootstrap` keeps its state in a file on your machine, because the bucket did not exist when it started. Copy both files again after each later change here. [On another machine](#on-another-machine) says how to use the copies.
 
-If `terraform apply` stops because an identity provider for `token.actions.githubusercontent.com` already exists, the account has one from another project. Adopt it with `terraform import aws_iam_openid_connect_provider.github arn:aws:iam::ACCOUNT:oidc-provider/token.actions.githubusercontent.com`, with the account's number for `ACCOUNT`, then run `terraform apply` again. Remember that both projects now share it.
+If `terraform apply` stops because an identity provider for `token.actions.githubusercontent.com` already exists, the account has one from another project. Adopt it, from `infra/bootstrap/`, with `terraform import aws_iam_openid_connect_provider.github arn:aws:iam::ACCOUNT:oidc-provider/token.actions.githubusercontent.com`, with the account's number for `ACCOUNT`, then run `terraform apply` again. Remember that both projects now share it.
 
 ### 4. The two secrets
 

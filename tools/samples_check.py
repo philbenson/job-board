@@ -294,7 +294,7 @@ class Reader:
         for kind, name in re.findall(r"\b(aws_\w+)\.(\w+)", line):
             blocks[f"{kind}.{name}"] = f'resource "{kind}" "{name}"'
         if blocks or (chdir and UNKNOWN not in chdir):
-            folder = self.path(chdir or ".")
+            folder = os.path.dirname(self.path(chdir or ".", "versions.tf"))  # in every root
             for name, block in blocks.items():
                 self.hold(block in text_of(f"{folder}/*.tf"), name, f"the Terraform of {folder}/")
 

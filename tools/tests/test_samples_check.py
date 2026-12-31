@@ -67,6 +67,7 @@ REPOSITORY = {
         "}\n"
         'output "queue_address" {}\n'
     ),
+    "infra/app/versions.tf": "",
     "tools/hooks.sh": "",
     "tools/words.py": 'parser.add_argument("--all")\n',
 }
@@ -220,7 +221,14 @@ KINDS = [
         "infra",
         "terraform -chdir=app init",
         "terraform -chdir=apps init",
-        "apps",
+        "apps/versions.tf",
+    ),
+    (
+        "the folder that Terraform is run in",
+        "infra",
+        "cd app && terraform output -raw queue_address",
+        "terraform output -raw queue_address",
+        "./versions.tf",
     ),
     (
         "a resource",
