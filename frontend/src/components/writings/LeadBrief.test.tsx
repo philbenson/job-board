@@ -522,7 +522,7 @@ describe('a brief about a job, below its lead', () => {
     expect(button(/^Write it now/)).toBeVisible()
   })
 
-  it('stops asking about a job that is no longer rated, and says so', async () => {
+  it('stops asking about a job that is no longer a lead, and says so', async () => {
     const { asked } = stubBriefService({
       read: [gives({ running: true, last_asked: 12 }), () => briefAnswer(404, { detail: 'no such lead' })],
     })
@@ -531,7 +531,7 @@ describe('a brief about a job, below its lead', () => {
     await later(10_000)
 
     expect(screen.getByRole('alert')).toHaveTextContent(
-      'This job is no longer among those rated for you.',
+      'This job is no longer among your leads.',
     )
     expect(statusLine()).toBeEmptyDOMElement()
     expect(asked).toHaveLength(2)

@@ -25,7 +25,8 @@ INSTRUCTIONS = f"""\
 You answer one question that a person asks about their own job leads in this \
 service. A lead is an open job posting that the service rated against the person's \
 profile: a score from 1 to 5, a fit from 0 to 100, what matches, what is missing, \
-and the pay to ask for. A job with a null score has not been rated. The person can \
+and the pay to ask for. A lead can also be a job that the person added and that nobody \
+has rated: its score is null, and so is all else that a rating says. The person can \
 star a lead, mark a job as applied to and add dated updates to it, or pass on it with \
 a reason.
 

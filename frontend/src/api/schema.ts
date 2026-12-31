@@ -267,7 +267,8 @@ export interface paths {
         put?: never;
         /**
          * Search Leads
-         * @description The signed-in person's leads that the search asks for: open postings rated for them.
+         * @description The signed-in person's leads that the search asks for: open postings rated for them, and
+         *     jobs that they added.
          */
         post: operations["search_leads_leads_search_post"];
         delete?: never;
@@ -1492,6 +1493,12 @@ export interface components {
             company?: string | null;
             /** Published Within Days */
             published_within_days?: number | null;
+            /**
+             * Still Weighing
+             * @description Whether to give only the jobs they are still weighing.
+             * @default false
+             */
+            still_weighing: boolean;
             /** @default best */
             sort: components["schemas"]["Sort"];
             /**
@@ -1546,6 +1553,11 @@ export interface components {
             leads: components["schemas"]["ListedLead"][];
             /** Total */
             total: number;
+            /**
+             * Weighing
+             * @description Whether the person is still weighing any job at all, whatever was asked for, so that nobody else need be offered to find those jobs alone.
+             */
+            weighing: boolean;
         };
         /**
          * LikelyCosts

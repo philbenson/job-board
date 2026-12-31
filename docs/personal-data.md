@@ -56,7 +56,7 @@ Each request goes to the company whose key the person saved, Anthropic, OpenAI o
 | A brief | the posting, the profile, and the resume's checked text |
 | A tailored resume | the posting and the resume's checked text |
 
-**The note that a person keeps beside a job goes to no model**, and nobody else sees it.
+**What a person writes in a note beside a job goes to no model**, and nobody else sees it. Two things that follow from it do reach the model that answers a question about their leads. The leads come to it in the order of the list, in which the fit, the pay and the days in the office that they noted [can count](what-it-does.md#the-leads-and-their-order). And it can ask which jobs they are still weighing, though it is not told why.
 
 Only text that the person has checked and saved is sent as their resume; the PDF never is. The service asks OpenAI not to store its requests. What each company does with what it is sent is in that company's own terms, which the service cannot answer for.
 

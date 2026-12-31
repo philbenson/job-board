@@ -12,6 +12,12 @@ const CHANGED_SINCE =
 const CHANGED_BY_THEM =
   'You changed this job after it was rated. The rating was made from what it said before.'
 
+// Said only while the list holds a job that it is true of.
+const BEFORE_RATED = 'A job that you added is listed before it is rated.'
+const WITH_NO_RATING = 'A job with no rating counts as a 3 out of 5, or as the fit that you gave it.'
+const WITH_A_NOTE =
+  'The pay and the office days that you noted beside a job count where no rating gives them.'
+
 const ORDERS: Record<LeadSort, { name: string; note: string }> = {
   best: {
     name: 'best first',
@@ -43,6 +49,8 @@ export function LeadList({
   children: (lead: ListedLead, level: 'h3' | 'h4') => ReactNode
 }) {
   const { name, note } = ORDERS[query.sort]
+  const unrated = leads.some((lead) => lead.score === null)
+  const goesByRatings = query.sort !== 'newest'
   const items = (some: ListedLead[], level: 'h3' | 'h4') =>
     some.map((lead) => (
       <li key={lead.posting_id}>
@@ -57,10 +65,11 @@ export function LeadList({
   return (
     <>
       <p>
-        Each lead was rated against your profile and its posting as they were
-        when the lead was scored. A change to your profile applies to postings
-        rated after it. A posting that is reworded later is not rated again.
-        The posted pay is what the model read in the posting, so check it there.
+        A lead is rated against your profile and its posting as they are when
+        it is scored. A change to your profile applies to postings rated after
+        it. A posting that is reworded later is not rated again. The posted pay
+        is what the model read in the posting, so check it there.
+        {unrated && ` ${BEFORE_RATED}`}
       </p>
       {/* How many are rated in a day is said by `dailyLimit` in
           src/components/modelKey/modelKeyWords.ts, from what the service sends. */}
@@ -71,6 +80,8 @@ export function LeadList({
       <p>
         Starred leads come first. {note}
         {query.by_company && ' Each company stands where its first lead does.'}
+        {goesByRatings && unrated && ` ${WITH_NO_RATING}`}
+        {goesByRatings && leads.some((lead) => lead.noted) && ` ${WITH_A_NOTE}`}
       </p>
       {query.by_company ? (
         <ul aria-label={`Your leads by company, ${name}`}>

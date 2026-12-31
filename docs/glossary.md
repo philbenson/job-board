@@ -41,7 +41,7 @@ This page is for a reader who meets a common word here that seems to mean someth
 
 | Word | What it means here |
 | --- | --- |
-| Lead | an open posting that was rated for the person, that still reaches them, and that they have not marked |
+| Lead | an open posting that still reaches the person and that they have not marked, and that was rated for them or is of a job that they added |
 | Rank | the number out of 100 that the leads are put in order by, unless the person asks for another order. It is made of fit, newness, pay and place, each counting as much as the person's weights say. The web app shows it as "Overall" |
 | Mark | a person's word that they applied to a job, or passed on it. The job then leaves their leads. In the rank, a mark is what each part gives, from 0 to 1, such as the middle mark of a part that the posting does not state |
 | Star | what a person puts on a lead to keep it above the others. It leaves the score as it was |

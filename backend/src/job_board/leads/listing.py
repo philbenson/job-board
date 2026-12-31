@@ -1,8 +1,7 @@
-"""A person's leads: the open postings scored for them, a page at a time.
+"""A person's leads: the open jobs rated for them or added by them, a page at a time.
 
 Invariant: a person sees only what is theirs. Every row of the list comes through
-a score whose ``person_id`` is theirs, and a posting read by its number
-(``lead_now``) through ``theirs_to_act_on``.
+``leads_of``, and a posting read by its number (``lead_now``) through ``theirs_to_act_on``.
 
 Invariant: a job listed on several boards is one lead, and the total counts it
 once. ``job_board.postings.duplicates`` says which of its postings is shown.
@@ -32,7 +31,7 @@ from decimal import Decimal
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
-from sqlalchemy import ColumnElement, Integer, Select, Subquery, and_, cast, func, select
+from sqlalchemy import ColumnElement, Integer, Select, and_, cast, exists, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.job_search.places import FoundPlaces, found_for
@@ -40,7 +39,7 @@ from job_board.leads.listed_writings import has_each_writing
 from job_board.leads.rank import WORKPLACE, PlacesRead, lead_rank, places_read
 from job_board.leads.search_request import LeadSearch, companies_named, conditions, order
 from job_board.leads.weights import weights_of
-from job_board.models import Posting, PostingForm, Score
+from job_board.models import JobNotes, Posting, PostingForm, Score
 from job_board.postings.duplicates import (
     leads_of,
     notes_by_posting,
@@ -150,13 +149,38 @@ class Leads(BaseModel):
 
     leads: list[ListedLead]
     total: int
+    weighing: bool = Field(
+        description=(
+            "Whether the person is still weighing any job at all, whatever was asked for, so that "
+            "nobody else need be offered to find those jobs alone."
+        )
+    )
 
 
-def _described(rank: ColumnElement[Decimal], notes: Subquery) -> Select[*tuple[Any, ...]]:
+# What a list says of the person's note on a job, over a statement ``beside_the_notes``.
+OF_A_NOTE = (
+    JobNotes.own_fit,
+    JobNotes.still_weighing,
+    JobNotes.id.is_not(None).label("noted"),
+)
+
+
+def beside_the_notes(
+    statement: Select[*tuple[Any, ...]], person_id: int
+) -> Select[*tuple[Any, ...]]:
+    """The statement, which is over ``postings``, with the row of ``job_notes`` that answers
+    for each, where the person keeps one.
+    """
+    notes = notes_by_posting(person_id)
+    return statement.outerjoin(notes, notes.c.posting_id == Posting.id).outerjoin(
+        JobNotes, JobNotes.id == notes.c.note_id
+    )
+
+
+def _described(rank: ColumnElement[Decimal], person_id: int) -> Select[*tuple[Any, ...]]:
     """What a ``Lead`` is read from, of postings that the caller joins to their scores.
 
-    A posting that an outer join leaves without one is a lead with no rating. ``notes`` is
-    the person's ``notes_by_posting``.
+    A posting that the join leaves without one is a lead with no rating.
     """
     said = select(
         Posting.id.label("posting_id"),
@@ -169,7 +193,7 @@ def _described(rank: ColumnElement[Decimal], notes: Subquery) -> Select[*tuple[A
         Score.score,
         Score.reason,
         Score.scored_at,
-        notes.c.own_fit,
+        *OF_A_NOTE,
         Score.fit,
         Score.matches,
         Score.gaps,
@@ -179,7 +203,7 @@ def _described(rank: ColumnElement[Decimal], notes: Subquery) -> Select[*tuple[A
         WORKPLACE.label("workplace"),
         cast(func.round(rank), Integer).label("rank"),
     )
-    return said.select_from(Posting).outerjoin(notes, notes.c.posting_id == Posting.id)
+    return beside_the_notes(said.select_from(Posting), person_id)
 
 
 # Over ``postings`` joined to the forms read for them. Null when the form is unknown.
@@ -189,11 +213,6 @@ QUICK_APPLY = PostingForm.quick_apply
 def is_starred(person_id: int) -> ColumnElement[bool]:
     """An expression over ``postings``."""
     return stars_of_job(person_id, Posting.job_key).correlate(Posting).exists()
-
-
-def of_a_note(notes: Subquery) -> tuple[ColumnElement[Any], ColumnElement[bool]]:
-    """What a list says of a job's note beside the own fit, which a kept lead has too."""
-    return notes.c.still_weighing, notes.c.posting_id.is_not(None).label("noted")
 
 
 def _changed_since_rated() -> ColumnElement[bool]:
@@ -232,23 +251,21 @@ def leads_statement(
     rows ``conditions`` reads, with each posting's form where one was read.
     """
     # One statement for the page and the count, so the two always agree. No index orders it: the
-    # sort runs over one person's scored rows, which the unique (person_id, posting_id) index finds.
+    # sort runs over one person's leads, which are found by their ratings and by their own jobs.
     mine = leads_of(person_id)
-    notes = notes_by_posting(person_id)
     starred = is_starred(person_id)
     found = (
-        _described(rank, notes)
+        _described(rank, person_id)
         .add_columns(
             starred.label("starred"),
             QUICK_APPLY.label("quick_apply"),
             *has_each_writing(person_id),
             _changed_since_rated().label("changed_since_rated"),
-            *of_a_note(notes),
             func.count().over().label("total"),
             func.row_number().over(order_by=order(search.sort, starred, rank)).label("standing"),
         )
         .join(mine, mine.c.posting_id == Posting.id)
-        .join(Score, Score.id == mine.c.score_id)
+        .outerjoin(Score, Score.id == mine.c.score_id)
         .outerjoin(PostingForm, PostingForm.posting_id == Posting.id)  # its key: one row at most
         .where(*conditions(search, places, companies, now), *also)
         .subquery()
@@ -329,7 +346,7 @@ async def lead_now(session: AsyncSession, person_id: int, posting_id: int) -> Le
     )
     row = (
         await session.execute(
-            _described(rank, notes_by_posting(person_id))
+            _described(rank, person_id)
             .outerjoin(Score, Score.id == rating_read(Posting, person_id))
             .where(this_one)
         )
@@ -398,6 +415,9 @@ async def leads_found(
         first = search.model_copy(update={"offset": 0})
         row = (await session.execute(statement(first).limit(1))).first() if search.offset else None
         total = row.total if row else 0
+    weighed = exists().where(JobNotes.person_id == person_id, JobNotes.still_weighing.is_not(None))
     return Leads(
-        leads=[ListedLead.model_validate(row, from_attributes=True) for row in found], total=total
+        leads=[ListedLead.model_validate(row, from_attributes=True) for row in found],
+        total=total,
+        weighing=bool(await session.scalar(select(weighed))),
     )

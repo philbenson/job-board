@@ -6,6 +6,10 @@ dropping out, so a posting that says little stays comparable with one that says 
 A job rated 1 ranks 0, whatever its parts would give: 1 is what a deal-breaker or an
 earlier application scores, and no pay or newness makes up for either.
 
+What the person noted beside a job stands in for what its rating does not say, or for the
+whole of one that it lacks: their own fit for the score, and the pay and the office days
+that they looked up for those that the model read. A rating goes first in each.
+
 ``job_board.job_search.places``, which the search uses too, judges whether an office is
 near and whether its company is one the person would move for. It judges by a list of
 cities, each standing for its whole metropolitan area. A suburb or small town the list
@@ -18,7 +22,9 @@ the same job, closed or gone stale since (see ``job_board.postings.duplicates``)
 the newness, the location, the company and the workplace the job board gives are the
 open posting's, and what the model read is the copy's.
 
-Every amount, location and company goes into the statement as a bound value.
+Everything here is over ``postings`` joined to ``scores`` and to ``job_notes``, by joins
+that may leave either out. Every amount, location and company goes into the statement as a
+bound value.
 """
 
 from collections.abc import Iterable
@@ -32,7 +38,7 @@ from sqlalchemy.sql.elements import CollectionAggregate
 
 from job_board.job_search.places import near_an_office, would_move_for
 from job_board.leads.weights import LeadWeights
-from job_board.models import Posting, Score
+from job_board.models import JobNotes, Posting, Score
 from job_board.profiles.sections import DAYS_ON_SITE, Pay, Places
 from job_board.scoring.model import MIN_SCORE
 
@@ -46,7 +52,9 @@ def _mark(value: str) -> Mark:
 RATED_LOWEST = _mark("0")  # a whole rank, not one part's mark
 
 # Fit.
-NOT_RATED = _mark("0.5")  # what a score of 3 gives
+# Of a job that neither the app nor the person has judged. A score rather than a mark, so that the
+# job is exactly level with one that scored 3: a mark of 0.5 would skip the division that rounds.
+MIDDLE_SCORE = 3
 
 # Newness.
 HALVES_EVERY_DAYS = 14
@@ -71,16 +79,22 @@ PLACE_UNKNOWN = _mark("0.5")
 # too, so a lead is ranked by the workplace it shows.
 WORKPLACE: ColumnElement[str | None] = func.coalesce(Posting.workplace, Score.workplace)
 
-
 # The most a posting says it pays, or the least when it names no most.
-TOP_PAY: ColumnElement[int | None] = func.coalesce(Score.posted_pay_high, Score.posted_pay_low)
+STATED_PAY: ColumnElement[int | None] = func.coalesce(Score.posted_pay_high, Score.posted_pay_low)
+
+# The same, or else what the person noted that it pays.
+TOP_PAY: ColumnElement[int | None] = func.coalesce(
+    STATED_PAY, JobNotes.posted_pay_high, JobNotes.posted_pay_low
+)
+
+# From 1 to 5, or null when neither the app nor the person has said.
+SCORE_OR_OWN_FIT: ColumnElement[int | None] = func.coalesce(Score.score, JobNotes.own_fit)
 
 
 def _fit() -> Mark:
     return func.coalesce(
         cast(Score.fit, Numeric) / 100,
-        (cast(Score.score, Numeric) - 1) / 4,
-        NOT_RATED,
+        (cast(func.coalesce(SCORE_OR_OWN_FIT, MIDDLE_SCORE), Numeric) - 1) / 4,
     )
 
 
@@ -147,7 +161,9 @@ def _place(places: PlacesRead | None) -> Mark:
         else_=ELSEWHERE,
     )
     days = func.coalesce(
-        Score.office_days, case((WORKPLACE == "hybrid", HYBRID_DAYS), else_=DAYS_ON_SITE)
+        Score.office_days,
+        JobNotes.office_days,
+        case((WORKPLACE == "hybrid", HYBRID_DAYS), else_=DAYS_ON_SITE),
     )
     stated = func.coalesce(Posting.location.regexp_match(r"\S"), False)
     return case(
@@ -164,10 +180,7 @@ def _place(places: PlacesRead | None) -> Mark:
 def lead_rank(
     weights: LeadWeights, *, pay: Pay | None, places: PlacesRead | None, now: datetime
 ) -> Mark:
-    """From 0 to 100, not rounded, over ``postings`` joined to ``scores``.
-
-    A posting that the join leaves with no rating is ranked too.
-    """
+    """From 0 to 100, not rounded."""
     weighed = (
         weights.fit * _fit()
         + weights.newness * _newness(now)
@@ -176,6 +189,6 @@ def lead_rank(
     )
     # The score, not the fit, so it holds when the model's two numbers disagree.
     return case(
-        (Score.score == MIN_SCORE, RATED_LOWEST),
+        (SCORE_OR_OWN_FIT == MIN_SCORE, RATED_LOWEST),
         else_=weighed * 100 / weights.total,
     )

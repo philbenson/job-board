@@ -22,7 +22,9 @@ async def search_leads(
     person: Annotated[Person, Depends(current_person)],
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> Leads:
-    """The signed-in person's leads that the search asks for: open postings rated for them."""
+    """The signed-in person's leads that the search asks for: open postings rated for them, and
+    jobs that they added.
+    """
     # Gives back the connection that signing in used, since a search may wait for its turn.
     await session.commit()
     turns: SearchTurns = request.app.state.search_turns

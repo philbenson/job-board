@@ -51,7 +51,7 @@ When the job board is deployed, the service hands out the built web app too, fro
 2. Scoring takes the open postings a person has no score for, on the boards the fetcher's settings name and those the person has a link to, and the jobs that they added. Those they asked for, by a link or by adding them, go first. The rest must fit their search, which reads titles and places, and pass their title filters.
 3. A job listed on several boards is taken from one of them. The other copies then read its score.
 4. The model is asked about one posting at a time. Its reply becomes a row in `scores`, and what the reply cost is counted.
-5. The service reads the scores as leads. It works out a rank from how well the job fits, how new it is, its pay and its place, in the database, each time the list is asked for. A change to the weights therefore needs no new score.
+5. The service reads the scores as leads, and beside them the jobs that the person added and that have none yet. It works out a rank from how well the job fits, how new it is, its pay and its place, in the database, each time the list is asked for. A change to the weights therefore needs no new score.
 
 In `backend/src/job_board/`, `postings/duplicates.py` holds the rules for which postings count for a person and for one job on several boards. `title_filters/search_and_checks.py` puts postings to a person's search and title filters, and `scoring/selection.py` asks both when it chooses what to rate.
 

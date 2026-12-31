@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { LeadsBody, ListedLead } from '../../api/leads.ts'
 import type { Mark } from '../../api/marks.ts'
 import { RELOAD } from '../../api/request.ts'
+import { leadsBody } from '../../test/listedLeads.ts'
 import {
   marksAnswer,
   markWith,
@@ -36,11 +37,17 @@ const NOT_REFRESHED = 'Could not refresh your leads.'
 const NONE_TO_SHOW =
   'No leads to show. Leads appear once your model key and at least one target title are saved and your profile has gone half an hour without a change, when scoring next runs. They leave when you say you applied or pass. Only postings that match your titles and places are scored. If no new ones appear, see whether the line on your saved model key, above, says that scoring stopped. If it does not, try a shorter or more common title.'
 const PROFILE_AS_IT_WAS =
-  'Each lead was rated against your profile and its posting as they were when the lead was scored. A change to your profile applies to postings rated after it. A posting that is reworded later is not rated again. The posted pay is what the model read in the posting, so check it there.'
+  'A lead is rated against your profile and its posting as they are when it is scored. A change to your profile applies to postings rated after it. A posting that is reworded later is not rated again. The posted pay is what the model read in the posting, so check it there.'
+const BEFORE_RATED = 'A job that you added is listed before it is rated.'
+const WITH_NO_RATING = 'A job with no rating counts as a 3 out of 5, or as the fit that you gave it.'
+const WITH_A_NOTE =
+  'The pay and the office days that you noted beside a job count where no rating gives them.'
 const NEWER_FIRST =
   'Newer postings are rated first; older ones follow on later runs while there is room.'
 const ORDERED_BY =
   'Starred leads come first. The order follows your weights, and the pay and places in your profile, as they were when this list last loaded.'
+const NEWEST_COME_FIRST =
+  'Starred leads come first. The order goes by the date each posting gives. Those that give none come last.'
 
 const PLATFORM_LEAD = {
   posting_id: 7,
@@ -111,7 +118,7 @@ function answer(status: number, body: LeadsBody | { detail: string }): Promise<R
 }
 
 function leads(...shown: ListedLead[]): Promise<Response> {
-  return answer(200, { leads: shown, total: shown.length })
+  return answer(200, leadsBody(shown))
 }
 
 // A reply the test sends when it chooses.
@@ -328,6 +335,48 @@ describe('LeadsPanel', () => {
     expect(lead.getByText('Hybrid')).toBeInTheDocument()
     expect(lead.queryByText(/^(Score|Fit|Your fit|Rated)/)).not.toBeInTheDocument()
     expect((item as HTMLElement).querySelector('p:empty')).toBeNull()
+  })
+
+  it('says where a job with no rating stands, only while the list has one and its place rests on it', async () => {
+    const unrated = { ...PLATFORM_LEAD, ...NO_RATING }
+    service(
+      () => leads(STAFF_ENGINEER),
+      () => leads(STAFF_ENGINEER, unrated),
+      () => leads(STAFF_ENGINEER, unrated),
+    )
+    const user = userEvent.setup()
+    render(<LeadsPanel />)
+    await shownLeads()
+    expect(screen.getByText(PROFILE_AS_IT_WAS)).toBeInTheDocument()
+    expect(screen.getByText(ORDERED_BY)).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Find leads' }))
+    await screen.findAllByText('This job has no rating.')
+
+    expect(screen.getByText(`${PROFILE_AS_IT_WAS} ${BEFORE_RATED}`)).toBeInTheDocument()
+    expect(screen.getByText(`${ORDERED_BY} ${WITH_NO_RATING}`)).toBeInTheDocument()
+
+    await user.selectOptions(screen.getByLabelText('Order'), 'Newest first')
+    await user.click(screen.getByRole('button', { name: 'Find leads' }))
+
+    expect(await screen.findByText(NEWEST_COME_FIRST)).toBeInTheDocument()
+    expect(screen.getByText(`${PROFILE_AS_IT_WAS} ${BEFORE_RATED}`)).toBeInTheDocument()
+  })
+
+  it('says that what the person noted counts in the order, only while a job on the list has a note and the order reads it', async () => {
+    service(
+      () => leads(PLATFORM_LEAD, { ...STAFF_ENGINEER, noted: true }),
+      () => leads(PLATFORM_LEAD, { ...STAFF_ENGINEER, noted: true }),
+    )
+    const user = userEvent.setup()
+    render(<LeadsPanel />)
+    await shownLeads()
+    expect(screen.getByText(`${ORDERED_BY} ${WITH_A_NOTE}`)).toBeInTheDocument()
+
+    await user.selectOptions(screen.getByLabelText('Order'), 'Newest first')
+    await user.click(screen.getByRole('button', { name: 'Find leads' }))
+
+    expect(await screen.findByText(NEWEST_COME_FIRST)).toBeInTheDocument()
   })
 
   it('shows the fit the person gave a job as theirs, whether it has a rating or not', async () => {
@@ -551,7 +600,7 @@ describe('LeadsPanel', () => {
 
   it('says how many of all the leads it shows', async () => {
     service(() =>
-      answer(200, { leads: [PLATFORM_LEAD, STAFF_ENGINEER], total: 1400 }),
+      answer(200, leadsBody([PLATFORM_LEAD, STAFF_ENGINEER], { total: 1400 })),
     )
 
     render(<LeadsPanel />)

@@ -8,15 +8,17 @@ describe('what a search looked for', () => {
     ['', { sort: 'newest', by_company: true }], // an order leaves nothing out
     ['company “Harbour”', { company: 'Harbour' }],
     ['workplace on site', { workplaces: ['on-site'] }],
+    ['still being weighed', { still_weighing: true }],
     ['published in the last 30 days', { published_within_days: 30 }],
     ['published in the last 5 days', { published_within_days: 5 }], // no choice of the form
     [
-      'company “Harbour”, place “Boston, MA”, workplace remote or hybrid, published in the last week',
+      'company “Harbour”, place “Boston, MA”, workplace remote or hybrid, published in the last week, still being weighed',
       {
         company: 'Harbour',
         place: 'Boston, MA',
         workplaces: ['remote', 'hybrid'],
         published_within_days: 7,
+        still_weighing: true,
       },
     ],
   ])('says %j', (said, asked) => {

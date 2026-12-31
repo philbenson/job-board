@@ -37,7 +37,7 @@ from job_board.leads.listing import (
     lead_now,
     leads_found,
 )
-from job_board.leads.rank import TOP_PAY
+from job_board.leads.rank import STATED_PAY
 from job_board.leads.search_request import LeadFilters, LeadSearch
 from job_board.marks.reading import Mark, marks_of
 from job_board.model_runs.tool_calls import NO_SUCH_TOOL, call_id, input_schema, problems, refused
@@ -193,11 +193,11 @@ async def _find_leads(session: AsyncSession, person_id: int, asked: FindLeads) -
     whole: dict[str, Any] = {}
     paid = also
     if asked.pay_at_least is not None:
-        paid = [*also, asked.pay_at_least <= TOP_PAY]
+        paid = [*also, asked.pay_at_least <= STATED_PAY]
         # These may pay as much and do not say, so the person should hear that they are there.
         # From the first on, since past the last of them the total takes a second query.
         first = search.model_copy(update={"offset": 0})
-        silent = [*also, TOP_PAY.is_(None)]
+        silent = [*also, STATED_PAY.is_(None)]
         whole["state_no_pay"] = (
             await leads_found(session, person_id, first, also=silent, limit=1)
         ).total
@@ -275,10 +275,10 @@ class _Tool:
 _TOOLS = (
     _Tool(
         "find_leads",
-        "Find the person's leads: open postings rated for them that they have not applied to or "
-        f"passed on, up to {MOST_LISTED} at a time, starred ones first. Every filter given must "
-        "hold, and none gives them all. The answer has the total, and offset gives the ones "
-        "after the first.",
+        "Find the person's leads: open postings rated for them, and jobs that they added, which "
+        "they have not applied to or passed on. It gives up to "
+        f"{MOST_LISTED} at a time, starred ones first. Every filter given must hold, and none "
+        "gives them all. The answer has the total, and offset gives the ones after the first.",
         FindLeads,
         _find_leads,
     ),

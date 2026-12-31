@@ -39,11 +39,13 @@ export const EVERY_LEAD: LeadQuery = {
   place: null,
   workplaces: [],
   published_within_days: null,
+  still_weighing: false,
   sort: 'best',
   by_company: false,
 }
 
-export type LeadsPage = { items: ListedLead[]; total: number }
+/** `weighing` is whether the person is still weighing any job, on this page or not. */
+export type LeadsPage = { items: ListedLead[]; total: number; weighing: boolean }
 
 /**
  * For a page of the leads and for one of the marks, which are asked for at the same
@@ -118,11 +120,13 @@ function pageIn(body: unknown): LeadsPage | null {
   const fields = fieldsOf<LeadsBody>(body)
   const leads = fields?.leads
   const total = fields?.total
+  const weighing = fields?.weighing
   return Array.isArray(leads) &&
     leads.every(isListedLead) &&
     Number.isInteger(total) &&
-    (total as number) >= leads.length
-    ? { items: leads, total: total as number }
+    (total as number) >= leads.length &&
+    typeof weighing === 'boolean'
+    ? { items: leads, total: total as number, weighing }
     : null
 }
 

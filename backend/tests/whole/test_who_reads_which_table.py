@@ -57,7 +57,10 @@ OWNERS: Owners = {
 READERS: Readers = {
     "deletion": (["PastedLink", "Person"], "the person goes, and the boards they linked are kept"),
     "evaluation": (["InterviewRow", "Person"], "it makes up a person, in a database of its own"),
-    "leads": (["Posting", "PostingForm", "Score"], "a lead is a posting with its score"),
+    "leads": (
+        ["JobNotes", "Posting", "PostingForm", "Score"],
+        "a lead is a posting with its score, and with what the person keeps beside it",
+    ),
     "links": (["LeadMark", "Posting", "Score"], "a pasted link is shown with what became of it"),
     "marks": (
         ["Posting"],

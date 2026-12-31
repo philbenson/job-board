@@ -1008,7 +1008,7 @@
     "/leads/search": {
       "post": {
         "summary": "Search Leads",
-        "description": "The signed-in person's leads that the search asks for: open postings rated for them.",
+        "description": "The signed-in person's leads that the search asks for: open postings rated for them, and\njobs that they added.",
         "operationId": "search_leads_leads_search_post",
         "requestBody": {
           "content": {
@@ -5434,6 +5434,12 @@
             ],
             "title": "Published Within Days"
           },
+          "still_weighing": {
+            "type": "boolean",
+            "title": "Still Weighing",
+            "description": "Whether to give only the jobs they are still weighing.",
+            "default": false
+          },
           "sort": {
             "$ref": "#/components/schemas/Sort",
             "default": "best"
@@ -5521,12 +5527,18 @@
           "total": {
             "type": "integer",
             "title": "Total"
+          },
+          "weighing": {
+            "type": "boolean",
+            "title": "Weighing",
+            "description": "Whether the person is still weighing any job at all, whatever was asked for, so that nobody else need be offered to find those jobs alone."
           }
         },
         "type": "object",
         "required": [
           "leads",
-          "total"
+          "total",
+          "weighing"
         ],
         "title": "Leads",
         "description": "A page of the leads asked for, the starred ones first, and how many there are in all."

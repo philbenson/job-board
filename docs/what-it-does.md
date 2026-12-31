@@ -142,7 +142,7 @@ A rating, like the answer to a question, reads the beginning and the end of a ve
 
 ## The leads and their order
 
-A lead is an open posting that was scored for the person and that they have not marked, on a board whose jobs [can reach them](#links) or added by them. The list shows each with its score, its fit, its overall number out of 100, the reason, the matches and gaps, the posted pay, what to ask for, and a link to the posting. If the person keeps [a note](#notes-on-jobs) on the job, the lead shows their own fit, why they are still weighing it, and the rest once they open it. A job from Jobicy also names Jobicy, with a link to it there.
+A lead is an open posting that was scored for the person and that they have not marked, on a board whose jobs [can reach them](#links) or added by them. [A job that they added](#jobs-that-a-person-adds) is a lead before it is scored too, and says that it has no rating. The list shows each with its score, its fit, its overall number out of 100, the reason, the matches and gaps, the posted pay, what to ask for, and a link to the posting. If the person keeps [a note](#notes-on-jobs) on the job, the lead shows their own fit, why they are still weighing it, and the rest once they open it. A job from Jobicy also names Jobicy, with a link to it there.
 
 **The order.** The overall number adds four parts, and the person sets how much each counts, from 0 to 100:
 
@@ -157,7 +157,9 @@ Near a city means in its area, by the same list of cities that the search uses. 
 
 A part that a posting does not state gets a middle mark, so a posting that says little can still be compared. A job rated 1 comes last, since 1 is what a deal-breaker scores. Changing the weights, the pay or the places puts the list in another order and asks no model.
 
-**Finding leads.** A person can ask for a company, a place, one or more kinds of workplace, and how lately a job was published. They can put the newest or the highest paid first, and keep each company's leads together. A posting that gives no date or no workplace is left out when one is asked for. One that gives no date or no pay goes last when the order goes by it, unless it is starred.
+**What a person [noted beside a job](#notes-on-jobs) counts where no rating says it.** Their own fit, from 1 to 5, then stands for the score, so a 1 puts the job last. The pay and the days in the office that they noted stand for those of the posting. A job with neither a score nor a fit of theirs counts as a 3. Once the job is rated, what the rating says goes first. The list goes on showing their fit, and shows the pay that they noted only in the note.
+
+**Finding leads.** A person can ask for a company, a place, one or more kinds of workplace, how lately a job was published, and only the jobs that they are still weighing, which the page offers while there is one. They can put the newest or the highest paid first, and keep each company's leads together. A posting that gives no date or no workplace is left out when one is asked for, and so is a job that the person added without one. One that gives no date or no pay goes last when the order goes by it, unless it is starred.
 
 **Quick to apply to.** A lead has this tag when its application form asks for at most one written answer, and that one a short one. Greenhouse alone publishes its forms, so no other job has the tag. An employer that takes applications on its own site may ask for more than the form shows.
 
@@ -207,19 +209,20 @@ These are refused, and the page says why:
 A person can add a job that no board here lists, such as one that a recruiter wrote to them about. Nobody else ever sees it. **The web app has no form for this yet**: the requests under `/own-jobs` do it, which [the description of the routes](../backend/openapi.json) lists.
 
 - A title and a company are all that it needs. It may also have a place, the kind of workplace, a web address, the text of the posting, the pay in the posting's own words, and the days it was found, published and closed.
+- It is among their leads at once, whatever they search for, and [stands there](#the-leads-and-their-order) by their own fit until it is rated.
 - It is rated once it has a text, with the jobs whose links the person pasted and under the same daily limit. Without a text it has no rating, no brief and no tailored resume.
 - A second job with the same company, title and place is refused, and the answer names the first. The three are compared as they are [between boards](#scoring).
 - What the person has on the job stays on it when they correct it, whatever its new words are. A job that was rated is not rated again: the lead says that it was changed since.
 - They close it with the day it closed. It then leaves the leads, as a posting does that is gone from its board, and comes back if they open it again.
 - Removing it takes all that is on it: the rating, the star, the mark with its updates, the note, the brief and the tailored resume. The service refuses to take more updates than the person was told of. What they have on a board's posting of the job stays.
 
-**When a board lists the job too**, the two are one lead, and the board's posting is the one shown. A rating, a mark, a star, a note or a writing on either counts for both. That holds if the board's jobs [reach the person](#links) and the posting was open on the day they found the job, or later.
+**When a board lists the job too**, the two are one lead, and the board's posting is the one shown. A rating, a mark, a star, a note or a writing on either counts for both. That holds if the board's jobs [reach the person](#links) and the posting was open on the day they found the job, or later. The board's posting stays a lead when they close their own. Where the board lists the job twice, the newer posting alone is shown until they are rated.
 
 **Only the words tie the two.** If the board writes the company, the title or the place in another way, names a place where the person gave none, or rewords its posting later, they are two jobs. One that the person applied to can then come up as new, and be rated again. Correcting the job to the board's words makes them one.
 
 ## Notes on jobs
 
-A person can keep a note beside any job that they may act on. Nobody else sees it, and it is given to no model. **The web app shows a note and has no form for one yet**: `PUT /leads/{posting_id}/note` writes it, as [the description of the routes](../backend/openapi.json) says.
+A person can keep a note beside any job that they may act on. Nobody else sees it, and no model is told what it says. **The web app shows a note and has no form for one yet**: `PUT /leads/{posting_id}/note` writes it, as [the description of the routes](../backend/openapi.json) says.
 
 - Each part of it may be left empty: what they wrote, how well the job fits them from 1 to 5, why they are still weighing it, what they mean to ask for and what they asked, the pay they know of, the days in the office, whether it means moving, the agency, the technologies, how its people rate the workplace, what the application form asks, and links to other pages.
 - A note is written whole. The last one to be saved replaces the one before, and an empty one removes it.
@@ -227,7 +230,7 @@ A person can keep a note beside any job that they may act on. Nobody else sees i
 - The leads and the applications show the person's own fit and why they are still weighing the job. The rest is read when they open the note.
 - An address in it is a link for the person alone, and the service never opens it.
 
-What a person writes here changes no score and no order.
+What a person writes here changes no score. Their own fit, the pay and the days in the office can move a job [in the order of the leads](#the-leads-and-their-order).
 
 ## Questions about leads
 

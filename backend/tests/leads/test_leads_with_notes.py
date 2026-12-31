@@ -105,4 +105,4 @@ async def test_a_page_asks_for_the_notes_once_and_not_once_a_job(planted: Plante
         with statements_sent(holding="job_notes") as statements:
             assert len(await leads(client, reader)) == 2
             assert len(await applied(client, reader)) == 2
-    assert len(statements) == 2
+    assert len(statements) == 3  # the leads, whether any job is being weighed, and the marks

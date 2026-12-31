@@ -8,10 +8,9 @@ from sqlalchemy import RowMapping, Select, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.leads.listed_writings import has_each_writing
-from job_board.leads.listing import Lead, of_a_note
+from job_board.leads.listing import OF_A_NOTE, Lead, beside_the_notes
 from job_board.marks.updates import Update, updates_on
 from job_board.models import LeadMark, Posting
-from job_board.postings.duplicates import notes_by_posting
 from job_board.table_codes import MarkKind
 
 
@@ -75,17 +74,12 @@ def _answer(mark: LeadMark, updates: list[Update], today: RowMapping) -> Mark:
 
 def _of_today(person_id: int) -> Select[*tuple[Any, ...]]:
     """What no kept lead says of a posting."""
-    notes = notes_by_posting(person_id)
-    return (
-        select(
-            Posting.closed_at.is_(None).label("still_open"),
-            *has_each_writing(person_id),
-            notes.c.own_fit,
-            *of_a_note(notes),
-        )
-        .select_from(Posting)
-        .outerjoin(notes, notes.c.posting_id == Posting.id)
+    today = select(
+        Posting.closed_at.is_(None).label("still_open"),
+        *has_each_writing(person_id),
+        *OF_A_NOTE,
     )
+    return beside_the_notes(today.select_from(Posting), person_id)
 
 
 async def as_marks_has_it(session: AsyncSession, mark: LeadMark) -> Mark | None:

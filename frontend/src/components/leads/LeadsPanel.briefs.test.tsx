@@ -7,7 +7,7 @@ import {
   stubBriefService,
   writtenBriefWith,
 } from '../../test/briefAnswers.ts'
-import { listedLeadWith } from '../../test/listedLeads.ts'
+import { leadsBody, listedLeadWith } from '../../test/listedLeads.ts'
 import { marksAnswer, markWith, undoneAnswer } from '../../test/markAnswers.ts'
 import { LeadsPanel } from './LeadsPanel.tsx'
 
@@ -47,7 +47,7 @@ async function mount(leads: ListedLead[], end = written) {
       if (init?.method === 'DELETE') {
         return undoneAnswer()
       }
-      return arrived.then(() => Response.json({ leads: kept, total: kept.length }))
+      return arrived.then(() => Response.json(leadsBody(kept)))
     },
   })
   const onWritingEnded = vi.fn<() => void>()
