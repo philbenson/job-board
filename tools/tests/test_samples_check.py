@@ -33,7 +33,7 @@ REPOSITORY = {
     "backend/src/job_board/scoring/command.py": (
         'parser.add_argument("--person")\n'
         'parser.add_argument("again")\n'
-        'print("person %d: %d rated, %s", number, rated, "finished")\n'
+        'print("person %d: %d rated, %s", number, scored, "finished")\n'
     ),
     "backend/src/job_board/models.py": (
         "class Person(Base):\n"

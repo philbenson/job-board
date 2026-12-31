@@ -117,7 +117,7 @@ Its tests never ask GitHub anything. They put a stand-in in place of `github`, t
 
 ## The check of the samples
 
-The pages give commands to copy, and a page does not change by itself when a file or an option is renamed. `samples_check.py` reads every sample, which is a block of code on a tracked page, and every command inside a line of text. It looks up each name in them that this repository makes: files and folders, modules and their options, npm scripts, settings, Docker's services and arguments, names on AWS and in Terraform, tables and columns, the versions that the workflows use, and what a printed line says. One that is gone fails, with its page and line and where it was looked for.
+The pages give commands to copy, and a page does not change by itself when a file or an option is renamed. `samples_check.py` reads every sample, which is a block of code on a tracked page, and every command inside a line of text. It looks up each name in them that this repository makes: files and folders, modules and their options, npm scripts, settings, Docker's services and arguments, names on AWS and in Terraform, tables and columns, the versions that the workflows use, and the message, the fields or the counts of a printed line. One that is gone fails, with its page and line and where it was looked for.
 
 From the repository root:
 

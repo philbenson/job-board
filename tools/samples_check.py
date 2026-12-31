@@ -299,7 +299,7 @@ class Reader:
                 self.hold(block in text_of(f"{folder}/*.tf"), name, f"the Terraform of {folder}/")
 
     def printed(self, text: str) -> None:
-        """A log line of the fetcher, or a line that a module of the backend prints."""
+        """A log line of the fetcher, or the counts that a module of the backend prints."""
         code = [path for path in tracked() if re.search(r"(?<!_test)\.go$", path)]
         for message, fields in re.findall(r'msg="([^"]*)"(.*)', text):
             source = next((path for path in code if f'"{message}"' in text_of(path)), "")
@@ -307,8 +307,8 @@ class Reader:
             for name in re.findall(r"(\w+)=", fields) if source else ():
                 self.hold(f'"{name}"' in text_of(source), name, source)
         for module, said in re.findall(r"(job_board[\w.]+): (.*)", text):
-            for word in dict.fromkeys(re.findall(r"[a-z]{3,}", said)):
-                self.hold(re.search(rf"\b{word}\b", self.module(module)), word, module)
+            for name in re.findall(r"\d+ ([a-z ]+)", said):  # as in "25 rated"
+                self.hold(re.search(rf"(?:%d|\}}) {name}\b", self.module(module)), name, module)
 
     def drawing(self, text: str) -> None:
         for name in re.findall(r"(?<![\w/])[\w.-]+/(?![\w/])", text):
