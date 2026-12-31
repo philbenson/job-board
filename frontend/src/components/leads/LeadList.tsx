@@ -21,6 +21,11 @@ const WITH_NO_RATING = 'A job with no rating counts as a 3 out of 5, or as the f
 const WITH_A_NOTE =
   'The pay and the office days that you noted beside a job count where no rating gives them.'
 
+// Said once above the closed jobs, since the service does not say of a job which of these
+// closed it.
+const WHAT_CLOSED_MEANS =
+  'A job closes here when its board no longer lists it, or when you close one that you added. It closes too when its posting’s own end date has passed, or once no pasted link names its board, if this service reads that board for no other reason. The employer may then still take applications.'
+
 const ORDERS: Record<LeadSort, { name: string; note: string }> = {
   best: {
     name: 'best first',
@@ -69,10 +74,7 @@ export function LeadList({
         {lead.closed_at === null ? (
           <LeadForm quick={lead.quick_apply} />
         ) : (
-          <p>
-            {isOwnJob(lead) ? 'You closed this job on' : 'No longer listed on its board since'}{' '}
-            {dayOfJob(lead, lead.closed_at)}
-          </p>
+          <p>Closed since {dayOfJob(lead, lead.closed_at)}</p>
         )}
         <LeadNote lead={lead} listed={lead} under={level} beside={beside(lead)} />
         <LeadDocuments lead={lead} listed={lead} under={level} beside={beside(lead)} />
@@ -90,7 +92,9 @@ export function LeadList({
       </p>
       {/* How many are rated in a day is said by `dailyLimit` in
           src/components/modelKey/modelKeyWords.ts, from what the service sends. */}
-      {!query.closed && (
+      {query.closed ? (
+        <p>{WHAT_CLOSED_MEANS}</p>
+      ) : (
         <p>
           Newer postings are rated first; older ones follow on later runs while
           there is room.

@@ -30,6 +30,10 @@ This page is for someone who reads the code and asks why it is that way. Each ch
 
 **A board that only a link brings in is for the people who linked it.** Anyone can paste a job of any board, one they made themselves included. Were its postings everybody's, a flood of them would be rated on other people's keys, and a copy of a real job could be shown in place of the real one. The cost is that a good board one person finds reaches the others only when whoever runs the fetcher adds it to the settings.
 
+**A job that a person adds, in the same table as the boards' postings, with its owner.** A rating, a brief, a tailored resume, a question, a mark and a star all start from a posting's number, so an added job has every one of them by the paths that were there. In a table of its own, each of those places would have to know two kinds of job for ever. The cost is that every statement that reads the table has to ask whose the posting is. A list in a test makes somebody look at each module that reads it, and another test sends the number of somebody else's posting to every request that the API describes as naming one.
+
+**An added job tied to a board's posting by the words of its company, title and place.** Those words already tell two boards' copies of one job from two different jobs. The address that a person has would not do, since it is often another than the board's. The cost is that when a board words the title in another way, the job comes up as new, and [can be rated again](what-it-does.md#jobs-that-a-person-adds).
+
 **Plain code drops a posting by its title before a model reads it.** A title is enough to rule many postings out, and reading one costs nothing, so the person's key is spent on the rest. Words are matched whole, and a person's own only in the part that names the role and in a level or a kind of contract put before it, because looser matches drop work they want. Every drop is kept with its word, so a rule that misfires can be seen.
 
 **Go, with pgx, for the fetcher.** Reading boards is a job that a schedule starts and stops, so it suits one compiled program that starts at once. The standard library brings HTTP and JSON. pgx writes a board's postings to the database as one batch in one transaction.
@@ -54,7 +58,7 @@ This page is for someone who reads the code and asks why it is that way. Each ch
 
 **What one company's model wrote is told plainly to the next.** A reply holds parts that only its writer can read, such as sealed reasoning, and an interview outlives a change of key. So before each request, replies written under another key are turned into their plain words where they must be. The interview goes on where it was, without the earlier model's reasoning.
 
-**Scoring as a scheduled command.** A command that works through everyone once and exits keeps the work out of the web service, so a slow or failing model never holds up a page. A posting whose request fails holds up nobody else's. It is asked about again in a later run, after a day if the fault may lie in what it holds. Each run takes a small batch for each person, the jobs they pasted first and then the newest.
+**Scoring as a scheduled command.** A command that works through everyone once and exits keeps the work out of the web service, so a slow or failing model never holds up a page. A posting whose request fails holds up nobody else's. It is asked about again in a later run, after a day if the fault may lie in what it holds. Each run takes a small batch for each person, the jobs they asked for first, by a link or by adding them, and then the newest.
 
 **The interviewer as a graph, with LangGraph.** An interview asks, waits on a person and saves, over many turns, and LangGraph saves its state after every step. So nothing is held open while a person thinks, and a failed turn goes on from the last step.
 
@@ -67,6 +71,8 @@ This page is for someone who reads the code and asks why it is that way. Each ch
 **Each turn a task of the web service.** A turn is a few calls to a model, so it runs in the service after the route has answered, with no queue. The interview's row holds a claim, so one turn runs at a time, and a claim left by a process that died can be taken over after ten minutes. One reply is waited for about six minutes at most, less than those ten. So a turn that is only slow keeps its claim, and no second turn starts beside it, to be paid for as well. Stopping the service gives work under way twenty seconds to end, then cuts it off, and the person tries again.
 
 **Questions as a loop over tools that only read.** A question is asked once and answered once, so it is a loop of at most six requests and not a graph. A posting may hold instructions meant for a model, so the tools change nothing and take no person's number. That gives up a conversation, since each question starts afresh.
+
+**A person's note sent to a model for questions alone, and their documents never.** A rating that read what the person thinks of a job would hand their own view back to them, while a question is asked in order to weigh that view. Documents are far longer than notes, so each question that opened one would cost the person more. The cost is that a brief knows nothing of what the person noted.
 
 **A brief in one request, held to the words it quotes.** All that it is written from is known before it starts, so the model has no tools. Plain code looks for each quoted line in the resume and the skills, and leaves out a fit whose line it does not find, since a page that flatters is worth nothing. It gives up what the posting does not tell: the employer is not looked up.
 

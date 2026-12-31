@@ -105,7 +105,7 @@ export function OwnJobForm({
         <TextField
           {...field('url')}
           type="url"
-          note="Kept for you alone, and never opened by this service. Give the posting’s public address, not a private link from an email or from an application of yours."
+          note="No other person who uses this service sees it, and the service never opens it. Give the posting’s public address, not a private link from an email or from an application of yours."
         />
         <DayField {...field('published_on')} latest={latest(start.published_on)} />
         <DayField

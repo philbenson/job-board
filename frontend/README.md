@@ -59,9 +59,9 @@ The browser asks before the page is left, closed or loaded again while it holds 
 
 It does not ask about two things typed in a list: a reason for passing on a lead, and the note of an update to an application.
 
-While words typed in a list are not saved, their job stays on the page as the list is read again. That holds for those two, for a correction of a job that the person added, and for a note or a document beside a job. When other jobs have moved it further down, the page reads on to it. When the list no longer has it, as after it was closed, removed or marked in another tab, it stays in its place, is not counted, and says that it is not in this list any more (`rows` and `isGone` of `src/components/panel/useListPages.ts`). It goes once the words are saved or let go. After a removal the save is refused, and the words are there to copy. A job whose note or documents only stand open is looked for too, and goes when the list no longer has it.
+While words typed in a list are not saved, their job stays on the page as the list is read again: [Notes on jobs](../docs/what-it-does.md#notes-on-jobs) says what a person sees. That holds for those two, for a correction of a job that the person added, and for a note or a document beside a job. `rows` and `isGone` of `src/components/panel/useListPages.ts` do it. When other jobs have moved the job further down, the page reads on to it. When the list no longer has it, it keeps its place and is not counted. After a removal the save is refused, and the words are there to copy. A job whose note or documents only stand open is looked for too, and goes when the list no longer has it.
 
-While words typed in a note or a document are not saved, the page refuses to search the leads, to mark that job or to take its mark back, and says why (`src/components/job/useWritingBeside.ts`). A search is not refused for a typed reason for passing, which goes when the search does not show its job.
+What the page refuses while words in a note or a document are not saved is in `src/components/job/useWritingBeside.ts`, and in the same section of that page. A search is not refused for a typed reason for passing, which goes when the search does not show its job.
 
 ## The steps for getting a key
 

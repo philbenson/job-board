@@ -13,21 +13,23 @@ Everything in this table is in the database. What the service holds elsewhere, s
 | The resume | its text, when the person checked it, whether they corrected or typed any of it, and the size of the PDF it was read from and when that was uploaded; not the PDF, nor its name | until they replace or remove it, though [copies of it stay](#copies-of-the-resumes-text) |
 | The profile | what they or the interviewer saved | until they change it |
 | The interview | the whole conversation, with the text of the resume, the profile and the passed jobs it was given | until they delete the interview |
-| Scores | each rating with its reasons, and each posting their title filters dropped, with the word that did it | until they delete their data, or for a drop, until the filters let the posting back |
+| Scores | each rating with its reasons, and each posting their title filters dropped, with the word that did it | until they delete their data, or remove the job if they added it. A drop stays until the filters let the posting back |
 | Requests for a score that brought none and may have been billed | which posting, why and when | until the first run of scoring for them once it is a day old |
-| Marks, updates and stars | the lead as it stood, their reason for passing, the day they applied or passed if they gave one, their updates with their notes, their stars, and when each of these was made, though no page shows when a star was | until they take it back |
+| Marks, updates and stars | the lead as it stood, with their own fit if they had given one, their reason for passing, the day they applied or passed if they gave one, their updates with their notes, their stars, and when each of these was made, though no page shows when a star was | until they take it back, or remove the job if they added it |
 | Notes on jobs | what the person wrote beside a job: their note and their own fit, why they are still weighing it, what they mean to ask for or asked, what they know of its pay, its days in the office, whether it means moving, the agency it came through and the technologies it names, how its people rate the workplace, what its application form asks, and the addresses of other pages about it | until they empty the note, or remove the job if they added it |
 | Documents beside jobs | those that the person brought, such as a cover letter: the kind, the title and the text of each, and a few words about it and the day it was written, where they gave them | until they remove it, or remove the job if they added it |
 | Order and filter words | how much each part of the order weighs, and the words they filter titles by | until they change them |
 | Links | the site the job is on, the employer's board there and the job; never the address they pasted | until they delete their data, a removed link too |
-| Jobs that they added | what they gave of each: title, company, place, kind of workplace, web address, text, pay, and the days it was found, published and closed | until they remove the job, with all that they have on it |
+| Jobs that they added | what they gave of each: title, company, place, kind of workplace, web address, text, pay, and the days it was found, published and closed | until they remove the job, with all that they have on it. The last question's answer, and an interview that read why they passed on it, can still name it |
 | Questions | the last question with its answer; of an earlier one, when it was asked and how it ended | until the next question; the rest goes when they next ask, once it is a day old |
-| Briefs and tailored resumes | the last of each for each job, a brief with the words it quotes from the resume, and a tailored resume with every line of the resume it was made from; of every other one they asked for, which job it was about, when they asked and how it ended | until they throw it away or have the next one about that job written; the rest goes when they next ask for one of its kind, once it is a day old |
+| Briefs and tailored resumes | the last of each for each job, a brief with the words it quotes from the resume, and a tailored resume with every line of the resume it was made from; of every other one they asked for, which job it was about, when they asked and how it ended | until they throw it away, have the next one about that job written, or remove the job if they added it; the rest goes when they next ask for one of its kind, once it is a day old |
 | Usage | how many requests and tokens a day, by purpose and model; not which posting, nor what was said | until they delete their data |
 
 **The resume's file is read once, as it is uploaded, and is not kept.** The service holds it in memory until its text is read, and writes it nowhere.
 
 **The model key is sealed** with AES-256-GCM, under a key that only the service's settings hold. The seal is bound to the person and the company, so a sealed key copied to another person's row does not open. Someone with the database alone cannot read a key; someone with the database and the service's settings can.
+
+**Nothing else is sealed.** Whoever runs the service can read all of it in the database, and has the settings that open the model key too. Whoever holds a copy of the database can read all but the key. No other person who uses the service is shown any of it.
 
 The postings that the fetcher reads, their application forms, the boards its settings name and its record of its runs are shared by everyone, and say nothing of any person. A job that a person added stands in the same table as those postings, with their number, and goes with them.
 
@@ -53,13 +55,13 @@ Each request goes to the company whose key the person saved, Anthropic, OpenAI o
 | Trying a key | the key, and the name of the model it is to be used with |
 | The interview | the resume's checked text, the profile, their answers, and the title, company and reason of up to twenty of the latest jobs they passed on with a reason |
 | Scoring | the profile, and each posting it rates; of a job that the person added, its text and what they said of it, but for its address and its days |
-| A question about leads | the question, and whatever the model looks up to answer it: their leads, the postings, their notes beside jobs without the web addresses that begin with `https://` or `www.`, their profile, and the jobs they marked, with their reasons, and their updates with what they noted on each |
+| A question about leads | the question, and whatever the model looks up to answer it: their leads, their closed jobs and the postings, with the days each was published and closed, but without the address of a job that they added; their notes beside jobs, without the web addresses that begin with `https://` or `www.`; their profile; and the jobs they marked, with their reasons, and their updates with what they noted on each |
 | A brief | the posting, the profile, and the resume's checked text |
 | A tailored resume | the posting and the resume's checked text |
 
-**A note beside a job is sent for one purpose: to answer a question about leads.** The company whose key the person uses is sent the whole note on each job that the model reads in full. For a job in a list, it is sent the person's own fit and why they are still weighing it. The web addresses that begin with `https://` or `www.` are left out, and a link goes by its name alone. An address written with neither, such as `example.com/jobs`, stays. So does the rest of an address from its first letter that is not a plain English one, which a browser copies as `%` and digits instead. No other request holds anything of a note.
+**A note beside a job is sent for one purpose: to answer a question about leads.** The company whose key the person uses is sent the whole note on each job that the model reads in full. For a job in a list, it is sent the person's own fit and why they are still weighing it. The web addresses that begin with `https://` or `www.` are left out, and a link goes by its name alone. An address written with neither, such as `example.com/jobs`, stays. An address is left out only up to its first letter that is not a plain English one: of `https://example.com/café/menu`, `é/menu` stays. An address copied from a browser usually has `%` and digits in place of such a letter, and is left out whole. No other request holds anything of a note.
 
-**An address anywhere else in a person's own words is sent as they wrote it**: in a question, in a reason for passing on a job, in an update, or in the text of a job that they added.
+**An address anywhere else in a person's own words is sent as they wrote it.** That is so in the resume, the profile, an answer to the interviewer, a question, a reason for passing on a job, an update, and the text of a job that they added.
 
 **A document beside a job is never sent to a model.**
 
@@ -67,9 +69,9 @@ Only text that the person has checked and saved is sent as their resume; the PDF
 
 The libraries that send these requests read settings of their own from the environment. The service will not start under one that could send any of this somewhere else, add a credential to a request, or write a request to a log or a file. [Settings the service refuses](../backend/README.md#settings-the-service-refuses) names each one, and the settings of the whole machine that these requests follow.
 
-## What is never kept or logged
+## What is never kept, shown or logged
 
-- **An address that a person gives.** The service never opens one, never logs one, and never shows one to anybody else. The address of a pasted link is not stored or repeated either: the service reads it for the job it names, and drops it. Two may be stored, for the person alone: the address of a job that they added, and one that they put in their note on a job. A mark and an answer keep no copy of the job's, so it is gone once they take it away.
+- **An address given in a field made for one.** Two kinds are stored: the address of a job that the person added, and those in the fields of their note on a job. The service never opens one, never logs it, shows it to no other person, and leaves it out of what it sends to a model. A mark and an answer keep no copy of the job's address, so it is gone once the person takes it away. The address of a pasted link is treated the same way, and is not stored or repeated at all: the service reads it for the job it names, and drops it. An address typed among other words is kept with those words, and [can be sent with them](#what-is-sent-to-a-model).
 - **What a person searches their leads for.** It goes in the body of the request, since servers on the way may log a request's address, and seldom its body.
 - **What follows the question mark in an address.** The service's access log writes the path alone. With a development instance of Clerk, a sign-in that left the page, as one with Google does, comes back with a credential in that part, as [Clerk's page on its instances](https://clerk.com/docs/guides/development/managing-environments) says (read on December 25, 2026).
 - **A key in the clear.** The service never shows a saved key again, only its last four characters.

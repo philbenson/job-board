@@ -211,6 +211,16 @@ describe('LinksPanel', () => {
     expect(within(screen.getByRole('list')).queryByRole('link')).toBeNull()
   })
 
+  it('says who else gets leads from the board of a pasted link', () => {
+    service({})
+
+    render(<LinksPanel />)
+
+    expect(screen.getByText(/^Paste the whole address/)).toHaveTextContent(
+      'Boards are read once a day, so the job shows its details after the next reading. The other jobs on its board can become leads too, for you and for others who pasted a link to a job on it, or for everyone if the job board follows that board already.',
+    )
+  })
+
   it('says where to add a job from any other site', () => {
     service({})
 

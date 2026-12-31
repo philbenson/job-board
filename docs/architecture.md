@@ -39,7 +39,7 @@ When the job board is deployed, the service hands out the built web app too, fro
 
 ## What holds them together
 
-**The tables belong to the backend.** Only its migrations, run with Alembic, make or change one. The fetcher writes postings, their forms, the boards its settings name and its own record of attempts, and refuses to run against a database that is not migrated.
+**The tables belong to the backend.** Only its migrations, run with Alembic, make or change one. The fetcher writes postings, their forms, the boards its settings name and its own record of attempts, and refuses to run against a database that is not migrated. The service writes postings too: the jobs that people add themselves.
 
 **The committed description of the API** is `backend/openapi.json`, made from the service's routes. The web app's types are made from that file. A test of the backend fails when the file no longer matches the routes, and a check of the web app fails when the types no longer match the file.
 
@@ -47,7 +47,7 @@ When the job board is deployed, the service hands out the built web app too, fro
 
 ## The path of a posting
 
-1. The fetcher reads a board whole and stores it in one transaction, so a board is never half stored. A posting that is gone from its board is closed, and never deleted.
+1. The fetcher reads a board whole and stores it in one transaction, so a board is never half stored. A posting that is gone from its board is closed, and never deleted. A job that a person adds comes in through the service, into the same table, and is theirs alone.
 2. Scoring takes the open postings a person has no score for, on the boards the fetcher's settings name and those the person has a link to, and the jobs that they added. Those they asked for, by a link or by adding them, go first. The rest must fit their search, which reads titles and places, and pass their title filters.
 3. A job listed on several boards is taken from one of them. The other copies then read its score.
 4. The model is asked about one posting at a time. Its reply becomes a row in `scores`, and what the reply cost is counted.
@@ -111,7 +111,7 @@ Each table has one owner, which answers what others ask about it. That is the pa
 
 Another part asks the owner, by calling one of its functions, or by joining on a condition that it offers. A part whose statement has to join the tables of several owners, as the list of leads does, may read them itself, and the test names it with the reason. One shared part, `postings`, reads the tables of several features for all the others, to say which postings a rating, a mark or a writing covers. Never replace one statement with one for each lead in order to keep this rule.
 
-Like the four that the fetcher writes, the table of people, `Person`, is not written by its owner: `web` adds a person's row as they first sign in, and `deletion` removes it. `person_row` answers for it. It holds the row while something of the person's changes, and says whether the row is still there. Naming `Person` only as the type of the signed-in person does not count as using the table.
+Of the four that the fetcher writes, `Posting` alone is written by its owner too, for the jobs that people add. The table of people, `Person`, is not written by its owner: `web` adds a person's row as they first sign in, and `deletion` removes it. `person_row` answers for it. It holds the row while something of the person's changes, and says whether the row is still there. Naming `Person` only as the type of the signed-in person does not count as using the table.
 
 `backend/tests/whole/test_who_reads_which_table.py` holds this rule, and names each table's owner. It does not tell reading from writing, and it does not see the fetcher.
 

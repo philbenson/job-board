@@ -2,9 +2,11 @@
 
 This page gives each feature's exact rules, in the order a person meets them, and what each one cannot see. It is for someone who wants to know what will happen in a given case; the [limits](#limits) are in one table at the end. [The glossary](glossary.md) explains the words that mean something of their own here.
 
-Before the leads: [signing in](#signing-in), [the model key](#the-model-key), [the resume](#the-resume), [the interview](#the-interview), [the profile](#the-profile), [searches](#searches), [title filters](#title-filters), [scoring](#scoring).
+Up to the first leads: [signing in](#signing-in), [the model key](#the-model-key), [the resume](#the-resume), [the interview](#the-interview), [the profile](#the-profile), [searches](#searches), [title filters](#title-filters), [scoring](#scoring), [links](#links), [jobs that a person adds](#jobs-that-a-person-adds).
 
-With the leads: [the leads and their order](#the-leads-and-their-order), [stars](#stars), [marks](#marks), [updates on an application](#updates-on-an-application), [links](#links), [questions](#questions-about-leads), [briefs](#briefs), [tailored resumes](#tailored-resumes), [usage](#usage), [deleting](#deleting).
+With the leads: [the leads and their order](#the-leads-and-their-order), [stars](#stars), [notes on jobs](#notes-on-jobs), [documents beside jobs](#documents-beside-jobs), [marks](#marks), [updates on an application](#updates-on-an-application), [questions](#questions-about-leads), [briefs](#briefs), [tailored resumes](#tailored-resumes).
+
+The account and its limits: [usage](#usage), [deleting](#deleting), [limits](#limits).
 
 The service describes its own routes, with what each takes and answers. A copy you run on port 8000, as [getting started](getting-started.md) shows, has them on a page at `/docs`. The deployed site has the description alone, at `/api/openapi.json`: the page loads a script from another company's network, and any script there could act as the person signed in.
 
@@ -136,9 +138,44 @@ Words hidden in any other way are read as if they were seen, and reach the model
 
 A rating, like the answer to a question, reads the beginning and the end of a very long posting, while a brief and a tailored resume read all of one of up to 24,000 characters.
 
-**A job on several boards is rated once and shown once.** Two postings are one job when their company, title and place read alike, leaving aside capitals, spaces and punctuation. A company under two names, or a place written another way, is not recognised. So a job that is on Jobicy and on its employer's board is usually rated and shown twice, since Jobicy names a country where an employer names a city. A job is also scored again, on another board, when the fetcher's settings no longer name the board it was scored on, only other people's links do, and the person never added a job from it.
+**A job on several boards is rated once and shown once.** Two postings are one job when their company, title and place read alike, leaving aside capitals, spaces and punctuation. A company under two names, or a place written another way, is not recognised. So a job that is on Jobicy and on its employer's board is usually rated and shown twice, since Jobicy names a country where an employer names a city. A job is also scored again, on another board, when the fetcher's settings no longer name the board it was scored on, only other people's links do, and the person has no link to a job on it.
 
 **An employer can reword a posting later.** The lead then shows the new title and place, but the job is not scored again: its score and its reason stay as they were made, from the old words. Greenhouse dates the last change of a posting, so the list says beside such a lead that its posting was changed after it was scored, though not whether anything a reader would notice is different. The other sources give no such date, and nothing is said of a posting that was listed after the job was scored, from its posting on another board. If the job is on several boards and only one rewords it, the two postings stop being one job. A copy of a job that the person [marked](#marks) is then a lead again, or is scored again, and a copy of one that they [starred](#stars) has no star.
+
+## Links
+
+A person pastes the address of a job on Greenhouse, Lever or Ashby. The service keeps which source, board and posting it names. It never keeps the address, and never opens it.
+
+1. The next run of the fetcher reads that job's board, and stores every open job on it.
+2. The person's next run of scoring with room under the daily limit rates the job before any other. [It waits](#scoring) for a profile that has just changed, as for every other job. It does so whatever their titles, places and filters say, unless they have marked the job. Copies on other boards then read that rating.
+
+Each link says whether its board has been read yet, and whether the job is open, closed or not listed there. Once the job is scored, it also shows its score, its fit and the reason.
+
+The other jobs on that board can become leads too, like any other job that fits. If the board is one the fetcher's settings name, it is read for everybody. If only links name it, its jobs are rated for, and shown to, only the people who have a link to one of them.
+
+A job whose link is removed keeps its score, and whatever the person has on it, such as a [mark](#marks), a [star](#stars) or a [note](#notes-on-jobs). It leaves the person's leads with the rest of its board, unless the settings name that board or another of their links does. Once no link of anybody's names the board, and the settings do not either, the next run of the fetcher closes its postings. The job is then among [the closed jobs](#the-leads-and-their-order), if it was rated and the person has not marked it.
+
+These are refused, and the page says why:
+
+- an employer's own page;
+- a job on Lever's European site, whose boards the fetcher cannot read;
+- a job on a board whose name the service cannot read yet.
+
+## Jobs that a person adds
+
+A person can add a job that no board here lists, such as one that a recruiter wrote to them about. No other person who uses the service sees it. The company whose model key they use can be sent it, [without its address](personal-data.md#what-is-sent-to-a-model). The page lists these jobs under *Jobs you added*, the newest found first, and has the forms to add one, correct it, close it and remove it. Each says whether it is rated, and if not, why.
+
+- A title and a company are all that it needs. It may also have a place, the kind of workplace, a web address, the text of the posting, the pay in the posting's own words, and the days it was found, published and closed. The service never opens the address.
+- It is among their leads at once, whatever they search for, and [stands there](#the-leads-and-their-order) by [their own fit](#notes-on-jobs) until it is rated.
+- It is rated once it has a text, with the jobs whose links the person pasted and under the same daily limit. Without a text it has no rating, no brief and no tailored resume.
+- A second job with the same company, title and place is refused, and the answer names the first. The three are compared as they are [between boards](#scoring).
+- What the person has on the job stays on it when they correct it, whatever its new words are. A job that was rated is not rated again: the lead says that it was changed since.
+- They close it with the day it closed. It then goes to [the closed jobs](#the-leads-and-their-order), as a posting does that has closed on its board, and comes back if they open it again.
+- Removing it takes all that is on it: the rating, the star, the mark with its updates, the note, the documents, the brief and the tailored resume. The service refuses to take more updates than the person was told of. What they have on a board's posting of the job stays. The last answer to a question can still name the job, until they ask another, and so can the interview, until they delete it.
+
+**When a board lists the job too**, the two are one lead, and the board's posting is the one shown. A rating, a mark, a star, a note, a document or a writing on either counts for both. That holds if the board's jobs [reach the person](#links) and the posting was open on the day they found the job, or later. The board's posting stays a lead when they close their own. Where the board lists the job twice, the newer posting alone is shown until they are rated.
+
+**Only the words tie the two.** If the board writes the company, the title or the place in another way, names a place where the person gave none, or rewords its posting later, they are two jobs. One that the person applied to can then come up as new, and be rated again. Correcting the job to the board's words makes them one.
 
 ## The leads and their order
 
@@ -161,7 +198,7 @@ A part that a posting does not state gets a middle mark, so a posting that says 
 
 **Finding leads.** A person can ask for a company, a place, one or more kinds of workplace, how lately a job was published, and only the jobs that they are still weighing, which the page offers while there is one. They can put the newest or the highest paid first, and keep each company's leads together. A posting that gives no date or no workplace is left out when one is asked for, and so is a job that the person added without one. One that gives no date or no pay goes last when the order goes by it, unless it is starred.
 
-**Closed jobs.** A lead leaves the list once no board that the person sees it from lists the job, or once they close a job that they added. They can ask for those jobs in place of the open ones, by the same form and in the same orders. Each is there once, with the day it closed, and can be starred, marked, asked about and written about like any other. The day is the one on which the service read the board and missed the job. A job that another board still lists is not among them, even while that board's posting waits to be rated.
+**Closed jobs.** A lead leaves the list once it has closed on every board that the person sees it from, or once they close a job that they added. They can ask for those jobs in place of the open ones, by the same form and in the same orders. Each is there once, with the day it closed, and can be starred, marked, asked about and written about like any other. The day is the one that the person gave, for a job that they added. For any other, it is the one on which the service closed the posting: the board no longer listed it, its own end date had passed, or no link named its board any more. In the last two cases the employer may still take applications. A job that is still open on another board that the person sees it from is not among them, even while that board's posting waits to be rated.
 
 **Quick to apply to.** A lead has this tag when its application form asks for at most one written answer, and that one a short one. Greenhouse alone publishes its forms, so no other job has the tag. An employer that takes applications on its own site may ask for more than the form shows.
 
@@ -170,6 +207,34 @@ A part that a posting does not state gets a middle mark, so a posting that says 
 A starred lead stands above the others in every order, and first under its company when the leads are grouped. It keeps its star until the person takes it away. What they search for still applies to a starred lead, and a star changes no score.
 
 A star counts for the job, so it stays when the lead shown is another board's copy. Marking a job leaves the star where it is, so undoing the mark brings the lead back starred.
+
+## Notes on jobs
+
+A person can keep a note beside any job that they may act on. No other person who uses the service sees it, and [personal data](personal-data.md#what-is-kept-and-where) says who else can. A model reads it for one thing, to answer [a question about their leads](#questions-about-leads). They write it, change it and empty it on the job's row, among their leads, their closed jobs and the jobs they [marked](#marks).
+
+- Each part of it may be left empty: what they wrote, how well the job fits them from 1 to 5, why they are still weighing it, what they mean to ask for and what they asked, the pay they know of, the days in the office, whether it means moving, the agency, the technologies, how its people rate the workplace, what the application form asks, and links to other pages.
+- The service takes a whole note in the place of the one before, and an empty one removes it. As it saves, the page reads the note again and puts into it only what was changed here. So what the person wrote meanwhile in another tab stays, unless both changed the same part. The rating of the workplace is one part, and so are all the links.
+- Before it empties the note, the page reads it again, and asks the person under what it says then. If the note cannot be read, the page says so and asks nothing.
+- The form shows what they wrote, their own fit and why they are still weighing the job. The rest is folded away under one line until some of it is filled.
+- While words typed in it are not saved, the job stays where it is on the page, even when its list no longer has it, as after it is closed, removed or marked in another tab. The page then says that the job is not in this list any more. Until the words are saved or let go, the page also refuses to mark this job or to undo its mark, and to search the leads when it is one of them. It says why, and the browser asks before the page is left.
+- It covers the job, as a [star](#stars) does, so it stays when the lead shown is another board's copy, and when the job is marked. Where two copies of a job each had a note before they became one, the note of the copy shown is the one that is read and changed.
+- The leads and the applications show the person's own fit and why they are still weighing the job. The rest is read when they open the note.
+- The service never opens an address in it. When a model reads the note, the web addresses that begin with `https://` or `www.` are left out.
+
+What a person writes here changes no score. Their own fit, the pay and the days in the office can move a job [in the order of the leads](#the-leads-and-their-order).
+
+## Documents beside jobs
+
+A person can also keep documents beside a job, which they wrote or were given elsewhere: a resume, a cover letter, an interview guide, notes or a briefing. No other person who uses the service sees them, and none goes to a model. They add one, change it and remove it on the job's row, in the same lists as [a note](#notes-on-jobs).
+
+- Each has its kind, a title and its text. It may also have a few words on what it is and how it stands, such as a draft that was not sent, and the day it was written.
+- The text is pasted. The page takes no file.
+- A change keeps what was saved meanwhile in another tab, as the save of a note does, unless both changed the same field. Words that are not saved keep the job on the page, as those of a note do. Before one is removed, the documents are read again, as a note is before it is emptied.
+- When a new document is sent and no answer comes, the page cannot tell whether it was kept. It looks for it among those beside the job, at once and again before it sends anything more, so that the same words are not kept twice. If the first one arrives late, just after a look, they still can be. One of the two can then be removed.
+- The leads and the applications say only that there are some. They are read when the person opens them, and a button copies the text of one and nothing else.
+- The text is shown as it was written. Nothing in it is run, and no address in it is made a link.
+- They stand apart from the [brief](#briefs) and the [tailored resume](#tailored-resumes), which the service writes, and the page says so. Writing one of those changes no document.
+- They cover the job, as a [star](#stars) does. Where two copies of a job each had some before they became one, all of them are there.
 
 ## Marks
 
@@ -187,69 +252,6 @@ A reason for passing changes no score. The interviewer reads it, at the start of
 A job that a person applied to keeps what has happened since. Each update has its day, its stage, and a note if they write one, and they can correct it or remove it.
 
 Undoing the mark removes the updates too. So the service refuses an undo that would remove more of them than the person was told of.
-
-## Links
-
-A person pastes the address of a job on Greenhouse, Lever or Ashby. The service keeps which source, board and posting it names. It never keeps the address, and never opens it.
-
-1. The next run of the fetcher reads that job's board, and stores every open job on it.
-2. The person's next run of scoring with room under the daily limit rates the job before any other. [It waits](#scoring) for a profile that has just changed, as for every other job. It does so whatever their titles, places and filters say, unless they have marked the job. Copies on other boards then read that rating.
-
-Each link says whether its board has been read yet, and whether the job is open, closed or not listed there. Once the job is scored, it also shows its score, its fit and the reason.
-
-The other jobs on that board can become leads too, like any other job that fits. If the board is one the fetcher's settings name, it is read for everybody. If only links name it, its jobs are rated for, and shown to, only the people who have a link to one of them.
-
-A job whose link is removed keeps its score, and any mark, star, note or writing. It leaves the person's leads with the rest of its board, unless the settings name that board or another of their links does.
-
-These are refused, and the page says why:
-
-- an employer's own page;
-- a job on Lever's European site, whose boards the fetcher cannot read;
-- a job on a board whose name the service cannot read yet.
-
-## Jobs that a person adds
-
-A person can add a job that no board here lists, such as one that a recruiter wrote to them about. Nobody else ever sees it, but the company whose model key they use can be sent it, [without its address](personal-data.md#what-is-sent-to-a-model). The page lists these jobs under *Jobs you added*, the newest found first, and has the forms to add one, correct it, close it and remove it. Each says whether it is rated, and if not, why.
-
-- A title and a company are all that it needs. It may also have a place, the kind of workplace, a web address, the text of the posting, the pay in the posting's own words, and the days it was found, published and closed. The service never opens the address.
-- It is among their leads at once, whatever they search for, and [stands there](#the-leads-and-their-order) by their own fit until it is rated.
-- It is rated once it has a text, with the jobs whose links the person pasted and under the same daily limit. Without a text it has no rating, no brief and no tailored resume.
-- A second job with the same company, title and place is refused, and the answer names the first. The three are compared as they are [between boards](#scoring).
-- What the person has on the job stays on it when they correct it, whatever its new words are. A job that was rated is not rated again: the lead says that it was changed since.
-- They close it with the day it closed. It then goes to [the closed jobs](#the-leads-and-their-order), as a posting does that is gone from its board, and comes back if they open it again.
-- Removing it takes all that is on it: the rating, the star, the mark with its updates, the note, the documents, the brief and the tailored resume. The service refuses to take more updates than the person was told of. What they have on a board's posting of the job stays.
-
-**When a board lists the job too**, the two are one lead, and the board's posting is the one shown. A rating, a mark, a star, a note, a document or a writing on either counts for both. That holds if the board's jobs [reach the person](#links) and the posting was open on the day they found the job, or later. The board's posting stays a lead when they close their own. Where the board lists the job twice, the newer posting alone is shown until they are rated.
-
-**Only the words tie the two.** If the board writes the company, the title or the place in another way, names a place where the person gave none, or rewords its posting later, they are two jobs. One that the person applied to can then come up as new, and be rated again. Correcting the job to the board's words makes them one.
-
-## Notes on jobs
-
-A person can keep a note beside any job that they may act on. Nobody else sees it. A model reads it for one thing, to answer [a question about their leads](#questions-about-leads). They write it, change it and empty it on the job's row, among their leads, their closed jobs and the jobs they marked.
-
-- Each part of it may be left empty: what they wrote, how well the job fits them from 1 to 5, why they are still weighing it, what they mean to ask for and what they asked, the pay they know of, the days in the office, whether it means moving, the agency, the technologies, how its people rate the workplace, what the application form asks, and links to other pages.
-- The service takes a whole note in the place of the one before, and an empty one removes it. As it saves, the page reads the note again and puts into it only what was changed here. So what the person wrote meanwhile in another tab stays, unless both changed the same part. The rating of the workplace is one part, and so are all the links.
-- Before it empties the note, the page reads it again, and asks the person under what it says then. If the note cannot be read, the page says so and asks nothing.
-- The form shows what they wrote, their own fit and why they are still weighing the job. The rest is folded away under one line until some of it is filled.
-- While words typed in it are not saved, the job stays where it is on the page, even when its list no longer has it, as after it is closed, removed or marked in another tab. The page then says that the job is not in this list any more.
-- It covers the job, as a [star](#stars) does, so it stays when the lead shown is another board's copy, and when the job is marked. Where two copies of a job each had a note before they became one, the note of the copy shown is the one that is read and changed.
-- The leads and the applications show the person's own fit and why they are still weighing the job. The rest is read when they open the note.
-- The addresses in it are for the person alone, and the service never opens one. When a model reads the note, the web addresses that begin with `https://` or `www.` are left out.
-
-What a person writes here changes no score. Their own fit, the pay and the days in the office can move a job [in the order of the leads](#the-leads-and-their-order).
-
-## Documents beside jobs
-
-A person can also keep documents beside a job, which they wrote or were given elsewhere: a resume, a cover letter, an interview guide, notes or a briefing. Nobody else sees them, and none goes to a model. They add one, change it and remove it on the job's row, in the same lists as [a note](#notes-on-jobs).
-
-- Each has its kind, a title and its text. It may also have a few words on what it is and how it stands, such as a draft that was not sent, and the day it was written.
-- The text is pasted. The page takes no file.
-- A change keeps what was saved meanwhile in another tab, as the save of a note does, unless both changed the same field. Words that are not saved keep the job on the page, as those of a note do. Before one is removed, the documents are read again, as a note is before it is emptied.
-- The service would keep two documents of the same words. So when no answer comes to a new one, the page looks for it among those beside the job, and looks again before it sends anything more. A document that the service takes in just after such a look, and before the next save arrives, is still kept twice, and one of the two can be removed.
-- The leads and the applications say only that there are some. They are read when the person opens them, and a button copies the text of one and nothing else.
-- The text is shown as it was written. Nothing in it is run, and no address in it is made a link.
-- They stand apart from the [brief](#briefs) and the [tailored resume](#tailored-resumes), which the service writes, and the page says so. Writing one of those changes no document.
-- They cover the job, as a [star](#stars) does. Where two copies of a job each had some before they became one, all of them are there.
 
 ## Questions about leads
 
@@ -352,16 +354,4 @@ A day here is any 24 hours, not a calendar day. Requests that failed count towar
 | Briefs | one at a time, 10 a day |
 | Tailored resumes | one at a time, 10 a day |
 
-The other sections of the profile have limits of their own, which the forms and [the description of the routes](../backend/openapi.json) give.
-
-### What takes longer as it grows
-
-Nothing limits how many leads a person can have, or how many people the service rates postings for. More of either makes a wait longer, and each wait is cut off somewhere:
-
-| What grows | How long it takes | When it takes too long |
-| --- | --- | --- |
-| One person's leads | A page of them takes 1.2 seconds when they have 500 leads, 3.1 seconds with 9,600 and 4.7 seconds with 20,000, which was every open posting. | After 15 seconds the page says that the leads could not be loaded. |
-| One person's closed jobs | With 33,000 closed jobs, which is about a year of 100 ratings a day, a page of them takes about 10 seconds. That is twice what a page of the leads takes with 20,000 open. | As for the leads. That is worked out to come with about 50,000, after a year and a half. |
-| People with a profile and a working key | It takes half a second for each, one after another, to find out whether they have a posting left to rate: 53 seconds for 100 people, most of whom had 2,500 ratings. Somebody with very many ratings, as one who has a rating of every open posting has, takes nearly twice as long. The deployed service does this every quarter of an hour. | It is stopped after 5 minutes. Worked out from these times, that is enough for about 550 people, or about 300 who all have very many ratings. With more, no rating is started, so nobody gets a new one. |
-
-These were measured on December 30, 2026, on made-up data: 100,000 postings, of which 20,000 were open. The database had a tenth of a processor and 256 MB of memory, had already read what it needed from its disk, and was asked nothing else meanwhile. Each time is the quickest of several, and leaves out the way to the person's browser. The closed jobs alone were measured on a faster computer, beside 20,000 open leads there, and their seconds are worked out from the two. All that is asked at the same moment shares the processor, the scheduled work with the people who look at their leads too, and that was not measured. Both waits also grow with the postings stored, and a board's posting is never deleted once it closes.
+The other sections of the profile, and the smaller fields of a note, a document and a job that a person adds, have limits of their own, which the forms and [the description of the routes](../backend/openapi.json) give. Every day that a person gives must be January 1, 2000 or later, and must have begun somewhere on Earth. Nothing limits how many leads or closed jobs a person can have. With about 50,000 closed jobs, as worked out from measured times, the page can no longer load them: [what takes longer as it grows](deploying.md#what-takes-longer-as-it-grows).

@@ -3,10 +3,12 @@
 A job board that reads postings for you. You describe the work you want, and it fetches postings, drops those you ruled out, has a model score the rest against your profile, and puts the best matches first.
 
 - **Reads whole job boards** on Greenhouse, Lever and Ashby, and Jobicy's feed of remote jobs.
+- **Takes the jobs you add yourself**, such as one that a recruiter wrote to you about, and ranks them with the rest.
 - **Runs on your own key** for Anthropic, OpenAI or Google, which it keeps sealed. You pay for what it does.
 - **Interviews you** about your resume and the work you want, and fills in your profile.
 - **Drops what you ruled out**, by title and place, before a model reads anything.
 - **Lists your leads** by fit, newness, pay and place, weighed as you choose, with a reason for each score.
+- **Keeps your notes and documents** beside a job, and what happened since you applied.
 - **Answers questions** about your leads, and writes a brief about any one of them.
 - **Tailors your resume** to a job, and keeps your own words wherever it cannot trace the new ones to them.
 - **Deletes everything** it keeps of you when you ask, but for [the few things it cannot reach](docs/personal-data.md#what-a-deletion-does-not-reach).

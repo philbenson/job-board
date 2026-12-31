@@ -92,7 +92,7 @@ Whatever shows one of these postings must name Jobicy beside it and link to the 
 
 ## Boards that only links name
 
-In the web app a person can add a job by pasting its address. The backend keeps which source, board and posting the address names in `pasted_links`, and the fetcher reads that table and never writes it. After the settings' own boards, a run reads the boards that a live link names by then and the settings do not.
+In the web app a person can paste the address of a job. The backend keeps which source, board and posting the address names in `pasted_links`, and the fetcher reads that table and never writes it. After the settings' own boards, a run reads the boards that a live link names by then and the settings do not.
 
 **How one is read.** Like any other: the whole board is stored, not only the job pasted. Boards never tried go first, then the one last tried longest ago, and one run reads at most 200. Past that the rest are left out, with a warning that says how many. They, and any the run had no time for, go first in the next one.
 

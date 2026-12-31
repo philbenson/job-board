@@ -30,8 +30,9 @@ class Mark(BaseModel):
         "time zone. The mark is listed by it, and otherwise by ``marked_at``."
     )
     still_open: bool = Field(
-        description="Whether the posting is still open on its board today. Of a job that the "
-        "person added, whether they have not closed it."
+        description="Whether the service still counts the posting as open today: ``closed_at`` of "
+        "a lead says when it closes one. Of a job that the person added, whether they have not "
+        "closed it."
     )
     has_brief: bool = Field(
         description="Whether the person has a brief about this job, or one is being written."

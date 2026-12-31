@@ -492,7 +492,8 @@ export interface paths {
         put?: never;
         /**
          * Add Own Job
-         * @description Add a job that nobody else sees. It is rated, as the others are, once it has a text.
+         * @description Add a job, which no other person who uses the service sees. Once it has a text, it is
+         *     rated as the others are.
          */
         post: operations["add_own_job_own_jobs_post"];
         delete?: never;
@@ -1623,7 +1624,7 @@ export interface components {
             still_weighing: boolean;
             /**
              * Closed
-             * @description Whether to give, in place of the open leads, the jobs that have closed: those that no board they stood on lists any longer.
+             * @description Whether to give, in place of the open leads, the jobs that have closed on every board that the person sees them from, or that they added and then closed.
              * @default false
              */
             closed: boolean;
@@ -1877,7 +1878,7 @@ export interface components {
             rank: number;
             /**
              * Closed At
-             * @description When its board stopped listing the job, or the day the person gave for one that they added. Null while it is open.
+             * @description When the service closed the posting: its board no longer listed it, its own end date had passed, or no pasted link named its board any more. In the last two cases the employer may still take applications. For a job that the person added, the day they gave. Null while it is open.
              */
             closed_at: string | null;
             /**
@@ -1994,7 +1995,7 @@ export interface components {
             happened_on: string | null;
             /**
              * Still Open
-             * @description Whether the posting is still open on its board today. Of a job that the person added, whether they have not closed it.
+             * @description Whether the service still counts the posting as open today: ``closed_at`` of a lead says when it closes one. Of a job that the person added, whether they have not closed it.
              */
             still_open: boolean;
             /**
