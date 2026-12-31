@@ -3,11 +3,11 @@ import { flushSync } from 'react-dom'
 import type { Lead } from '../../api/leads.ts'
 import type { WritingStanding } from '../../api/writings.ts'
 import { Confirm } from '../controls/Confirm.tsx'
+import { copyText } from '../controls/copyText.ts'
 import { focusHere } from '../controls/focusHere.ts'
 import { spokenPosting } from '../job/spokenPosting.ts'
 import { LeftToday } from '../panel/LeftToday.tsx'
 import { sentOnYourKey } from '../wording/providerWords.ts'
-import { copyText } from './copyText.ts'
 import {
   type Held,
   type Said,

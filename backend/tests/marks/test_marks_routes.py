@@ -74,6 +74,7 @@ async def test_a_marked_lead_leaves_the_leads_and_is_listed_until_it_is_taken_ba
     assert before.pop("changed_since_rated") is False
     assert before.pop("still_weighing") is None
     assert before.pop("noted") is False
+    assert before.pop("keeps_documents") is False
     assert before.pop("closed_at") is None
     assert listed == {"marks": [made.json()], "total": 1}
     assert datetime.fromisoformat(made.json()["marked_at"]) > LATER
@@ -89,6 +90,7 @@ async def test_a_marked_lead_leaves_the_leads_and_is_listed_until_it_is_taken_ba
         "own_fit": None,
         "still_weighing": None,
         "noted": False,
+        "keeps_documents": False,
         "lead": before,
         "updates": [],
     }

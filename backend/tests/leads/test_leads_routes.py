@@ -595,6 +595,7 @@ async def test_answers_each_leads_fields_naming_the_board_when_no_company_is_giv
             "changed_since_rated": False,
             "still_weighing": None,
             "noted": False,
+            "keeps_documents": False,
             "closed_at": None,
         },
         {
@@ -623,6 +624,7 @@ async def test_answers_each_leads_fields_naming_the_board_when_no_company_is_giv
             "changed_since_rated": False,
             "still_weighing": None,
             "noted": False,
+            "keeps_documents": False,
             "closed_at": None,
         },
     ]

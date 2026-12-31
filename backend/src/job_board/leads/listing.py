@@ -56,6 +56,7 @@ from job_board.leads.weights import weights_of
 from job_board.models import JobNotes, Posting, PostingForm, Score
 from job_board.postings.duplicates import (
     closed_leads_of,
+    keeps_documents,
     leads_of,
     notes_by_posting,
     rating_read,
@@ -161,6 +162,9 @@ class ListedLead(Lead):
         "not."
     )
     noted: bool = Field(description="Whether the person keeps a note beside this job.")
+    keeps_documents: bool = Field(
+        description="Whether the person keeps documents of their own beside this job."
+    )
 
 
 class Leads(BaseModel):
@@ -285,6 +289,7 @@ def leads_statement(
             starred.label("starred"),
             QUICK_APPLY.label("quick_apply"),
             *has_each_writing(person_id),
+            keeps_documents(person_id).label("keeps_documents"),
             _changed_since_rated().label("changed_since_rated"),
             func.count().over().label("total"),
             func.row_number().over(order_by=order(search.sort, starred, rank)).label("standing"),

@@ -909,6 +909,319 @@
         }
       }
     },
+    "/leads/{posting_id}/documents": {
+      "get": {
+        "summary": "Read Documents",
+        "description": "Every document that the person keeps beside a job, on whichever board's posting: by kind,\nand then the latest written first.",
+        "operationId": "read_documents_leads__posting_id__documents_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "posting_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Posting Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Document"
+                  },
+                  "title": "Response Read Documents Leads  Posting Id  Documents Get"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such lead",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeadNotThere"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Add Document",
+        "description": "Keep a document beside a job. Every part is sent, null for one that there is none of.",
+        "operationId": "add_document_leads__posting_id__documents_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "posting_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Posting Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocumentToWrite"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Document"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such lead",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeadNotThere"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The job, or the person, has all it can hold",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/leads/{posting_id}/documents/{document_id}": {
+      "put": {
+        "summary": "Replace Document",
+        "description": "Put this in the place of all that one document says.",
+        "operationId": "replace_document_leads__posting_id__documents__document_id__put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "posting_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Posting Id"
+            }
+          },
+          {
+            "name": "document_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Document Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocumentToWrite"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Document"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such document beside this job",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Remove Document",
+        "description": "Remove one document from beside a job.",
+        "operationId": "remove_document_leads__posting_id__documents__document_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "posting_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Posting Id"
+            }
+          },
+          {
+            "name": "document_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Document Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "No valid session token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such document beside this job",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/lead-weights": {
       "get": {
         "summary": "Read Lead Weights",
@@ -2127,7 +2440,7 @@
       },
       "delete": {
         "summary": "Remove Own Job",
-        "description": "Remove a job that the person added, with its rating, their mark, star and note on it, and\nwhat was written about it. What they have on a board's posting of the job stays.",
+        "description": "Remove a job that the person added, with its rating, their mark, star, note and documents\non it, and what was written about it. What they have on a board's posting of the job stays.",
         "operationId": "remove_own_job_own_jobs__posting_id__delete",
         "security": [
           {
@@ -4368,6 +4681,129 @@
         "title": "DealBreakers",
         "description": "What rules a posting out for a person whatever else it offers."
       },
+      "Document": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "resume",
+              "cover-letter",
+              "interview-guide",
+              "notes",
+              "briefing"
+            ],
+            "title": "Kind"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "about": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "About"
+          },
+          "written_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Written On",
+            "description": "A day, with no time and no time zone."
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "title",
+          "about",
+          "written_on",
+          "text"
+        ],
+        "title": "Document",
+        "description": "A document as it is kept. The text is what the person brought, and no HTML is meant by it.\n\nWhat is stored is not held to the rules again. A job can hold more than a million letters of\nthese, and each check goes over every one."
+      },
+      "DocumentToWrite": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "resume",
+              "cover-letter",
+              "interview-guide",
+              "notes",
+              "briefing"
+            ],
+            "title": "Kind"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title",
+            "x-longest-taken": 300
+          },
+          "about": {
+            "anyOf": [
+              {
+                "type": "string",
+                "x-longest-taken": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "About",
+            "description": "What it is and how it stands, such as a draft that was not sent."
+          },
+          "written_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Written On"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text",
+            "x-longest-taken": 60000
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "title",
+          "about",
+          "written_on",
+          "text"
+        ],
+        "title": "DocumentToWrite",
+        "description": "The body that adds a document, or takes the place of all that one says.\n\nEvery field is there, null or not, as in a note: a writer that does not know one is refused,\nwhere it would otherwise empty what it never showed."
+      },
       "DropKind": {
         "type": "string",
         "enum": [
@@ -6123,6 +6559,11 @@
             "type": "boolean",
             "title": "Noted",
             "description": "Whether the person keeps a note beside this job."
+          },
+          "keeps_documents": {
+            "type": "boolean",
+            "title": "Keeps Documents",
+            "description": "Whether the person keeps documents of their own beside this job."
           }
         },
         "type": "object",
@@ -6153,7 +6594,8 @@
           "has_resume",
           "changed_since_rated",
           "still_weighing",
-          "noted"
+          "noted",
+          "keeps_documents"
         ],
         "title": "ListedLead",
         "description": "A lead as the list shows it, with what is true of it now and no kept lead says."
@@ -6247,6 +6689,11 @@
             "title": "Noted",
             "description": "Whether the person keeps a note beside this job."
           },
+          "keeps_documents": {
+            "type": "boolean",
+            "title": "Keeps Documents",
+            "description": "Whether the person keeps documents of their own beside this job."
+          },
           "lead": {
             "$ref": "#/components/schemas/Lead"
           },
@@ -6272,6 +6719,7 @@
           "own_fit",
           "still_weighing",
           "noted",
+          "keeps_documents",
           "lead",
           "updates"
         ],

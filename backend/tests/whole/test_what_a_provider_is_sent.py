@@ -71,7 +71,8 @@ from job_board.tailoring.runs import write_resume
 
 KEY = "an invented key"
 # What the person keeps beside each lead that a model is asked about. None of it is in a file.
-NEVER_SENT = {"note": "PRIVATE", "still_weighing": "PRIVATE", "own_fit": 4, "agency": "PRIVATE"}
+NOTED = {"note": "PRIVATE", "still_weighing": "PRIVATE", "own_fit": 4, "agency": "PRIVATE"}
+A_DOCUMENT = {"title": "PRIVATE", "about": "PRIVATE", "text": "PRIVATE"}
 # The headers that name the computer, the run, or the versions of Python and of the client.
 THIS_COMPUTER = {
     "host",
@@ -88,6 +89,11 @@ GAPS = {"apply_with": ["Kubernetes"], "trade_offs": []}
 each_provider = pytest.mark.parametrize(
     "canned", EVERY, ids=[canned.provider.code for canned in EVERY]
 )
+
+
+def keeps_beside(planted: Planted, reader: Reader, lead: int) -> None:
+    planted.note(reader, lead, **NOTED)
+    planted.document(reader, lead, **A_DOCUMENT)
 
 
 def shown(where: str, headers: Mapping[str, str], body: object) -> dict[str, Any]:
@@ -218,7 +224,7 @@ async def test_a_question_about_a_lead(
         save_key(who, sealed=sealed, provider=provider.code)
         lead = planted.posting(workplace="remote")
         planted.score(Reader(person, who.headers), lead, fit=70, gaps=["No Rust."])
-        planted.note(Reader(person, who.headers), lead, **NEVER_SENT)
+        keeps_beside(planted, Reader(person, who.headers), lead)
         async with sessions() as session:
             asked = await take_question(session, person, "Does this one say what it pays?", lead)
         with canned_server(
@@ -248,7 +254,7 @@ async def test_a_brief_about_a_lead(
         run(module_database_url, "INSERT INTO profiles VALUES (:p, :d)", p=person, d=profile)
         lead = planted.posting(workplace="remote")
         planted.score(Reader(person, who.headers), lead)
-        planted.note(Reader(person, who.headers), lead, **NEVER_SENT)
+        keeps_beside(planted, Reader(person, who.headers), lead)
         async with sessions() as session:
             asked = await take_brief(session, person, lead)
         with canned_server(canned.said(json.dumps(DRAFT))) as server:
@@ -273,7 +279,7 @@ async def test_a_resume_tailored_for_a_lead(
         save_resume_text(who)
         lead = planted.posting(workplace="remote")
         planted.score(Reader(person, who.headers), lead)
-        planted.note(Reader(person, who.headers), lead, **NEVER_SENT)
+        keeps_beside(planted, Reader(person, who.headers), lead)
         async with sessions() as session:
             asked = await take_resume(session, person, lead)
         with canned_server(canned.said("{}")) as server:

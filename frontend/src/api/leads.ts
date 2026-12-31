@@ -93,6 +93,7 @@ const LISTED_FIELDS: Record<Exclude<keyof ListedLead, keyof Lead>, Check> = {
   changed_since_rated: isYesOrNo,
   still_weighing: orNull(isText),
   noted: isYesOrNo,
+  keeps_documents: isYesOrNo,
   closed_at: orNull(isDate),
 }
 

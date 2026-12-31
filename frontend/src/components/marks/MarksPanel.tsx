@@ -11,6 +11,7 @@ import { focusHere } from '../controls/focusHere.ts'
 import type { OnUnsent } from '../controls/useUnsent.ts'
 import { AskAboutButton } from '../job/AskAboutButton.tsx'
 import { jobHeading } from '../job/jobHeading.ts'
+import { LeadDocuments } from '../job/LeadDocuments.tsx'
 import { LeadNote } from '../job/LeadNote.tsx'
 import { LeadName, LeadRating } from '../job/LeadParts.tsx'
 import { isOwnJob } from '../job/ownJob.ts'
@@ -432,6 +433,7 @@ function MarkItem({
       />
       {mark.reason !== null && <p>Your reason: {mark.reason}</p>}
       <LeadNote lead={lead} listed={mark} under="h3" />
+      <LeadDocuments lead={lead} listed={mark} under="h3" />
       {mark.kind === 'applied' && (
         <ApplicationUpdates
           job={spokenPosting(lead)}

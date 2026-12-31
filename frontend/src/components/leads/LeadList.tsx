@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import type { LeadQuery, LeadSort, ListedLead } from '../../api/leads.ts'
+import { LeadDocuments } from '../job/LeadDocuments.tsx'
 import { LeadNote } from '../job/LeadNote.tsx'
 import { LeadName, LeadRating } from '../job/LeadParts.tsx'
 import { isOwnJob } from '../job/ownJob.ts'
@@ -68,6 +69,7 @@ export function LeadList({
           </p>
         )}
         <LeadNote lead={lead} listed={lead} under={level} />
+        <LeadDocuments lead={lead} listed={lead} under={level} />
         {children(lead, level)}
       </li>
     ))

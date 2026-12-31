@@ -75,6 +75,7 @@ describe('readMarks', () => {
     ['a mark that does not say whether it has a day', listing({ happened_on: undefined })],
     ['a mark on a day with a time', listing({ happened_on: '2026-11-02T00:00:00Z' })],
     ['a mark that does not say whether it has a note', listing({ noted: undefined })],
+    ['a mark that does not say whether it has documents', listing({ keeps_documents: undefined })],
     ['a reason to weigh it that is not text', listing({ still_weighing: 1 })],
     ['a fit of the person’s own above the scale', listing({ own_fit: 6 })],
     ['a mark that does not say whether it is still open', listing({ still_open: undefined })],

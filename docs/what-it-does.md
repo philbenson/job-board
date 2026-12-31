@@ -217,9 +217,9 @@ A person can add a job that no board here lists, such as one that a recruiter wr
 - A second job with the same company, title and place is refused, and the answer names the first. The three are compared as they are [between boards](#scoring).
 - What the person has on the job stays on it when they correct it, whatever its new words are. A job that was rated is not rated again: the lead says that it was changed since.
 - They close it with the day it closed. It then goes to [the closed jobs](#the-leads-and-their-order), as a posting does that is gone from its board, and comes back if they open it again.
-- Removing it takes all that is on it: the rating, the star, the mark with its updates, the note, the brief and the tailored resume. The service refuses to take more updates than the person was told of. What they have on a board's posting of the job stays.
+- Removing it takes all that is on it: the rating, the star, the mark with its updates, the note, the documents, the brief and the tailored resume. The service refuses to take more updates than the person was told of. What they have on a board's posting of the job stays.
 
-**When a board lists the job too**, the two are one lead, and the board's posting is the one shown. A rating, a mark, a star, a note or a writing on either counts for both. That holds if the board's jobs [reach the person](#links) and the posting was open on the day they found the job, or later. The board's posting stays a lead when they close their own. Where the board lists the job twice, the newer posting alone is shown until they are rated.
+**When a board lists the job too**, the two are one lead, and the board's posting is the one shown. A rating, a mark, a star, a note, a document or a writing on either counts for both. That holds if the board's jobs [reach the person](#links) and the posting was open on the day they found the job, or later. The board's posting stays a lead when they close their own. Where the board lists the job twice, the newer posting alone is shown until they are rated.
 
 **Only the words tie the two.** If the board writes the company, the title or the place in another way, names a place where the person gave none, or rewords its posting later, they are two jobs. One that the person applied to can then come up as new, and be rated again. Correcting the job to the board's words makes them one.
 
@@ -234,6 +234,16 @@ A person can keep a note beside any job that they may act on. Nobody else sees i
 - An address in it is a link for the person alone, and the service never opens it.
 
 What a person writes here changes no score. Their own fit, the pay and the days in the office can move a job [in the order of the leads](#the-leads-and-their-order).
+
+## Documents beside jobs
+
+A person can also keep documents beside a job, which they wrote or were given elsewhere: a resume, a cover letter, an interview guide, notes or a briefing. Nobody else sees them, and none goes to a model. **The web app shows them and has no form for one yet**: the requests under `/leads/{posting_id}/documents` add one, replace it and remove it, as [the description of the routes](../backend/openapi.json) says.
+
+- Each has its kind, a title and its text. It may also have a few words on what it is and how it stands, such as a draft that was not sent, and the day it was written.
+- The leads and the applications say only that there are some. They are read when the person opens them, and a button copies the text of one and nothing else.
+- The text is shown as it was written. Nothing in it is run, and no address in it is made a link.
+- They stand apart from the [brief](#briefs) and the [tailored resume](#tailored-resumes), which the service writes, and the page says so. Writing one of those changes no document.
+- They cover the job, as a [star](#stars) does. Where two copies of a job each had some before they became one, all of them are there.
 
 ## Questions about leads
 
@@ -329,6 +339,7 @@ A day here is any 24 hours, not a calendar day. Requests that failed count towar
 | Links | 25 at once, and 50 added a day |
 | Jobs that a person adds | 2,000, each with a text of 24,000 characters |
 | A note on a job | 10,000 characters, with 50 questions of the form, and 10 links |
+| Documents beside jobs | 20 for a job and 1,000 in all, each with a text of 60,000 characters |
 | Questions | one at a time, 20 a day, each of 500 characters |
 | Requests to the model for one question | 6 |
 | Briefs | one at a time, 10 a day |

@@ -22,7 +22,7 @@ Each package holds to a few rules, and some have no test behind them.
 
 **`marks`.** The interviewer is told the latest jobs passed on with a reason (`passes.py`), as data between `<passed>` tags. `order.py` says once in what order the marks come. Which day a mark or an update may have is said in `text/days.py`, for every day that a person gives. The stages of an application are named by `Stage` in `table_codes.py`, which the table's check is made from, so a new one needs a migration, and in `frontend/src/api/applicationUpdates.ts`.
 
-**`job_notes`.** One model, `JobNote` in `note.py`, checks a note as it is written and as it is read. So a rule that is tightened needs the stored notes migrated first. Which note answers for a job is said in `postings/duplicates.py`. Nothing of a note is given to a model, which `test_what_a_provider_is_sent.py` holds.
+**`job_notes`.** One model, `JobNote` in `note.py`, checks a note as it is written and as it is read. So a rule that is tightened needs the stored notes migrated first. Which note answers for a job is said in `postings/duplicates.py`. A document that the person brought is checked by `DocumentToWrite` in `document.py` as it is written, and never again. Nothing of a note or a document is given to a model, which `test_what_a_provider_is_sent.py` holds.
 
 **`resumes`.** The text is read by `python -I -m job_board.resumes.text_child`, which the service starts with an empty environment and limits on processor time and memory. The file is held in memory and never kept: an upload has a place from `ResumeTextReader.place` before a byte of it is read.
 
@@ -41,7 +41,7 @@ Neither notices a new read in a module that is on that list, or one that goes th
 2. **The search, then the checks** (`title_filters/search_and_checks.py`).
 3. **One board for each job** (`one_board_each` in `duplicates.py`). A posting is dropped before this step, never after it, or it would hold back its copies on other boards.
 
-`duplicates.py` also says once which postings a mark, a star, a note or a writing covers (`marks_of_job`, `stars_of_job`, `notes_of_job`, `writings_of_job`). Marking a job leaves its star, and `leads/search_request.py` puts starred leads first in each order, so an undone mark brings the lead back starred.
+`duplicates.py` also says once which postings a mark, a star, a note, a document or a writing covers (`marks_of_job`, `stars_of_job`, `notes_of_job`, `documents_of_job`, `writings_of_job`). Marking a job leaves its star, and `leads/search_request.py` puts starred leads first in each order, so an undone mark brings the lead back starred.
 
 `leads_of`, there too, says what a person's leads are, and `closed_leads_of` which of their jobs have closed. A job is in one of the two at most, and what orders and finds the leads takes either. **A lead can have no score**, since a job that they added is one before it is rated. What orders or compares by the score then takes `SCORE_OR_OWN_FIT` in `leads/rank.py`, and says where a job with neither goes: PostgreSQL puts a missing value first when it counts down.
 

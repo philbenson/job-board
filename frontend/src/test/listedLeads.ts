@@ -17,6 +17,7 @@ export function listedLeadWith(fields: Partial<ListedLead> = {}): ListedLead {
     changed_since_rated: false,
     still_weighing: null,
     noted: false,
+    keeps_documents: false,
     ...fields,
   }
 }

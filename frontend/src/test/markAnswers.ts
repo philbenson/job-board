@@ -71,6 +71,7 @@ export function markWith(fields: Partial<Mark> = {}): Mark {
     own_fit: null,
     still_weighing: null,
     noted: false,
+    keeps_documents: false,
     updates: [],
     ...fields,
     lead,

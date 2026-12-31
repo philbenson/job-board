@@ -23,8 +23,8 @@ These rules hold:
   (``still_to_be_rated``, then ``one_board_each``).
 - A job is one lead (``leads_of``), and is listed once among those that the checks
   dropped (``shown_among``) and among those that have closed (``closed_leads_of``).
-- A mark covers every posting with the job's key, and a star, a writing and a note reach
-  as far (``marks_of_job``).
+- A mark covers every posting with the job's key, and a star, a writing, a note and a
+  document reach as far (``marks_of_job``).
 
 A job is rated and shown twice when its boards write its company, title or place
 in different words. It is too when it moves along three boards and is never open on
@@ -63,6 +63,7 @@ from sqlalchemy.orm import InstrumentedAttribute, aliased
 from sqlalchemy.sql.base import ReadOnlyColumnCollection
 
 from job_board.models import (
+    JobDocument,
     JobNotes,
     LeadMark,
     LeadStar,
@@ -333,7 +334,7 @@ async def awaits_its_text(session: AsyncSession, posting_id: int) -> bool:
 def job_key_of(person_id: int, posting_id: int) -> ScalarSelect[str]:
     """The key of a posting's job, or null for one that does not exist or is another person's.
 
-    With a null key there is no mark, star, writing or note of the job to find.
+    With a null key there is no mark, star, writing, note or document of the job to find.
     """
     return (
         select(Posting.job_key)
@@ -415,6 +416,21 @@ def notes_by_posting(person_id: int) -> Subquery:
         .order_by(covered.id, *note_to_answer_with(covered.id))
         .subquery()
     )
+
+
+def documents_of_job(person_id: int, job_key: _Column[str]) -> Select[int]:
+    """The ids of the documents that this person keeps beside a job."""
+    kept = aliased(Posting)
+    return (
+        select(JobDocument.id)
+        .join(kept, kept.id == JobDocument.posting_id)
+        .where(JobDocument.person_id == person_id, kept.job_key == job_key)
+    )
+
+
+def keeps_documents(person_id: int) -> ColumnElement[bool]:
+    """Whether this person keeps any beside a posting's job, in a statement over ``postings``."""
+    return documents_of_job(person_id, Posting.job_key).correlate(Posting).exists()
 
 
 def still_to_be_rated(person_id: int) -> Subquery:

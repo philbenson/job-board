@@ -37,7 +37,7 @@ The code of a panel is in a folder of `src/components/`, named like its client i
 What several folders use is in four shared ones, and each of these imports only those before it:
 
 1. `wording`: words that several panels say, and how a text, a number or a day is read and written
-2. `controls`: fields, buttons and links, what keeps and sends what is typed, and where focus goes
+2. `controls`: fields, buttons and links, what keeps and sends what is typed, what copies a text, and where focus goes
 3. `panel`: a panel's heading, its list, its place on the page, what shows when it breaks, and when it asks the service again
 4. `job`: one job, as every list shows and changes it
 

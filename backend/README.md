@@ -184,7 +184,7 @@ Under `src/job_board/`, the larger parts are packages and the smaller ones are m
 | `evaluation` | measures the interviewer on made-up people, and the ratings against labels a person gave |
 | `functions` | the two scheduled functions: one queues who has postings left, one scores for one person |
 | `interview` | the interviewer, which asks one question at a time and fills in the profile |
-| `job_notes` | what a person keeps beside a job for themselves: a note, their own fit, and the details that they looked up |
+| `job_notes` | what a person keeps beside a job for themselves: a note with their own fit and the details that they looked up, and the documents that they brought |
 | `job_search` | which titles and places a posting must have to be rated for a person; the order and the search of the leads read places through it too |
 | `leads` | lists a person's leads, as they search and order them; works out each one's rank, with the weights they chose or the defaults; keeps the weights they chose, and which jobs they starred |
 | `links` | reads a pasted job address, and says how each pasted job stands |

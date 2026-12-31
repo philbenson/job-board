@@ -210,6 +210,16 @@ class Planted:
             **values,
         )
 
+    def document(self, reader: Reader, posting_id: int, **said: Any) -> int:
+        """One that the person keeps beside the job, by the names of the table's columns."""
+        values = {"kind": "notes", "title": "Tides", "text": "High at six.", **said}
+        values |= {"person_id": reader.id, "posting_id": posting_id}
+        return self._one(
+            f"INSERT INTO job_documents ({', '.join(values)}) "
+            f"VALUES ({', '.join(f':{name}' for name in values)}) RETURNING id",
+            **values,
+        )
+
     def form(self, posting_id: int, written: int | None, long: int | None) -> None:
         """What the fetcher read of the posting's application form; None twice is unknown."""
         self._one(

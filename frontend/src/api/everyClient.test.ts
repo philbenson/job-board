@@ -8,6 +8,7 @@ import * as briefs from './briefs.ts'
 import * as filters from './filters.ts'
 import { fetchHealth } from './health.ts'
 import * as interview from './interview.ts'
+import { readJobDocuments } from './jobDocuments.ts'
 import { readJobNote } from './jobNotes.ts'
 import { EVERY_LEAD, readLeads } from './leads.ts'
 import * as leadWeights from './leadWeights.ts'
@@ -64,6 +65,10 @@ const CLIENTS: Record<string, Client> = {
   ),
   'interview retryInterview': changes(interview.retryInterview),
   'interview deleteInterview': changes(interview.deleteInterview),
+  'jobDocuments readJobDocuments': reads(
+    (token, signal) => readJobDocuments(token, POSTING, signal),
+    15_000,
+  ),
   'jobNotes readJobNote': reads((token, signal) => readJobNote(token, POSTING, signal)),
   'leadWeights fetchLeadWeights': reads(leadWeights.fetchLeadWeights),
   'leadWeights saveLeadWeights': changes((token, signal) =>

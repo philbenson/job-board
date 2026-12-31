@@ -67,6 +67,7 @@ const MARK_FIELDS: Record<keyof Mark, Check> = {
   own_fit: orNull(isScore),
   still_weighing: orNull(isText),
   noted: isYesOrNo,
+  keeps_documents: isYesOrNo,
   lead: isLead,
   updates: (value) => Array.isArray(value) && value.every(isUpdate),
 }

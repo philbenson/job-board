@@ -124,6 +124,7 @@ describe('MarksPanel', () => {
         own_fit: 4,
         still_weighing: 'The commute.',
         noted: true,
+        keeps_documents: true,
       }),
     ])
 
@@ -131,6 +132,7 @@ describe('MarksPanel', () => {
 
     expect(await screen.findByText('Still weighing: The commute.')).toBeVisible()
     expect(screen.getByRole('button', { name: /^Show your note/ })).toBeVisible()
+    expect(screen.getByRole('button', { name: /^Show your documents/ })).toBeVisible()
     expect(screen.getByText('Your fit 4 out of 5')).toBeVisible()
     expect(screen.getByText('Your fit 2 out of 5').closest('details')).not.toBeNull()
   })

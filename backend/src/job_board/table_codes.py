@@ -83,6 +83,10 @@ PURPOSES: tuple[Purpose, ...] = get_args(Purpose)
 WritingKind = Literal["brief", "resume"]
 WRITING_KINDS: tuple[WritingKind, ...] = get_args(WritingKind)
 
+# What a document is that a person keeps beside a job, in the order that they are shown in.
+DocumentKind = Literal["resume", "cover-letter", "interview-guide", "notes", "briefing"]
+DOCUMENT_KINDS: tuple[DocumentKind, ...] = get_args(DocumentKind)
+
 # What dropped a posting: a word on the person's own list, a level below the
 # one they want, or a programming language they do not have.
 type DropKind = Literal["word", "level", "language"]

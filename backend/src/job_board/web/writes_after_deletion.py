@@ -25,11 +25,12 @@ NOT_SAVED = "Your data was deleted while this was on its way, so nothing was sav
 DATA_DELETED = "The person's data was deleted while this was on its way"  # for the description
 
 # Sent as a PUT or a POST for a signed-in person, and never answered so: two only
-# read. The others look first for the update they correct, or for the lead they star or keep a
-# note on, and find none.
+# read. The others look first for the update or the document they correct, or for the lead they
+# star or keep a note on, and find none.
 SAVE_NOTHING_NEW = {
     "/filters/words/preview",
     "/leads/search",
+    "/leads/{posting_id}/documents/{document_id}",
     "/leads/{posting_id}/note",
     "/marks/{posting_id}/updates/{update_id}",
     "/stars/{posting_id}",

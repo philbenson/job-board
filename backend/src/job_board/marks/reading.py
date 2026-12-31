@@ -12,6 +12,7 @@ from job_board.leads.listing import OF_A_NOTE, Lead, beside_the_notes
 from job_board.marks.order import LATEST_MARK_FIRST
 from job_board.marks.updates import Update, updates_on
 from job_board.models import LeadMark, Posting
+from job_board.postings.duplicates import keeps_documents
 from job_board.table_codes import MarkKind
 
 
@@ -47,6 +48,9 @@ class Mark(BaseModel):
         "not."
     )
     noted: bool = Field(description="Whether the person keeps a note beside this job.")
+    keeps_documents: bool = Field(
+        description="Whether the person keeps documents of their own beside this job."
+    )
     lead: Lead
     updates: list[Update] = Field(
         description="What has happened since they applied, latest first; none for a pass."
@@ -84,6 +88,7 @@ def _of_today(person_id: int) -> Select[*tuple[Any, ...]]:
         Posting.closed_at.is_(None).label("still_open"),
         *has_each_writing(person_id),
         *OF_A_NOTE,
+        keeps_documents(person_id).label("keeps_documents"),
     )
     return beside_the_notes(today.select_from(Posting), person_id)
 

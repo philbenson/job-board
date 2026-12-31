@@ -32,6 +32,7 @@ const LEAD = {
   changed_since_rated: false,
   still_weighing: 'The commute.',
   noted: true,
+  keeps_documents: true,
   closed_at: null,
 } satisfies ListedLead
 
@@ -53,6 +54,7 @@ const OLD_LEAD = {
   changed_since_rated: false,
   still_weighing: null,
   noted: false,
+  keeps_documents: false,
   closed_at: '2026-08-01T00:00:00Z',
 } satisfies ListedLead
 
@@ -157,6 +159,7 @@ describe('readLeads', () => {
       () => withLead({ changed_since_rated: undefined }),
     ],
     ['a lead that does not say whether it has a note', () => withLead({ noted: undefined })],
+    ['a lead that does not say whether it has documents', () => withLead({ keeps_documents: undefined })],
     ['a lead that does not say whether it has closed', () => withLead({ closed_at: undefined })],
     ['a day it closed that is not a date', () => withLead({ closed_at: 'lately' })],
     ['a reason to weigh it that is not text', () => withLead({ still_weighing: 1 })],

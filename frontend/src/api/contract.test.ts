@@ -26,7 +26,11 @@ const paths = (holds: (source: string) => boolean) =>
     .map(([path]) => path)
 
 // Routes with no form to ask them yet. One leaves the list with the client that asks it.
-const NOT_ASKED_YET = ['/own-jobs', '/own-jobs/{posting_id}']
+const NOT_ASKED_YET = [
+  '/leads/{posting_id}/documents/{document_id}',
+  '/own-jobs',
+  '/own-jobs/{posting_id}',
+]
 
 describe('API clients', () => {
   it('are found by how they ask', () => {

@@ -17,6 +17,7 @@ Everything in this table is in the database. What the service holds elsewhere, s
 | Requests for a score that brought none and may have been billed | which posting, why and when | until the first run of scoring for them once it is a day old |
 | Marks, updates and stars | the lead as it stood, their reason for passing, the day they applied or passed if they gave one, their updates with their notes, their stars, and when each of these was made, though no page shows when a star was | until they take it back |
 | Notes on jobs | what the person wrote beside a job: their note and their own fit, why they are still weighing it, what they mean to ask for or asked, what they know of its pay, its days in the office, whether it means moving, the agency it came through and the technologies it names, how its people rate the workplace, what its application form asks, and the addresses of other pages about it | until they empty the note, or remove the job if they added it |
+| Documents beside jobs | those that the person brought, such as a cover letter: the kind, the title and the text of each, and a few words about it and the day it was written, where they gave them | until they remove it, or remove the job if they added it |
 | Order and filter words | how much each part of the order weighs, and the words they filter titles by | until they change them |
 | Links | the site the job is on, the employer's board there and the job; never the address they pasted | until they delete their data, a removed link too |
 | Jobs that they added | what they gave of each: title, company, place, kind of workplace, web address, text, pay, and the days it was found, published and closed | until they remove the job, with all that they have on it |
@@ -56,7 +57,7 @@ Each request goes to the company whose key the person saved, Anthropic, OpenAI o
 | A brief | the posting, the profile, and the resume's checked text |
 | A tailored resume | the posting and the resume's checked text |
 
-**What a person writes in a note beside a job goes to no model**, and nobody else sees it. Two things that follow from it do reach the model that answers a question about their leads. The leads come to it in the order of the list, in which the fit, the pay and the days in the office that they noted [can count](what-it-does.md#the-leads-and-their-order). And it can ask which jobs they are still weighing, though it is not told why.
+**What a person writes in a note beside a job goes to no model**, nor does a document that they keep there, and nobody else sees either. Two things that follow from the note do reach the model that answers a question about their leads. The leads come to it in the order of the list, in which the fit, the pay and the days in the office that they noted [can count](what-it-does.md#the-leads-and-their-order). And it can ask which jobs they are still weighing, though it is not told why.
 
 Only text that the person has checked and saved is sent as their resume; the PDF never is. The service asks OpenAI not to store its requests. What each company does with what it is sent is in that company's own terms, which the service cannot answer for.
 
