@@ -16,7 +16,7 @@ This page is for someone who reads the code and asks why it is that way. Each ch
 
 **Clerk for sign-in, with its proofs checked here.** Accounts and their security are a product of their own, so Clerk runs them, and the service keeps one row for each person. The service checks every sign-in itself, against the public key, the issuer and the web addresses it was started with, so no request waits on a call to Clerk.
 
-**The leads searched on the server.** A person's [leads](glossary.md) are the open jobs rated for them, or added by them, that they have not yet marked. The list is cut into pages of 100, so a search in the browser would miss every lead past the page it holds. What is asked for goes in the request's body, since servers on the way may log a request's address, and seldom its body. That gives up an address a person could bookmark for a search.
+**The [leads](glossary.md) searched on the server.** The list is cut into pages of 100, so a search in the browser would miss every lead past the page it holds. What is asked for goes in the request's body, since servers on the way may log a request's address, and seldom its body. That gives up an address a person could bookmark for a search.
 
 **The order of the leads worked out at each read.** The model rates how well a posting fits once, and the database adds newness, pay and place under the person's own weights. A change of weights, pay or places therefore reorders the list with no call to a model.
 
@@ -54,7 +54,7 @@ This page is for someone who reads the code and asks why it is that way. Each ch
 
 **Each person's own key, tried before it is saved.** Everything a model does for a person is on their own key, so they choose the company and pay it themselves. The service tries a key by reading about the model it will use, which generates nothing and costs nothing. An account that can read about a model but cannot pay for it is therefore found out only at the first real request.
 
-**Three model providers behind one package.** [Personal data](personal-data.md#what-is-sent-to-a-model) names the three companies. All that differs between them stands in one package, `providers/`, and the rest asks whichever one the person's key is of, so a key goes only to its own company. Each has one model for everything, and how well the three compare has not been measured. The cost is memory, since each company's library is large, so none is loaded until it is needed.
+**Three model providers behind one package.** All that differs between them stands in one package, `providers/`, and the rest asks whichever one the person's key is of, so a key goes only to its own company. Each has one model for everything, and how well the three compare has not been measured. The cost is memory, since each company's library is large, so none is loaded until it is needed.
 
 **What one company's model wrote is told plainly to the next.** A reply holds parts that only its writer can read, such as sealed reasoning, and an interview outlives a change of key. So before each request, a reply that another company's model wrote is turned into its plain words and its calls to tools. Two of the three may also refuse a reply of their own made on another key, so for them that is turned too. The interview goes on where it was, without the earlier model's reasoning.
 

@@ -117,7 +117,7 @@ It asks the model about at most 25 postings, on your key, and prints a line for 
 INFO:     job_board.scoring.batch: person 1: 25 rated, 0 unreadable, finished (postings outside their search: 96 by title, 0 by place)
 ```
 
-If it prints nothing, nobody has both a working key and a target title yet. The web app says that your profile must first have gone half an hour without a change. That holds only where a schedule starts scoring: this command does not wait.
+If it prints nothing, nobody has both a working key and a target title yet. The web app says that your profile must first have gone half an hour without a change. That holds only for the [schedule on AWS](../infra/README.md): this command does not wait.
 
 If it says `0 rated`, the words after the counts give the reason:
 

@@ -10,7 +10,7 @@ A job board that reads postings for you. You describe the work you want, and it 
 - **Lists your leads** by fit, newness, pay and place, weighed as you choose, with a reason for each score.
 - **Keeps your notes and documents** beside a job, and what happened since you applied.
 - **Answers questions** about your leads, and writes a brief about any one of them.
-- **Tailors your resume** to a job, and keeps your own words wherever it cannot trace the new ones to them.
+- **Tailors your resume** to a job, and keeps your own words wherever the new ones hold a number, a name or a job title that yours do not.
 - **Deletes everything** it keeps of you when you ask, but for [the few things it cannot reach](docs/personal-data.md#what-a-deletion-does-not-reach).
 
 ## Where it stands
@@ -55,7 +55,7 @@ With Docker, uv and Node on your computer, three blocks of commands start the da
 - **Plain code reads first.** A title and a place rule many postings out at no cost, so your key is spent on the rest.
 - **Putting the leads in order needs no model.** The database works out their order each time the list is read, so changing how much fit, newness, pay or place counts costs nothing.
 - **A model that answers questions can only read.** A posting may hold orders meant for it, and the worst they can do is spoil one answer and use up the six requests a question may make on your key.
-- **A line of a tailored resume is refused when plain code cannot trace it to your own words.** One made-up line can cost you a job, so the model does not decide.
+- **A line of a tailored resume is refused when plain code finds something in it that your own lines do not hold**, such as a number, a name or a job title. One made-up line can cost you a job, so the model does not have the last word.
 - **An interview is saved after every step.** You can close the page, come back, and go on where you were.
 
 [Design choices](docs/design-choices.md) has the rest, and what each one gives up.

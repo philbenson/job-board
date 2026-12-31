@@ -21,7 +21,7 @@ This page is for a reader who meets a common word here that seems to mean someth
 
 | Word | What it means here |
 | --- | --- |
-| Reach | a board's jobs reach a person if the fetcher's settings name the board, or if one of the person's own links does. The code says that the postings of such a board count for the person. A job that they added reaches them alone. A search reaches a posting whose title and place it accepts |
+| Reach | a board's jobs reach a person if the fetcher's settings name the board, or if one of the person's own links does. A job that they added reaches them alone. The code says of a posting that reaches a person that it counts for them. A search reaches a posting whose title and place it accepts |
 | Left to rate | what an open posting is for a person when it reaches them, it has a text if they added it, the job has neither a rating nor a mark of theirs, no reply about the posting was unreadable, and it is not waiting a day after a request that failed. Their search and title filters judge it only afterwards, so many postings that are left are never rated |
 | Search | the titles and places in a person's profile, which a posting must match to be rated, unless they pasted its link or added the job. The code has it in `job_search/`. What a person asks of the list of leads is a search too, in `leads/search_request.py`, and changes no rating |
 | Family | titles that employers use for one kind of work, such as those of software engineering. Looking for one finds the others |

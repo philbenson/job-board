@@ -113,7 +113,7 @@ Scoring rates each open posting left for a person against their profile, with a 
 
 Scoring is a command that a schedule starts, so new leads appear after a run, not while a person waits. [Scoring by hand](../backend/README.md#scoring-by-hand) says how to run it, and what it does when a request fails.
 
-Each job is rated once, against the profile as it was then. So where scoring runs on a schedule, it waits until the profile has gone half an hour without a change. If a person leaves an interview alone for longer than that, jobs are rated against what it has saved into the profile so far. A person who runs the scoring command themselves does not wait.
+Each job is rated once, against the profile as it was then. So the [schedule on AWS](../infra/README.md) waits until the profile has gone half an hour without a change. If a person leaves an interview alone for longer than that, jobs are rated against what it has saved into the profile so far. The scoring command does not wait, whether a person starts it or a schedule of their own does.
 
 For each posting it keeps:
 
@@ -305,7 +305,7 @@ It lets three more through on purpose. A stricter check would refuse honest line
 
 So the page asks the person to read each line against their own before they send it, and to look for a degree, a job title or an employer they never had. They can change the text, and go back to what was written. Their own changes are not checked.
 
-What they type is kept nowhere but on the page until they save it, and the browser asks before they leave with it unsaved. If the job is in none of the lists that the page shows, as after its posting closes, the page shows what they typed above the leads, to copy or to let go.
+What they type is kept nowhere but on the page until they save it, and the browser asks before they leave with it unsaved. If the job is neither among the leads nor among the jobs applied to that the page shows, as after its posting closes, the page shows what they typed above the leads, to copy or to let go.
 
 The tailored resume stays with its job until the person throws it away or has another written. With it stays every line of the resume it was made from, the ones it left out too. Both stay even if the resume itself is removed, and the page says when that has changed since. It is text to copy, and no file is made.
 

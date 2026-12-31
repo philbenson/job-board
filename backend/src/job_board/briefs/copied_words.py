@@ -40,9 +40,10 @@ _SAY_NOTHING = frozenset(
 
 
 def skill_lines(profile: Profile) -> str:
-    """The skills in a profile, as the model is sent them: all of it that a fit may rest on.
+    """The skills in a profile, worded as the model reads them: all of it that a fit may rest on.
 
-    A section that the profile gains stays out until it is added here and in ``prompt.py``.
+    The model is sent the whole profile. No fit rests on a section that the profile gains
+    until it is added here and in ``prompt.py``.
     """
     skills = profile_text(Profile(skills=profile.skills)).splitlines()
     return "\n".join(skills[1:])  # the first line is this service's own heading
