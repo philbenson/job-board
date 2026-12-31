@@ -1,11 +1,12 @@
 # Repository tools
 
-This folder holds two tools:
+This folder holds three tools:
 
 - [the public-content check](#the-public-content-check), which keeps private details out of this public repository. Read its section before you commit: the check stops a commit or a push only once you have [turned its hooks on](#the-git-hooks);
-- [the notice about the scheduled functions](#the-notice-about-the-scheduled-functions), which a workflow runs once a day.
+- [the notice about the scheduled functions](#the-notice-about-the-scheduled-functions), which a workflow runs once a day;
+- [the check of the samples](#the-check-of-the-samples), which finds commands on the pages that name something no longer in the code.
 
-The tests of both run with one command, from the repository root:
+The tests of all three run with one command, from the repository root:
 
 ```sh
 python3 -m unittest discover -s tools/tests
@@ -113,3 +114,24 @@ Anyone can read the issue and the workflow's log. The issue holds at most two sh
 It exits 0 when it could look, whatever it found, and 2 when it could not. It refuses to run outside GitHub Actions, where it would open the issue under your own name. To have it look now, start **functions behind** from the Actions page.
 
 Its tests never ask GitHub anything. They put a stand-in in place of `github`, the one function that reaches it.
+
+## The check of the samples
+
+The pages give commands to copy, and a page does not change by itself when a file or an option is renamed. `samples_check.py` reads every sample, which is a block of code on a tracked page, and every command inside a line of text. It looks up each name in them that this repository makes: files and folders, modules and their options, npm scripts, settings, Docker's services and arguments, names on AWS and in Terraform, tables and columns, the versions that the workflows use, and what a printed line says. One that is gone fails, with its page and line and where it was looked for.
+
+From the repository root:
+
+```sh
+python3 tools/samples_check.py
+```
+
+When you write a sample:
+
+- **Say where it starts**, in words above it, in the same section or in one that holds that section: "from `backend/`", "from this folder", "from the repository root" or "in the same terminal". The nearest of these counts, and a path is looked up from there alone.
+- **Mark one that names nothing of this repository**, or it fails. The mark goes right above the sample, and gives the reason to whoever edits the page next: `<!-- not checked: every name in it is Amazon's -->`. The page as shown on GitHub leaves it out. A mark above a sample in which something can be looked up fails too.
+
+It runs no sample. So it cannot tell that a command works, that it prints what the page says, that the steps are in the right order, that an option of another program exists, or that a name from AWS, GitHub, Clerk or Render is right. It does not check what the words around a sample say, and it passes a name that only a comment in the code still holds.
+
+It needs only Python 3.9 or newer. It exits 0 when nothing failed, 1 when something did, and 2 when it could not run. The workflow `.github/workflows/samples-check.yml` runs it on every push. On `main` a failure is only noted on the run, which passes all the same: Render deploys a commit once all of its checks have passed, and a wrong page should not hold a deployment back.
+
+Its tests write their own pages in a small invented repository, so no change to a real page can fail them.

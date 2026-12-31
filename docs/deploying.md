@@ -22,6 +22,7 @@ None of these starts the fetcher, which collects postings from job boards, or sc
    - Find the API keys page. It holds the publishable key, the Frontend API URL and the JWT public key, which step 3 of [Creating it](#creating-it) asks for.
 2. **The encryption key.** Make it on your own machine:
 
+   <!-- not checked: it makes a key with Python alone, and names nothing of this repository -->
    ```sh
    python3 -c 'import base64, secrets; print(base64.urlsafe_b64encode(secrets.token_bytes(32)).decode())'
    ```

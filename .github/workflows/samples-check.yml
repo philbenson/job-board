@@ -1,0 +1,25 @@
+name: samples check
+
+# Every push looks up the names in the samples on the pages, whatever it changed: a
+# rename in the code makes a page wrong that the push did not touch. The tests of the
+# script run in the public check.
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+
+      # The host deploys a commit of main only when every check of it has passed
+      # (render.yaml), and a wrong page is no reason to hold a deploy back. So on main
+      # this step can fail, and says so on the run, but the check passes.
+      - name: Check the samples
+        continue-on-error: ${{ github.ref == 'refs/heads/main' }}
+        run: python3 tools/samples_check.py

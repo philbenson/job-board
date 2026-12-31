@@ -4,6 +4,7 @@ job-board collects postings from companies' job boards, and has a language model
 
 Nothing here is needed to run job-board on your own machine. The web service, the front end and the database live elsewhere, as [deploying it](../docs/deploying.md) says; the functions only need an address for the database.
 
+<!-- not checked: a drawing of what runs on AWS, which names no file or folder -->
 ```
  once a day                        every 15 minutes
  EventBridge schedule              EventBridge schedule
@@ -98,6 +99,7 @@ Run the commands from this folder, `infra/`. They use `us-east-1`. For another r
 
 Turn on multi-factor sign-in for the account. Then sign in from the command line, with credentials that expire:
 
+<!-- not checked: every name in it is Amazon's -->
 ```sh
 aws login
 export AWS_REGION=us-east-1
@@ -110,6 +112,7 @@ If Terraform later says it finds no credentials, hand it the same ones: `eval "$
 
 First ask GitHub how it names the repository that will deploy, with your own account's name and the repository's in place of `OWNER/REPOSITORY`:
 
+<!-- not checked: the address is GitHub's, and the repository is the reader's own -->
 ```sh
 gh api repos/OWNER/REPOSITORY/actions/oidc/customization/sub --jq .sub_claim_prefix
 ```
@@ -263,9 +266,10 @@ Two emails come soon after the first deployment, saying that the fetcher and dis
 
 Merge the change to `main`, and wait for the web service to be deployed before you run the workflow **deploy to AWS** again, as in [step 6](#6-deploy). Below, "the workflow" alone means that one. The web service's deployment is what brings the database to its newest migration, and the workflow does not look whether that has happened. Two things must be true first:
 
-1. On the repository's **Actions** page, the newest run on `main` of each of **main**, **infrastructure**, **blueprint** and **public check** has finished and passed. The run named **main** holds the backend's, the web app's, the image's and the fetcher's checks.
+1. On the repository's **Actions** page, the newest run on `main` of each of **main**, **infrastructure**, **blueprint** and **public check** has finished and passed. The run named **main** holds the backend's, the web app's, the image's and the fetcher's checks. A run named **samples check** is about the commands on the repository's pages, and stops no deployment.
 2. On the service's **Deploys** page at Render, the live commit is the newest one on `main`, or nothing that Render deploys has changed since it. This lists what has changed. Compare it with the paths under `buildFilter` in `render.yaml`:
 
+   <!-- not checked: it names only a commit and a branch -->
    ```sh
    git fetch origin && git diff --name-only LIVE_COMMIT origin/main
    ```
@@ -493,12 +497,14 @@ aws sqs receive-message --queue-url "$QUEUE" --max-number-of-messages 10 --visib
 
 Find the cause in the log and mend it. Then delete the messages:
 
+<!-- not checked: QUEUE is set in the sample above, and the rest is Amazon's -->
 ```sh
 aws sqs purge-queue --queue-url "$QUEUE"
 ```
 
 Nobody loses a score by this: dispatch queues everyone who still has a posting left to rate, once their profile has gone half an hour without a change. To try the old messages again instead, move them back:
 
+<!-- not checked: QUEUE is set two samples above, and the rest is Amazon's -->
 ```sh
 aws sqs start-message-move-task --source-arn "$(aws sqs get-queue-attributes --queue-url "$QUEUE" \
   --attribute-names QueueArn --query Attributes.QueueArn --output text)"
