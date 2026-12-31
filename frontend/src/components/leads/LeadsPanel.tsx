@@ -26,7 +26,7 @@ import { joined } from '../writings/useWritings.ts'
 import { LeadActions, type MarkShown } from './LeadActions.tsx'
 import { LeadFilter } from './LeadFilter.tsx'
 import { LeadList } from './LeadList.tsx'
-import { searchedFor } from './leadSearchText.ts'
+import { listSaid } from './leadSearchText.ts'
 import { useAdriftTexts } from './useAdriftTexts.ts'
 
 const LOADING = 'Loading your leads…'
@@ -80,11 +80,11 @@ function postingId(lead: ListedLead): number {
 
 /**
  * The signed-in person's leads, as the backend ordered them, with a form to find some
- * among them. They are read a page at a time, on mount, and again each time the page
- * comes back into view, so a tab left open picks up the postings scored meanwhile.
- * `useListPages` says which answers are shown. A refresh that fails keeps the list
- * there is, says so, and offers Retry; after a search that fails, the form is what
- * tries again. Everything from a posting is shown as text.
+ * among them, or to find the closed jobs in their place. They are read a page at a time,
+ * on mount, and again each time the page comes back into view, so a tab left open picks
+ * up the postings scored meanwhile. `useListPages` says which answers are shown. A
+ * refresh that fails keeps the list there is, says so, and offers Retry; after a search
+ * that fails, the form is what tries again. Everything from a posting is shown as text.
  *
  * A lead the person marks stays in its place, with how it is marked and an Undo, until
  * the next list, which does not hold it. Once a change has been made, no list asked for
@@ -395,7 +395,7 @@ export function LeadsPanel({
   const problemElsewhere =
     problem === null || problemOnList ? '' : `${problem.job}: ${problem.gone}`
   const said = reading === null ? status || loaded : LOADING
-  const lookedFor = shown === null ? '' : searchedFor(shown.query)
+  const listSays = shown === null ? '' : listSaid(shown.query, shown.items.length > 0)
 
   return (
     <section aria-labelledby={PAGE_PARTS.leads.id}>
@@ -417,26 +417,28 @@ export function LeadsPanel({
           Retry <span className="visually-hidden">leads</span>
         </button>
       )}
-      {shown !== null && shown.items.length === 0 && lookedFor === '' && (
-        <p>
-          No leads to show. Leads appear once your model key and at least one
-          target title are saved and your profile has gone half an hour without
-          a change, when scoring next runs. They leave when you say you applied
-          or pass. Only postings that match your titles and places
-          are scored. If no new ones appear, see whether the line on your saved
-          model key, above, says that scoring stopped. If it does not, try a
-          shorter or more common title.
-        </p>
+      {shown !== null && shown.items.length === 0 && listSays === '' && (
+        <>
+          <p>
+            No leads to show. Leads appear once your model key and at least one
+            target title are saved and your profile has gone half an hour without
+            a change, when scoring next runs. They leave when you say you applied
+            or pass. Only postings that match your titles and places
+            are scored. If no new ones appear, see whether the line on your saved
+            model key, above, says that scoring stopped. If it does not, try a
+            shorter or more common title.
+          </p>
+          <button type="button" onClick={() => find({ ...shown.query, closed: true })}>
+            Show closed jobs
+          </button>
+        </>
       )}
-      {shown !== null && (shown.items.length > 0 || lookedFor !== '') && (
+      {shown !== null && (shown.items.length > 0 || listSays !== '') && (
         <LeadFilter shown={shown.query} weighing={weighing} onFind={find} />
       )}
-      {shown !== null && shown.items.length === 0 && lookedFor !== '' && (
-        <p>{`No leads match: ${lookedFor}. Ask for less, or clear the form to see them all.`}</p>
-      )}
+      {listSays !== '' && <p>{listSays}</p>}
       {shown !== null && shown.items.length > 0 && (
         <>
-          {lookedFor !== '' && <p>{`Only leads that match: ${lookedFor}.`}</p>}
           <LeadList leads={shown.items} query={shown.query}>
             {(lead, level) => (
               <>

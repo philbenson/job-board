@@ -32,6 +32,7 @@ const LEAD = {
   changed_since_rated: false,
   still_weighing: 'The commute.',
   noted: true,
+  closed_at: null,
 } satisfies ListedLead
 
 // A rating made before its details were asked for.
@@ -52,6 +53,7 @@ const OLD_LEAD = {
   changed_since_rated: false,
   still_weighing: null,
   noted: false,
+  closed_at: '2026-08-01T00:00:00Z',
 } satisfies ListedLead
 
 const LEADS = { leads: [LEAD, OLD_LEAD], total: 3, weighing: true } satisfies LeadsBody
@@ -155,6 +157,8 @@ describe('readLeads', () => {
       () => withLead({ changed_since_rated: undefined }),
     ],
     ['a lead that does not say whether it has a note', () => withLead({ noted: undefined })],
+    ['a lead that does not say whether it has closed', () => withLead({ closed_at: undefined })],
+    ['a day it closed that is not a date', () => withLead({ closed_at: 'lately' })],
     ['a reason to weigh it that is not text', () => withLead({ still_weighing: 1 })],
     ['matches that are not a list', () => withLead({ matches: 'Go' })],
     ['a gap that is not text', () => withLead({ gaps: [7] })],

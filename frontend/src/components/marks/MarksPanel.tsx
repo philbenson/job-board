@@ -57,8 +57,8 @@ const UNDOING = 'Undoing…'
 const UNDONE = 'Undone'
 // What is known of the marked posting alone: an open copy on another board is
 // a lead again.
-const UNDONE_UNLISTED =
-  'Undone. Its board no longer lists this job, so it returns to your leads only if another board does.'
+const UNDONE_CLOSED =
+  'Undone. This job has closed, so it is back among your closed jobs, unless another board lists it.'
 
 type ChangeWords = { running: string; made: string; failed: string; unsure: string }
 
@@ -250,7 +250,7 @@ export function MarksPanel({
       return
     }
     setAsking(null)
-    setStatus(mark.still_open ? UNDONE : UNDONE_UNLISTED)
+    setStatus(mark.still_open ? UNDONE : UNDONE_CLOSED)
     if (focusHere(item)) {
       const beside = item?.nextElementSibling ?? item?.previousElementSibling
       const next = jobHeading(beside) ?? heading.current

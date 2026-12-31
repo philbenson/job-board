@@ -1504,6 +1504,12 @@ export interface components {
              * @default false
              */
             still_weighing: boolean;
+            /**
+             * Closed
+             * @description Whether to give, in place of the open leads, the jobs that have closed: those that no board they stood on lists any longer.
+             * @default false
+             */
+            closed: boolean;
             /** @default best */
             sort: components["schemas"]["Sort"];
             /**
@@ -1752,6 +1758,11 @@ export interface components {
              * @description The weighted share of the four parts the leads are ordered by, after the starred ones, rounded: two leads that show one rank may still differ.
              */
             rank: number;
+            /**
+             * Closed At
+             * @description When its board stopped listing the job, or the day the person gave for one that they added. Null while it is open.
+             */
+            closed_at: string | null;
             /**
              * Starred
              * @description Whether the person starred this job, on any board. Starred leads come first.

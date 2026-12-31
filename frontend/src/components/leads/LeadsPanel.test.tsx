@@ -76,6 +76,7 @@ const PLATFORM_LEAD = {
   changed_since_rated: false,
   still_weighing: null,
   noted: false,
+  closed_at: null,
 } satisfies ListedLead
 
 // Rated before the details were asked for, so it has none.
@@ -106,6 +107,7 @@ const STAFF_ENGINEER = {
   changed_since_rated: false,
   still_weighing: null,
   noted: false,
+  closed_at: null,
 } satisfies ListedLead
 
 function answer(status: number, body: LeadsBody | { detail: string }): Promise<Response> {

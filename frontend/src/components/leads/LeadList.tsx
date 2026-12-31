@@ -3,6 +3,7 @@ import type { LeadQuery, LeadSort, ListedLead } from '../../api/leads.ts'
 import { LeadNote } from '../job/LeadNote.tsx'
 import { LeadName, LeadRating } from '../job/LeadParts.tsx'
 import { isOwnJob } from '../job/ownJob.ts'
+import { dayOfMoment } from '../wording/dayText.ts'
 
 // The board gives the date of the last change and not what changed, which may be too
 // little for a reader to notice, so this says no more. Of the boards, only Greenhouse
@@ -49,6 +50,7 @@ export function LeadList({
   children: (lead: ListedLead, level: 'h3' | 'h4') => ReactNode
 }) {
   const { name, note } = ORDERS[query.sort]
+  const jobs = query.closed ? 'Your closed jobs' : 'Your leads'
   const unrated = leads.some((lead) => lead.score === null)
   const goesByRatings = query.sort !== 'newest'
   const items = (some: ListedLead[], level: 'h3' | 'h4') =>
@@ -57,7 +59,14 @@ export function LeadList({
         <LeadName lead={lead} level={level} />
         <LeadRating lead={lead} />
         {lead.changed_since_rated && <p>{isOwnJob(lead) ? CHANGED_BY_THEM : CHANGED_SINCE}</p>}
-        <LeadForm quick={lead.quick_apply} />
+        {lead.closed_at === null ? (
+          <LeadForm quick={lead.quick_apply} />
+        ) : (
+          <p>
+            {isOwnJob(lead) ? 'You closed this job on' : 'No longer listed on its board since'}{' '}
+            {dayOfMoment(lead.closed_at)}
+          </p>
+        )}
         <LeadNote lead={lead} listed={lead} under={level} />
         {children(lead, level)}
       </li>
@@ -73,10 +82,12 @@ export function LeadList({
       </p>
       {/* How many are rated in a day is said by `dailyLimit` in
           src/components/modelKey/modelKeyWords.ts, from what the service sends. */}
-      <p>
-        Newer postings are rated first; older ones follow on later runs while
-        there is room.
-      </p>
+      {!query.closed && (
+        <p>
+          Newer postings are rated first; older ones follow on later runs while
+          there is room.
+        </p>
+      )}
       <p>
         Starred leads come first. {note}
         {query.by_company && ' Each company stands where its first lead does.'}
@@ -84,7 +95,7 @@ export function LeadList({
         {goesByRatings && leads.some((lead) => lead.noted) && ` ${WITH_A_NOTE}`}
       </p>
       {query.by_company ? (
-        <ul aria-label={`Your leads by company, ${name}`}>
+        <ul aria-label={`${jobs} by company, ${name}`}>
           {companiesOf(leads).map(([first, ...others]) => (
             // By company, as a star or a mark can change which lead is first.
             <li key={first.company}>
@@ -94,7 +105,7 @@ export function LeadList({
           ))}
         </ul>
       ) : (
-        <ol aria-label={`Your leads, ${name}`}>{items(leads, 'h3')}</ol>
+        <ol aria-label={`${jobs}, ${name}`}>{items(leads, 'h3')}</ol>
       )}
     </>
   )

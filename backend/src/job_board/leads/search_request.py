@@ -70,6 +70,11 @@ class LeadFilters(BaseModel):
     still_weighing: bool = Field(
         default=False, description="Whether to give only the jobs they are still weighing."
     )
+    closed: bool = Field(
+        default=False,
+        description="Whether to give, in place of the open leads, the jobs that have closed: those "
+        "that no board they stood on lists any longer.",
+    )
     sort: Sort = "best"
 
 

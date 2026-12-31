@@ -9,6 +9,7 @@ export function leadsBody(leads: ListedLead[], more: Partial<LeadsBody> = {}): L
 export function listedLeadWith(fields: Partial<ListedLead> = {}): ListedLead {
   return {
     ...leadWith(fields),
+    closed_at: null,
     starred: false,
     quick_apply: null,
     has_brief: false,

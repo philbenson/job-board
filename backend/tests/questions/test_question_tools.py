@@ -70,6 +70,7 @@ def test_each_tool_says_all_it_takes_and_none_takes_a_person_or_a_query() -> Non
             "company",
             "published_within_days",
             "still_weighing",
+            "closed",
             "sort",
             "pay_at_least",
             "starred",
@@ -144,6 +145,7 @@ async def test_leads_come_with_all_a_person_may_ask_of_them_and_only_their_own(
                 "posted_pay_low": 60_000,
                 "posted_pay_high": 80_000,
                 "pay_to_ask_for": 95_000,
+                "closed": None,
                 "starred": False,
                 "quick_apply": True,
             }
@@ -238,6 +240,23 @@ async def test_leads_are_found_by_whether_they_are_still_weighed_and_never_why(
 
     assert [(lead["id"], lead["score"]) for lead in found["leads"]] == [(weighed, 3), (own, None)]
     assert "PRIVATE" not in json.dumps(found)
+
+
+async def test_the_closed_ones_are_given_in_place_of_the_open_with_the_day_each_closed(
+    planted: Planted, sessions: Sessions
+) -> None:
+    reader = planted.person()
+    closed, still_open = planted.posting(), planted.posting(title="Harbour Engineer")
+    for posting in (closed, still_open):
+        planted.score(reader, posting)
+    # Late on the 19th in New York is already the 20th in UTC.
+    planted.change(closed, closed_at=datetime.fromisoformat("2026-09-19T23:30:00-04:00"))
+    run = RunReading(sessions, reader.id)
+
+    found = await given(run, "find_leads", closed=True)
+
+    assert [(lead["id"], lead["closed"]) for lead in found["leads"]] == [(closed, "2026-09-20")]
+    assert await ids(run) == [still_open]
 
 
 async def test_leads_come_twenty_five_at_a_time_with_the_count_of_all(

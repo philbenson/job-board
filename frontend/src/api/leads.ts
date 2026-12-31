@@ -20,7 +20,7 @@ export type LeadsBody =
 /** One posting that is the person's to act on, as the list or a mark gives it. */
 export type Lead = components['schemas']['Lead']
 
-/** An open lead on the list, with what only the list says of it. */
+/** A lead on the list, open or closed, with what only the list says of it. */
 export type ListedLead = LeadsBody['leads'][number]
 
 export type Workplace = NonNullable<Lead['workplace']>
@@ -40,6 +40,7 @@ export const EVERY_LEAD: LeadQuery = {
   workplaces: [],
   published_within_days: null,
   still_weighing: false,
+  closed: false,
   sort: 'best',
   by_company: false,
 }
@@ -49,8 +50,8 @@ export type LeadsPage = { items: ListedLead[]; total: number; weighing: boolean 
 
 /**
  * For a page of the leads and for one of the marks, which are asked for at the same
- * moment. For each, the service ranks all of a person's open leads, which on a small
- * database takes seconds for a few thousand.
+ * moment. For each, the service ranks all of a person's open leads, or all that have
+ * closed, which on a small database takes seconds for a few thousand.
  */
 export const LIST_LIMIT_MS = 15_000
 
@@ -92,6 +93,7 @@ const LISTED_FIELDS: Record<Exclude<keyof ListedLead, keyof Lead>, Check> = {
   changed_since_rated: isYesOrNo,
   still_weighing: orNull(isText),
   noted: isYesOrNo,
+  closed_at: orNull(isDate),
 }
 
 /**

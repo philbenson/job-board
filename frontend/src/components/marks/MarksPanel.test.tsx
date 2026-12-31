@@ -243,7 +243,7 @@ describe('MarksPanel', () => {
     expect(screen.getByLabelText('elsewhere')).toHaveFocus()
   })
 
-  it('says an undone job that has closed comes back only from another board', async () => {
+  it('says where an undone job that has closed is found', async () => {
     const user = userEvent.setup()
     service([markWith({ still_open: false, lead: leadWith({ title: 'Job 1' }) })])
     render(<MarksPanel kind="applied" />)
@@ -253,7 +253,7 @@ describe('MarksPanel', () => {
     await settle()
 
     expect(screen.getByRole('status')).toHaveTextContent(
-      'Undone. Its board no longer lists this job, so it returns to your leads only if another board does.',
+      'Undone. This job has closed, so it is back among your closed jobs, unless another board lists it.',
     )
   })
 

@@ -180,7 +180,12 @@ def _said_of(lead: Lead) -> dict[str, Any]:
 
 
 def _listed_lead(lead: ListedLead) -> dict[str, Any]:
-    return {**_said_of(lead), "starred": lead.starred, "quick_apply": lead.quick_apply}
+    return {
+        **_said_of(lead),
+        "closed": _day(lead.closed_at),
+        "starred": lead.starred,
+        "quick_apply": lead.quick_apply,
+    }
 
 
 async def _find_leads(session: AsyncSession, person_id: int, asked: FindLeads) -> _Found:
@@ -278,7 +283,8 @@ _TOOLS = (
         "Find the person's leads: open postings rated for them, and jobs that they added, which "
         "they have not applied to or passed on. It gives up to "
         f"{MOST_LISTED} at a time, starred ones first. Every filter given must hold, and none "
-        "gives them all. The answer has the total, and offset gives the ones after the first.",
+        "gives them all. With closed, it gives the ones that have closed instead, each with the "
+        "day. The answer has the total, and offset gives the ones after the first.",
         FindLeads,
         _find_leads,
     ),

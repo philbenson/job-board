@@ -5453,6 +5453,12 @@
             "description": "Whether to give only the jobs they are still weighing.",
             "default": false
           },
+          "closed": {
+            "type": "boolean",
+            "title": "Closed",
+            "description": "Whether to give, in place of the open leads, the jobs that have closed: those that no board they stood on lists any longer.",
+            "default": false
+          },
           "sort": {
             "$ref": "#/components/schemas/Sort",
             "default": "best"
@@ -6056,6 +6062,19 @@
             "title": "Rank",
             "description": "The weighted share of the four parts the leads are ordered by, after the starred ones, rounded: two leads that show one rank may still differ."
           },
+          "closed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed At",
+            "description": "When its board stopped listing the job, or the day the person gave for one that they added. Null while it is open."
+          },
           "starred": {
             "type": "boolean",
             "title": "Starred",
@@ -6127,6 +6146,7 @@
           "posted_pay_high",
           "workplace",
           "rank",
+          "closed_at",
           "starred",
           "quick_apply",
           "has_brief",
