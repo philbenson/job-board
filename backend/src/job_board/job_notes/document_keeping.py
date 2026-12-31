@@ -7,7 +7,7 @@ They are found by their job, as a note is, and stay in reach once nothing else m
 person's (``job_board.job_notes.keeping``).
 """
 
-from sqlalchemy import Select, func, select
+from sqlalchemy import ColumnElement, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.job_notes.document import Document, DocumentToWrite
@@ -37,24 +37,30 @@ class TooManyInAll(Exception):
     """The person keeps all the documents they can, so nothing was added."""
 
 
-def _beside(person_id: int, posting_id: int) -> Select[JobDocument]:
+def _beside(person_id: int, posting_id: int) -> ColumnElement[bool]:
+    """Whether a document is one of this person's beside this job."""
     on_the_job = documents_of_job(person_id, job_key_of(person_id, posting_id)).correlate(None)
-    return select(JobDocument).where(JobDocument.id.in_(on_the_job))
+    return JobDocument.id.in_(on_the_job)
 
 
-async def _theirs(session: AsyncSession, person_id: int, posting_id: int) -> list[JobDocument]:
-    """The documents beside a job that is the person's, in no order."""
-    there = list(await session.scalars(_beside(person_id, posting_id)))
-    if not there and not await is_theirs_to_act_on(session, person_id, posting_id):
+async def _how_many(session: AsyncSession, which: ColumnElement[bool]) -> int:
+    """Counted in the database, since a job's documents can hold a million characters."""
+    return await session.scalar(select(func.count()).where(which)) or 0
+
+
+async def _must_be_theirs(
+    session: AsyncSession, person_id: int, posting_id: int, beside: int
+) -> None:
+    """Refuse a job that is not the person's and has none of their documents beside it."""
+    if not beside and not await is_theirs_to_act_on(session, person_id, posting_id):
         raise NoSuchJob
-    return there
 
 
 async def _the_one(
     session: AsyncSession, person_id: int, posting_id: int, document_id: int
 ) -> JobDocument:
     found: JobDocument | None = await session.scalar(
-        _beside(person_id, posting_id).where(JobDocument.id == document_id)
+        select(JobDocument).where(_beside(person_id, posting_id), JobDocument.id == document_id)
     )
     if found is None:
         raise NoSuchDocument
@@ -74,8 +80,10 @@ def _in_order(document: JobDocument) -> tuple[int, int, int]:
 async def documents_on_job(
     session: AsyncSession, person_id: int, posting_id: int
 ) -> list[Document]:
-    there = await _theirs(session, person_id, posting_id)
-    return [Document.model_validate(one) for one in sorted(there, key=_in_order)]
+    found = await session.scalars(select(JobDocument).where(_beside(person_id, posting_id)))
+    there = sorted(found, key=_in_order)
+    await _must_be_theirs(session, person_id, posting_id, len(there))
+    return [Document.model_validate(one) for one in there]
 
 
 async def add_document(
@@ -83,10 +91,11 @@ async def add_document(
 ) -> Document:
     """This commits."""
     await take_turn(session, person_id)
-    if len(await _theirs(session, person_id, posting_id)) >= MOST_ON_A_JOB:
+    there = await _how_many(session, _beside(person_id, posting_id))
+    await _must_be_theirs(session, person_id, posting_id, there)
+    if there >= MOST_ON_A_JOB:
         raise TooManyOnTheJob
-    in_all = select(func.count()).where(JobDocument.person_id == person_id)
-    if (await session.scalar(in_all) or 0) >= MOST_OF_A_PERSON:
+    if await _how_many(session, JobDocument.person_id == person_id) >= MOST_OF_A_PERSON:
         raise TooManyInAll
     added = JobDocument(person_id=person_id, posting_id=posting_id, **to_write.model_dump())
     session.add(added)

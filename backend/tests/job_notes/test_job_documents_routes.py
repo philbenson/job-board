@@ -8,6 +8,7 @@ import httpx
 import pytest
 from planted_leads import Planted, Reader, client_for
 from sqlalchemy import text
+from statements_sent import statements_sent
 from table_rows import run
 from waiting_sessions import another_connection, until_waiting
 
@@ -252,6 +253,18 @@ async def test_no_more_are_added_to_a_job_than_it_can_hold(planted: Planted) -> 
         assert (await add(client, reader, elsewhere)).status_code == 201
         await remove(client, reader, lead, last)
         assert (await add(client, reader, lead)).status_code == 201
+
+
+async def test_adding_one_reads_no_text_of_those_that_are_there(planted: Planted) -> None:
+    reader = planted.person()
+    lead = a_lead(planted, reader)
+    planted.document(reader, lead)
+    async with client_for(planted.database_url) as client:
+        with statements_sent("job_documents.text") as sent:
+            assert (await add(client, reader, lead)).status_code == 201
+            assert [one.statement for one in sent] == []
+            await titles(client, reader, lead)
+            assert len(sent) == 1
 
 
 async def test_no_more_are_added_for_a_person_than_they_can_keep(planted: Planted) -> None:
