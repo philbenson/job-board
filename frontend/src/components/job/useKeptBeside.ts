@@ -20,8 +20,8 @@ export type KeptBeside<Kept> = {
     doing: string,
     ask: (getToken: GetToken, signal: AbortSignal) => Promise<Outcome<Came>>,
   ) => Promise<Exclude<Outcome<Came>, 'aborted'> | null>
-  /** Shows what a save has left. */
-  show: (kept: Kept) => void
+  /** Shows what a save has left, or what is kept now with a `problem` beside it. */
+  show: (kept: Kept, problem?: string) => void
   close: () => void
 }
 
@@ -62,9 +62,9 @@ export function useKeptBeside<Kept>(
     return answer as Exclude<typeof answer, 'aborted'>
   }
 
-  const show = (kept: Kept): void => {
+  const show = (kept: Kept, problem = ''): void => {
     flushSync(() => {
-      setOpen({ read: { kept }, doing: '', problem: '' })
+      setOpen({ read: { kept }, doing: '', problem })
     })
   }
 

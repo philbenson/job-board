@@ -51,7 +51,10 @@ const PLACES: Record<keyof typeof service | keyof typeof profile, string[][]> = 
     at('JobNote', 'agency', LONGEST),
     at('WorkplaceRating', 'whose', LONGEST),
     at('FurtherLink', 'name', LONGEST),
+    at('DocumentToWrite', 'title', LONGEST),
   ],
+  MAX_DOCUMENT_ABOUT_LENGTH: [at('DocumentToWrite', 'about', LONGEST)],
+  MAX_DOCUMENT_LENGTH: [at('DocumentToWrite', 'text', LONGEST)],
   MAX_JOB_TEXT_LENGTH: [
     at('JobToAdd', 'description', LONGEST),
     at('Correction', 'description', LONGEST),

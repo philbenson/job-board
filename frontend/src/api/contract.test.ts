@@ -25,9 +25,6 @@ const paths = (holds: (source: string) => boolean) =>
     .filter(([, source]) => holds(source))
     .map(([path]) => path)
 
-// Routes with no form to ask them yet. One leaves the list with the client that asks it.
-const NOT_ASKED_YET = ['/leads/{posting_id}/documents/{document_id}']
-
 describe('API clients', () => {
   it('are found by how they ask', () => {
     // Without this, a glob or a pattern that matched nothing would pass the checks below.
@@ -55,6 +52,6 @@ describe('API clients', () => {
     expect(
       Object.keys(description.paths).filter((route) => !sources.includes(`'${route}'`)),
       'no module of src/api/ takes its types from these routes, so the web app asks them nothing: write their requests, as briefs.ts does. One that the web app has no use for is left out here by its name',
-    ).toEqual(NOT_ASKED_YET)
+    ).toEqual([])
   })
 })

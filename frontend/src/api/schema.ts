@@ -1227,6 +1227,14 @@ export interface components {
             /** Text */
             text: string;
         };
+        /** DocumentNotThere */
+        DocumentNotThere: {
+            /**
+             * Detail
+             * @constant
+             */
+            detail: "no such document";
+        };
         /**
          * DocumentToWrite
          * @description The body that adds a document, or takes the place of all that one says.
@@ -3836,7 +3844,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Refused"];
+                    "application/json": components["schemas"]["DocumentNotThere"];
                 };
             };
             /** @description Validation Error */
@@ -3884,7 +3892,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Refused"];
+                    "application/json": components["schemas"]["DocumentNotThere"];
                 };
             };
             /** @description Validation Error */

@@ -15,6 +15,7 @@ NoSuchLeadSentence = Literal["no such lead"]
 NoSuchMarkSentence = Literal["no such mark"]
 NoSuchUpdateSentence = Literal["no such update"]
 NoSuchLinkSentence = Literal["no such link"]
+NoSuchDocumentSentence = Literal["no such document"]
 ReadingBusySentence = Literal["Resume reading is busy; try again in a minute"]
 CheckingBusySentence = Literal["A check is already running; try again in a moment"]
 
@@ -22,6 +23,7 @@ NO_SUCH_LEAD: NoSuchLeadSentence = "no such lead"
 NO_SUCH_MARK: NoSuchMarkSentence = "no such mark"
 NO_SUCH_UPDATE: NoSuchUpdateSentence = "no such update"
 NO_SUCH_LINK: NoSuchLinkSentence = "no such link"
+NO_SUCH_DOCUMENT: NoSuchDocumentSentence = "no such document"
 READING_BUSY: ReadingBusySentence = "Resume reading is busy; try again in a minute"
 CHECKING_BUSY: CheckingBusySentence = "A check is already running; try again in a moment"
 
@@ -40,6 +42,10 @@ class MarkOrUpdateNotThere(BaseModel):
 
 class LinkNotThere(BaseModel):
     detail: NoSuchLinkSentence
+
+
+class DocumentNotThere(BaseModel):
+    detail: NoSuchDocumentSentence
 
 
 class ResumeReadingBusy(BaseModel):

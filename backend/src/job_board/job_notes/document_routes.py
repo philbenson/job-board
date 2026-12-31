@@ -24,11 +24,15 @@ from job_board.job_notes.document_keeping import (
 )
 from job_board.models import LARGEST_BIGINT, Person
 from job_board.web.posting_id import PostingId
-from job_board.web.recognized_refusals import NO_SUCH_LEAD, LeadNotThere
+from job_board.web.recognized_refusals import (
+    NO_SUCH_DOCUMENT,
+    NO_SUCH_LEAD,
+    DocumentNotThere,
+    LeadNotThere,
+)
 from job_board.web.request_state import get_session
 from job_board.web.signed_in_person import SIGN_IN_REQUIRED, Refused, current_person
 
-NO_SUCH_DOCUMENT = "no such document"
 TOO_MANY_ON_THE_JOB = (
     f"This job has {MOST_ON_A_JOB} documents, the most it can hold. Remove one to add another."
 )
@@ -45,7 +49,7 @@ NO_LEAD: dict[int | str, dict[str, Any]] = {
 }
 NO_DOCUMENT: dict[int | str, dict[str, Any]] = {
     **SIGN_IN_REQUIRED,
-    404: {"model": Refused, "description": "No such document beside this job"},
+    404: {"model": DocumentNotThere, "description": "No such document beside this job"},
 }
 
 router = APIRouter(prefix="/leads/{posting_id}/documents")

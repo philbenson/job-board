@@ -11,8 +11,8 @@ export const MAX_NOTE_LENGTH = 500
 export const MAX_ANSWER_LENGTH = 4_000
 export const MAX_QUESTION_LENGTH = 500
 /**
- * The title, company, place and line about pay of a job that the person adds, and each name
- * in a note beside a job.
+ * The title, company, place and line about pay of a job that the person adds, each name in a
+ * note beside a job, and the title of a document beside one.
  */
 export const MAX_JOB_DETAIL_LENGTH = 300
 /** The text of the posting of such a job. */
@@ -24,6 +24,9 @@ export const LONGEST_ADDRESS = 2048
 export const MAX_JOB_NOTE_LENGTH = 10_000
 /** Why a job is still being weighed, and the technologies noted beside it, each. */
 export const MAX_NOTE_LINE_LENGTH = 500
+/** What is said about a document beside a job, and its text. */
+export const MAX_DOCUMENT_ABOUT_LENGTH = 1_000
+export const MAX_DOCUMENT_LENGTH = 60_000
 export const MAX_FURTHER_LINKS = 10
 /** The most people that a rating, or answers that a form, can be said to have. */
 export const MAX_COUNT = 100_000_000

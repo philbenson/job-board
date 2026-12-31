@@ -238,9 +238,12 @@ What a person writes here changes no score. Their own fit, the pay and the days 
 
 ## Documents beside jobs
 
-A person can also keep documents beside a job, which they wrote or were given elsewhere: a resume, a cover letter, an interview guide, notes or a briefing. Nobody else sees them, and none goes to a model. **The web app shows them and has no form for one yet**: the requests under `/leads/{posting_id}/documents` add one, replace it and remove it, as [the description of the routes](../backend/openapi.json) says.
+A person can also keep documents beside a job, which they wrote or were given elsewhere: a resume, a cover letter, an interview guide, notes or a briefing. Nobody else sees them, and none goes to a model. They add one, change it and remove it on the job's row, in the same lists as [a note](#notes-on-jobs).
 
 - Each has its kind, a title and its text. It may also have a few words on what it is and how it stands, such as a draft that was not sent, and the day it was written.
+- The text is pasted. The page takes no file.
+- A change keeps what was saved meanwhile in another tab, as the save of a note does, unless both changed the same field.
+- The service would keep two documents of the same words. So when no answer comes to a new one, the page looks for it among those beside the job, and looks again before it sends anything more. A document that the service takes in just after such a look, and before the next save arrives, is still kept twice, and one of the two can be removed.
 - The leads and the applications say only that there are some. They are read when the person opens them, and a button copies the text of one and nothing else.
 - The text is shown as it was written. Nothing in it is run, and no address in it is made a link.
 - They stand apart from the [brief](#briefs) and the [tailored resume](#tailored-resumes), which the service writes, and the page says so. Writing one of those changes no document.

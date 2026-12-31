@@ -1135,7 +1135,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Refused"
+                  "$ref": "#/components/schemas/DocumentNotThere"
                 }
               }
             }
@@ -1204,7 +1204,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Refused"
+                  "$ref": "#/components/schemas/DocumentNotThere"
                 }
               }
             }
@@ -4863,6 +4863,20 @@
         ],
         "title": "Document",
         "description": "A document as it is kept. The text is what the person brought, and no HTML is meant by it.\n\nWhat is stored is not held to the rules again. A job can hold more than a million letters of\nthese, and each check goes over every one."
+      },
+      "DocumentNotThere": {
+        "properties": {
+          "detail": {
+            "type": "string",
+            "const": "no such document",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "detail"
+        ],
+        "title": "DocumentNotThere"
       },
       "DocumentToWrite": {
         "properties": {

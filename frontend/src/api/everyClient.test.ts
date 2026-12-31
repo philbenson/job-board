@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { LETTER } from '../test/jobDocuments.ts'
 import { FULL_NOTE } from '../test/jobNotes.ts'
 import { markWith } from '../test/markAnswers.ts'
 import { answerOnlyAbort, stubFetch } from '../test/requests.ts'
@@ -9,7 +10,7 @@ import * as briefs from './briefs.ts'
 import * as filters from './filters.ts'
 import { fetchHealth } from './health.ts'
 import * as interview from './interview.ts'
-import { readJobDocuments } from './jobDocuments.ts'
+import * as jobDocuments from './jobDocuments.ts'
 import { readJobNote, writeJobNote } from './jobNotes.ts'
 import { EVERY_LEAD, readLeads } from './leads.ts'
 import * as leadWeights from './leadWeights.ts'
@@ -68,8 +69,19 @@ const CLIENTS: Record<string, Client> = {
   'interview retryInterview': changes(interview.retryInterview),
   'interview deleteInterview': changes(interview.deleteInterview),
   'jobDocuments readJobDocuments': reads(
-    (token, signal) => readJobDocuments(token, POSTING, signal),
+    (token, signal) => jobDocuments.readJobDocuments(token, POSTING, signal),
     15_000,
+  ),
+  'jobDocuments addJobDocument': changes(
+    (token, signal) => jobDocuments.addJobDocument(token, POSTING, LETTER, signal),
+    15_000,
+  ),
+  'jobDocuments replaceJobDocument': changes(
+    (token, signal) => jobDocuments.replaceJobDocument(token, POSTING, 3, LETTER, signal),
+    15_000,
+  ),
+  'jobDocuments removeJobDocument': changes((token, signal) =>
+    jobDocuments.removeJobDocument(token, POSTING, 3, signal),
   ),
   'jobNotes readJobNote': reads((token, signal) => readJobNote(token, POSTING, signal)),
   'jobNotes writeJobNote': changes((token, signal) =>

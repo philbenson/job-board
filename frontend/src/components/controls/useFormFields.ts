@@ -1,6 +1,5 @@
 import { type RefObject, useRef, useState } from 'react'
-import { flushSync } from 'react-dom'
-import { focusHere } from './focusHere.ts'
+import { changeThenFocus } from './changeThenFocus.ts'
 import { useAskBeforeLeaving } from './useAskBeforeLeaving.ts'
 import { type StatusWords, useStatusLine } from './useStatusLine.ts'
 import { type OnUnsent, useUnsent } from './useUnsent.ts'
@@ -73,15 +72,15 @@ export function useFormFields<Name extends string>(
       wrong.length > 0 ? `Nothing was saved. Look at: ${ALL.format(wrong)}.` : otherwise,
       ...(wrong.length > 0 ? elsewhere.map(([, says]) => says) : []),
     ].join(' ')
-    const wasHere = focusHere(form.current)
-    // The field is marked, and any part that hid it is open, by the time it gets focus.
-    flushSync(() => {
-      setProblems(Object.fromEntries(here.map((name) => [name, found[name]])))
-      say(words)
-    })
-    if (wasHere) {
-      form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
-    }
+    changeThenFocus(
+      form.current,
+      () => {
+        setProblems(Object.fromEntries(here.map((name) => [name, found[name]])))
+        say(words)
+      },
+      // Marked by now, with any part that hid it open.
+      () => form.current?.querySelector<HTMLElement>('[aria-invalid="true"]'),
+    )
   }
 
   return {

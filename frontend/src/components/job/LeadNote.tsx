@@ -1,11 +1,10 @@
 import { useRef, useState } from 'react'
-import { flushSync } from 'react-dom'
 import { type JobNote, NOTHING_NOTED, readJobNote, writeJobNote } from '../../api/jobNotes.ts'
 import type { Lead } from '../../api/leads.ts'
 import type { RefusedFields } from '../../api/refusals.ts'
-import { failed, type NoAnswer, whyNot } from '../../api/request.ts'
+import { failed, type NoAnswer } from '../../api/request.ts'
+import { changeThenFocus } from '../controls/changeThenFocus.ts'
 import { Confirm } from '../controls/Confirm.tsx'
-import { focusHere } from '../controls/focusHere.ts'
 import type { SaveOutcome } from '../controls/useFormFields.ts'
 import { KeptBesideJob } from './KeptBesideJob.tsx'
 import { NamedLines } from './NamedLines.tsx'
@@ -15,14 +14,17 @@ import { NOTE_GOES_TO, noteLines, stillWeighingText } from './noteText.tsx'
 import { spokenPosting } from './spokenPosting.ts'
 import { useKeptBeside } from './useKeptBeside.ts'
 import { WebLink } from './WebLink.tsx'
+import { type NotMadeWords, whyNotMade } from './whyNotMade.ts'
 import type { WritingBeside } from './writingBeside.ts'
 
-const NOT_SAVED = 'Your note was not saved. Try again.'
-const SAVE_UNSURE =
-  'Could not tell whether your note was saved. Save it again: it is safe to press twice.'
-const NOT_EMPTIED = 'Your note was not emptied. Try again.'
-const EMPTY_UNSURE =
-  'Could not tell whether your note was emptied. Try again: it is safe to press twice.'
+const SAVING: NotMadeWords = {
+  notMade: 'Your note was not saved. Try again.',
+  unsure: 'Could not tell whether your note was saved. Save it again: it is safe to press twice.',
+}
+const EMPTYING: NotMadeWords = {
+  notMade: 'Your note was not emptied. Try again.',
+  unsure: 'Could not tell whether your note was emptied. Try again: it is safe to press twice.',
+}
 
 /**
  * What the person keeps beside a job: why they are still weighing it, and the rest of the
@@ -60,26 +62,26 @@ export function LeadNote({
 
   const write = async (): Promise<void> => {
     if ((await beside.read()) !== null) {
-      const wasHere = focusHere(area.current)
-      flushSync(() => {
-        setDoing('write')
-      })
-      if (wasHere) {
-        area.current?.querySelector<HTMLElement>('form textarea')?.focus()
-      }
+      changeThenFocus(
+        area.current,
+        () => {
+          setDoing('write')
+        },
+        () => area.current?.querySelector<HTMLElement>('form textarea'),
+      )
     }
   }
 
   const backTo = (place: () => HTMLElement | null | undefined, change: () => void): void => {
-    const wasHere = focusHere(area.current)
-    flushSync(() => {
-      setProblem('')
-      setDoing(null)
-      change()
-    })
-    if (wasHere) {
-      place()?.focus()
-    }
+    changeThenFocus(
+      area.current,
+      () => {
+        setProblem('')
+        setDoing(null)
+        change()
+      },
+      place,
+    )
   }
 
   const press = (): void => {
@@ -96,20 +98,13 @@ export function LeadNote({
   /** Puts a note in the place of the one there was, and shows it. */
   const put = async (
     came: { kept: JobNote | null } | RefusedFields | NoAnswer | null,
-    said: { notMade: string; unsure: string },
+    said: NotMadeWords,
   ): Promise<SaveOutcome> => {
     if (came === null) {
       return null
     }
     if (failed(came)) {
-      if (came === 'unknown') {
-        onWritten(null)
-        return { problem: said.unsure }
-      }
-      return {
-        problem: whyNot(came, said.notMade),
-        fields: typeof came === 'object' ? came.fields : undefined,
-      }
+      return whyNotMade(came, said, onWritten)
     }
     const { kept } = came
     backTo(
@@ -147,7 +142,7 @@ export function LeadNote({
       const note = noteSaid(typed, changed, now.kept ?? NOTHING_NOTED)
       return writeJobNote(getToken, postingId, note, signal)
     })
-    const outcome = await put(came, { notMade: NOT_SAVED, unsure: SAVE_UNSURE })
+    const outcome = await put(came, SAVING)
     return outcome !== null && outcome !== 'made'
       ? { ...outcome, fields: outcome.fields && refusedBeside(outcome.fields, typed) }
       : outcome
@@ -158,7 +153,7 @@ export function LeadNote({
     const came = await beside.send('Emptying your note…', (getToken, signal) =>
       writeJobNote(getToken, postingId, NOTHING_NOTED, signal),
     )
-    const outcome = await put(came, { notMade: NOT_EMPTIED, unsure: EMPTY_UNSURE })
+    const outcome = await put(came, EMPTYING)
     if (outcome !== null && outcome !== 'made') {
       setProblem(outcome.problem)
     }
