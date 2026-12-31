@@ -4,6 +4,7 @@ import pytest
 
 from job_board.job_notes.note import MAX_NOTE_LENGTH
 from job_board.text.addresses_left_out import given_words
+from job_board.text.unseen_characters import UNSEEN
 
 
 @pytest.mark.parametrize(
@@ -11,6 +12,7 @@ from job_board.text.addresses_left_out import given_words
     [
         ("w\u200dww.a.example.com/x", "(web address left out)"),
         ("https://a.exam\u200cple.com/x?token=1", "(web address left out)"),
+        ("https://a.example.com/\u200cx?token=1", "(web address left out)"),
         ("Read ht\ufe0etps://a.example.com/x first.", "Read (web address left out) first."),
         ("Read www.a.example\u200d\ufe0f\u200c.com/x\u200d.", "Read (web address left out)."),
     ],
@@ -19,11 +21,19 @@ def test_a_character_that_nobody_sees_hides_no_part_of_an_address(words: str, gi
     assert given_words(words) == given
 
 
+def test_no_character_that_unicode_draws_as_nothing_hides_the_end_of_an_address() -> None:
+    drawn_as_a_space = set("\u2800\u3164\uffa0")  # an address ends there on the page too
+    for character in UNSEEN - drawn_as_a_space:
+        words = f"https://a.exam{character}ple.com/x?token=1"
+        assert given_words(words) == "(web address left out)", hex(ord(character))
+
+
 @pytest.mark.parametrize(
     ("words", "given"),
     [
         ("Plan\u200dwww.a.example.com", "Plan\u200d(web address left out)"),
         ("Plan\u200dHTTPS://a.example.com", "Plan\u200d(web address left out)"),
+        ("Plan\u200dhttp://a.example.com", "Plan\u200d(web address left out)"),
         ("https://a.example.com\u200d then", "(web address left out)\u200d then"),
         # The first letter that is not a plain English one still ends the address.
         ("https://a.example.com\u200cدر", "(web address left out)\u200cدر"),

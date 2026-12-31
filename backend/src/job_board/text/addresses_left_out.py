@@ -18,9 +18,9 @@ _ADDRESS = re.compile(
 )
 
 # The four characters that ``as_seen`` keeps give nothing its form between two plain English
-# characters, and there they would hide an address, or its end, from ``_ADDRESS``. One straight
-# before "www." or "https:" stays: without it, the word before would hide the first, and be taken
-# out with the second.
+# characters, and there they would hide an address, or its end, from ``_ADDRESS``. One between a
+# word and "www." or "https:" stays, to part the two. Joined to the word, an address with "www."
+# would not be known for one, and one with "https:" would take the word out with it.
 _HIDES_AN_ADDRESS = re.compile(
     r"(?<=[!-~])[\u200c\u200d\ufe0e\ufe0f]+(?=[!-~])(?!www\.|https?:)", re.IGNORECASE
 )
