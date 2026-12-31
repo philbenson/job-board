@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { FULL_NOTE } from '../test/jobNotes.ts'
 import { markWith } from '../test/markAnswers.ts'
 import { answerOnlyAbort, stubFetch } from '../test/requests.ts'
 import { writtenResumeWith } from '../test/resumeAnswers.ts'
@@ -9,7 +10,7 @@ import * as filters from './filters.ts'
 import { fetchHealth } from './health.ts'
 import * as interview from './interview.ts'
 import { readJobDocuments } from './jobDocuments.ts'
-import { readJobNote } from './jobNotes.ts'
+import { readJobNote, writeJobNote } from './jobNotes.ts'
 import { EVERY_LEAD, readLeads } from './leads.ts'
 import * as leadWeights from './leadWeights.ts'
 import * as links from './links.ts'
@@ -71,6 +72,9 @@ const CLIENTS: Record<string, Client> = {
     15_000,
   ),
   'jobNotes readJobNote': reads((token, signal) => readJobNote(token, POSTING, signal)),
+  'jobNotes writeJobNote': changes((token, signal) =>
+    writeJobNote(token, POSTING, FULL_NOTE, signal),
+  ),
   'leadWeights fetchLeadWeights': reads(leadWeights.fetchLeadWeights),
   'leadWeights saveLeadWeights': changes((token, signal) =>
     leadWeights.saveLeadWeights(token, WEIGHTS, signal),

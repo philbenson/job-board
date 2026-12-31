@@ -15,7 +15,7 @@ const OF_HARBOUR = 'on Harbour Engineer, Ottermere Example, Remote'
 const COPY_LETTER = 'Copy as text Letter to the harbour crew'
 
 const mount = (keeps_documents = true) =>
-  render(<LeadDocuments lead={leadWith()} listed={{ keeps_documents }} under="h3" />)
+  render(<LeadDocuments lead={leadWith()} listed={{ keeps_documents }} under="h3" beside={{ onOpen: () => () => {} }} />)
 
 const press = (name: string) => userEvent.click(screen.getByRole('button', { name }))
 

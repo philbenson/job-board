@@ -151,7 +151,7 @@ export function TextField({
   )
 }
 
-/** A text of several lines, with how long it is of the most it may be. */
+/** A text of several lines, with how long it is of the most it may be, where that is `cap`. */
 export function LongTextField({
   label,
   value,
@@ -162,9 +162,10 @@ export function LongTextField({
   problem = '',
   cap,
   rows,
-}: TypedProps & { note?: string; cap: number; rows: number }) {
+}: TypedProps & { note?: string; cap?: number; rows: number }) {
   const id = useId()
   const countId = useId()
+  const counted = cap !== undefined
   const { tied, words } = useWordsUnder(note, problem)
   return (
     <div className="long-field">
@@ -177,7 +178,9 @@ export function LongTextField({
         readOnly={held}
         aria-disabled={held}
         {...tied}
-        aria-describedby={[tied['aria-describedby'], countId].filter(Boolean).join(' ')}
+        aria-describedby={
+          [tied['aria-describedby'], counted && countId].filter(Boolean).join(' ') || undefined
+        }
         onChange={(event) => {
           if (!held) {
             onChange(event.target.value)
@@ -185,9 +188,11 @@ export function LongTextField({
         }}
       />
       {words}
-      <span id={countId} className="under-field">
-        {grouped(lengthOf(asStored(value)))} of {grouped(cap)} characters
-      </span>
+      {counted && (
+        <span id={countId} className="under-field">
+          {grouped(lengthOf(asStored(value)))} of {grouped(cap)} characters
+        </span>
+      )}
     </div>
   )
 }

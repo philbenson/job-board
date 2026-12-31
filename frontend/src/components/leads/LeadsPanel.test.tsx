@@ -489,6 +489,7 @@ describe('LeadsPanel', () => {
       'A close match.',
       `Rated ${shownDate(STAFF_ENGINEER.scored_at)}`,
       'It is not known how long the application form is.',
+      'Write a note',
       'I applied Pass ☆ Star',
       'Write a brief',
       'Tailor my resume',

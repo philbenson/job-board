@@ -225,10 +225,11 @@ A person can add a job that no board here lists, such as one that a recruiter wr
 
 ## Notes on jobs
 
-A person can keep a note beside any job that they may act on. Nobody else sees it. A model reads it for one thing, to answer [a question about their leads](#questions-about-leads). **The web app shows a note and has no form for one yet**: `PUT /leads/{posting_id}/note` writes it, as [the description of the routes](../backend/openapi.json) says.
+A person can keep a note beside any job that they may act on. Nobody else sees it. A model reads it for one thing, to answer [a question about their leads](#questions-about-leads). They write it, change it and empty it on the job's row, among their leads, their closed jobs and the jobs they marked.
 
 - Each part of it may be left empty: what they wrote, how well the job fits them from 1 to 5, why they are still weighing it, what they mean to ask for and what they asked, the pay they know of, the days in the office, whether it means moving, the agency, the technologies, how its people rate the workplace, what the application form asks, and links to other pages.
-- A note is written whole. The last one to be saved replaces the one before, and an empty one removes it.
+- The service takes a whole note in the place of the one before, and an empty one removes it. As it saves, the page reads the note again and puts into it only what was changed here. So what the person wrote meanwhile in another tab stays, unless both changed the same part. The rating of the workplace is one part, and so are all the links.
+- The form shows what they wrote, their own fit and why they are still weighing the job. The rest is folded away under one line until some of it is filled.
 - It covers the job, as a [star](#stars) does, so it stays when the lead shown is another board's copy, and when the job is marked. Where two copies of a job each had a note before they became one, the note of the copy shown is the one that is read and changed.
 - The leads and the applications show the person's own fit and why they are still weighing the job. The rest is read when they open the note.
 - The addresses in it are for the person alone, and the service never opens one. When a model reads the note, the web addresses that begin with `https://` or `www.` are left out.

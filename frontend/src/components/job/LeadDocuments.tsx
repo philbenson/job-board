@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import {
   DOCUMENT_KIND_NAMES,
   type JobDocument,
@@ -9,6 +9,8 @@ import { copyText } from '../controls/copyText.ts'
 import { Facts } from '../panel/Facts.tsx'
 import { dayText } from '../wording/dayText.ts'
 import { KeptBesideJob } from './KeptBesideJob.tsx'
+import { useKeptBeside } from './useKeptBeside.ts'
+import type { WritingBeside } from './writingBeside.ts'
 
 /**
  * The documents that the person brought and keeps beside a job, behind a button. A job with
@@ -18,17 +20,36 @@ export function LeadDocuments({
   lead,
   listed,
   under,
+  beside: { onOpen },
 }: {
   lead: Lead
   listed: { keeps_documents: boolean }
   /** The level of the heading of the job. */
   under: 'h3' | 'h4'
+  beside: Pick<WritingBeside, 'onOpen'>
 }) {
+  const beside = useKeptBeside(lead.posting_id, 'documents', readJobDocuments, onOpen)
+  const button = useRef<HTMLButtonElement>(null)
   if (!listed.keeps_documents) {
     return null
   }
   return (
-    <KeptBesideJob lead={lead} under={under} what="documents" read={readJobDocuments}>
+    <KeptBesideJob
+      lead={lead}
+      under={under}
+      what="documents"
+      offer={null}
+      written={false}
+      beside={beside}
+      button={button}
+      onPress={() => {
+        if (beside.open === null) {
+          void beside.read()
+        } else {
+          beside.close()
+        }
+      }}
+    >
       {(documents) =>
         documents.length === 0 ? (
           <p>You keep no document beside this job any more.</p>

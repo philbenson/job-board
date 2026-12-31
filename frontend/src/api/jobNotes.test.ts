@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { FULL_NOTE, jobNoteWith } from '../test/jobNotes.ts'
 import { stubFetch } from '../test/requests.ts'
 import { signedIn, TOKEN } from '../test/signedIn.ts'
-import { type JobNote, readJobNote } from './jobNotes.ts'
+import { type JobNote, readJobNote, writeJobNote } from './jobNotes.ts'
 
 const read = () => readJobNote(signedIn, 7, new AbortController().signal)
 
@@ -49,5 +49,56 @@ describe('readJobNote', () => {
     answering(200, { ...FULL_NOTE, ...fields })
 
     expect(await read()).toBe('page-too-old')
+  })
+})
+
+describe('writeJobNote', () => {
+  const write = (note: JobNote) => writeJobNote(signedIn, 7, note, new AbortController().signal)
+
+  it('puts the whole note in the place of the one there was', async () => {
+    const fetchMock = answering(200, FULL_NOTE)
+
+    expect(await write(FULL_NOTE)).toEqual({ kept: FULL_NOTE })
+    const [url, init] = fetchMock.mock.calls[0] ?? []
+    expect(url).toBe('/api/leads/7/note')
+    expect(init?.method).toBe('PUT')
+    expect(JSON.parse(String(init?.body))).toEqual(FULL_NOTE)
+  })
+
+  it('keeps nothing once every part is empty', async () => {
+    answering(200, jobNoteWith())
+
+    expect(await write(jobNoteWith())).toEqual({ kept: null })
+  })
+
+  it('says that nothing was saved beside a job that is no longer theirs', async () => {
+    answering(404, { detail: 'no such lead' })
+
+    expect(await write(FULL_NOTE)).toEqual({
+      refused: 'That was not saved: this job is no longer among your leads.',
+    })
+  })
+
+  it('gives each refusal by the path of its field', async () => {
+    answering(422, {
+      detail: [
+        { loc: ['body', 'further_links', 1, 'url'], msg: 'An address cannot be blank', type: 'x' },
+        { loc: ['body'], msg: 'The low end is above the high end', type: 'x' },
+      ],
+    })
+
+    expect(await write(FULL_NOTE)).toEqual({
+      refused: 'An address cannot be blank.',
+      fields: {
+        'further_links.1.url': 'An address cannot be blank.',
+        '': 'The low end is above the high end.',
+      },
+    })
+  })
+
+  it('cannot tell what came of one whose answer it cannot read', async () => {
+    answering(200, { note: 'Met the crew.' })
+
+    expect(await write(FULL_NOTE)).toBe('unknown')
   })
 })

@@ -1,25 +1,8 @@
-import type { JobNote } from '../api/jobNotes.ts'
-
-const NOTHING: JobNote = {
-  note: null,
-  own_fit: null,
-  still_weighing: null,
-  pay_to_ask: null,
-  pay_asked: null,
-  posted_pay_low: null,
-  posted_pay_high: null,
-  office_days: null,
-  must_move: null,
-  agency: null,
-  technologies: null,
-  workplace_rating: null,
-  application_form: null,
-  further_links: null,
-}
+import { type JobNote, NOTHING_NOTED } from '../api/jobNotes.ts'
 
 /** What a person keeps beside a job: nothing but what `fields` says. */
 export function jobNoteWith(fields: Partial<JobNote> = {}): JobNote {
-  return { ...NOTHING, ...fields }
+  return { ...NOTHING_NOTED, ...fields }
 }
 
 /** One in which every part is filled. */

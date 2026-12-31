@@ -8,7 +8,8 @@ import {
   orNull,
   passes,
 } from './checks.ts'
-import { isNoSuchLead } from './leadRefused.ts'
+import { isNoSuchLead, NO_LONGER_A_LEAD } from './leadRefused.ts'
+import { type RefusedFields, refusedFields } from './refusals.ts'
 import { type GetToken, type Outcome, request } from './request.ts'
 import type { components, paths } from './schema.ts'
 import { isCount, isNumber, listOf } from './writings.ts'
@@ -19,6 +20,23 @@ type NoteRoute = paths['/leads/{posting_id}/note']['get']
 export type JobNote = NoteRoute['responses'][200]['content']['application/json']
 
 type Part = components['schemas']
+
+export const NOTHING_NOTED: JobNote = {
+  note: null,
+  own_fit: null,
+  still_weighing: null,
+  pay_to_ask: null,
+  pay_asked: null,
+  posted_pay_low: null,
+  posted_pay_high: null,
+  office_days: null,
+  must_move: null,
+  agency: null,
+  technologies: null,
+  workplace_rating: null,
+  application_form: null,
+  further_links: null,
+}
 
 const RATING_FIELDS: Record<keyof Part['WorkplaceRating'], Check> = {
   score: Number.isFinite,
@@ -71,11 +89,37 @@ export function readJobNote(
       if (isNoSuchLead(status, body)) {
         return { kept: null }
       }
-      if (status !== 200 || !passes(body, NOTE_FIELDS)) {
-        return null
-      }
-      const saysSomething = Object.values(fieldsOf(body) ?? {}).some((part) => part !== null)
-      return { kept: saysSomething ? (body as JobNote) : null }
+      return noteIn(status, body)
     },
   })
+}
+
+/** Puts `note` in the place of all that is kept beside the job, and gives what is there then. */
+export function writeJobNote(
+  getToken: GetToken,
+  postingId: number,
+  note: JobNote,
+  signal: AbortSignal,
+): Promise<Outcome<{ kept: JobNote | null } | RefusedFields>> {
+  return request<{ kept: JobNote | null } | RefusedFields>({
+    getToken,
+    path: `/leads/${postingId}/note`,
+    method: 'PUT',
+    json: note,
+    signal,
+    read: (status, body) => {
+      if (isNoSuchLead(status, body)) {
+        return { refused: NO_LONGER_A_LEAD }
+      }
+      return noteIn(status, body) ?? refusedFields(status, body)
+    },
+  })
+}
+
+function noteIn(status: number, body: unknown): { kept: JobNote | null } | null {
+  if (status !== 200 || !passes(body, NOTE_FIELDS)) {
+    return null
+  }
+  const saysSomething = Object.values(fieldsOf(body) ?? {}).some((part) => part !== null)
+  return { kept: saysSomething ? (body as JobNote) : null }
 }
