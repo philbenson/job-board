@@ -36,7 +36,7 @@ Settings come from the environment, or from `.env` in the folder a command runs 
 
 If you start that program without the image, give uvicorn at least these two arguments from the last line of the `Dockerfile`. The comment above that line has the reason for each of the others.
 
-- **`--workers 1`**, for a single process. Its memory holds how often each person had a model key checked, and whose turn it is to have a resume read, to preview a change to their [title filters](../docs/what-it-does.md#title-filters), or to search their [leads](../docs/glossary.md), the open jobs that the service lists for them. A second process would keep its own count and its own turns, and so let through as much again. uvicorn starts one by itself, unless `WEB_CONCURRENCY` in the environment asks for more.
+- **`--workers 1`**, for a single process. Its memory holds how often each person had a model key checked, and whose turn it is to have a resume read, to preview a change to their [title filters](../docs/what-it-does.md#title-filters), or to search their [leads](../docs/glossary.md). A second process would keep its own count and its own turns, and so let through as much again. uvicorn starts one by itself, unless `WEB_CONCURRENCY` in the environment asks for more.
 - **`--http job_board.unread_answers:UnreadAnswerLimit`**, which ends a connection whose reader has stopped taking an answer while the service still holds part of it. uvicorn alone would keep the answer and the connection for as long as the reader liked.
 
 Everything else you can run reads less, or settings of its own:
