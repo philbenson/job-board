@@ -234,8 +234,10 @@ export function OwnJobsPanel({
     <section aria-labelledby={PAGE_PARTS.ownJobs.id}>
       <PartHeading part={PAGE_PARTS.ownJobs} ref={heading} />
       <p>
-        For a job from any site, a recruiter or a friend. Nobody else sees what you add here. For a
-        job on Greenhouse, Lever or Ashby,{' '}
+        For a job from any site, a recruiter or a friend. Nobody else sees what you add here, but
+        the company whose model key you use can be sent such a job, without its address, to rate
+        it, to answer your question or to write about it. For a job on Greenhouse, Lever or
+        Ashby,{' '}
         <a href={`#${PAGE_PARTS.links.id}`}>its link</a> is enough, and its details are then kept
         up to date.
       </p>

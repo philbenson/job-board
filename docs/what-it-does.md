@@ -209,7 +209,7 @@ These are refused, and the page says why:
 
 ## Jobs that a person adds
 
-A person can add a job that no board here lists, such as one that a recruiter wrote to them about. Nobody else ever sees it. The page lists these jobs under *Jobs you added*, the newest found first, and has the forms to add one, correct it, close it and remove it. Each says whether it is rated, and if not, why.
+A person can add a job that no board here lists, such as one that a recruiter wrote to them about. Nobody else ever sees it, but the company whose model key they use can be sent it, [without its address](personal-data.md#what-is-sent-to-a-model). The page lists these jobs under *Jobs you added*, the newest found first, and has the forms to add one, correct it, close it and remove it. Each says whether it is rated, and if not, why.
 
 - A title and a company are all that it needs. It may also have a place, the kind of workplace, a web address, the text of the posting, the pay in the posting's own words, and the days it was found, published and closed. The service never opens the address.
 - It is among their leads at once, whatever they search for, and [stands there](#the-leads-and-their-order) by their own fit until it is rated.

@@ -45,6 +45,8 @@ A panel's folder imports any of the four, and another panel's only where `PANELS
 
 `folders.test.ts` holds this rule. When it fails, its message says what is wrong and what to do. Move the code before you think of adding a tie to `PANELS`.
 
+A new form that is saved with a button is an `EditForm` over `useFormFields`, both in `controls`. `job/DocumentForm.tsx` is a short example.
+
 The panels stand on the page in the order that `Panels` in `src/components/account/Account.tsx` gives them. Their headings, and the links to them at the top of the page, are in `src/components/panel/pageParts.ts`, in the order of the links. [What the job board does](../docs/what-it-does.md) says what each is for.
 
 ## What the page reads again, and what it asks before it is left

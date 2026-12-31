@@ -79,7 +79,7 @@ describe('the jobs a person added', () => {
     render(<OwnJobsPanel />)
 
     expect(screen.getByRole('region', { name: 'Jobs you added' })).toHaveTextContent(
-      'For a job from any site, a recruiter or a friend. Nobody else sees what you add here.',
+      'For a job from any site, a recruiter or a friend. Nobody else sees what you add here, but the company whose model key you use can be sent such a job, without its address, to rate it, to answer your question or to write about it. For',
     )
     expect(screen.getByRole('link', { name: 'its link' })).toHaveAttribute('href', '#links')
     expect(screen.getByText('Loading the jobs you added…')).toBeVisible()
