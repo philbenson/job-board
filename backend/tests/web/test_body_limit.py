@@ -1,5 +1,6 @@
 import asyncio
 import json
+import tracemalloc
 from collections.abc import AsyncIterator
 
 import httpx
@@ -88,6 +89,30 @@ async def met_by(limit: BodyLimit, receive: Receive) -> list[Message]:
 
 async def never_called(_scope: Scope, _receive: Receive, _send: Send) -> None:
     pytest.fail("a body that never arrived whole reached the route")
+
+
+async def test_holds_a_body_once_while_its_route_runs() -> None:
+    pieces = 4
+    held: list[int] = []
+
+    async def receive() -> Message:
+        nonlocal pieces
+        pieces -= 1
+        piece = bytes(LARGEST_BODY_BYTES // 4)
+        return {"type": "http.request", "body": piece, "more_body": pieces > 0}
+
+    async def route(_scope: Scope, receive: Receive, _send: Send) -> None:
+        body = (await receive())["body"]
+        held.append(tracemalloc.get_traced_memory()[0])
+        assert len(body) == LARGEST_BODY_BYTES
+
+    tracemalloc.start()
+    try:
+        await met_by(BodyLimit(route), receive)
+    finally:
+        tracemalloc.stop()
+
+    assert LARGEST_BODY_BYTES <= held[0] < LARGEST_BODY_BYTES * 1.1
 
 
 async def test_drops_a_body_whose_sender_left_half_way() -> None:
