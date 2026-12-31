@@ -61,7 +61,7 @@ Each request goes to the company whose key the person saved, Anthropic, OpenAI o
 
 **A note beside a job is sent for one purpose: to answer a question about leads.** The company whose key the person uses is sent the whole note on each job that the model reads in full. For a job in a list, it is sent the person's own fit and why they are still weighing it. The web addresses that begin with `https://` or `www.` are left out, and a link goes by its name alone. An address written with neither, such as `example.com/jobs`, stays. An address is left out only up to its first letter that is not a plain English one: of `https://example.com/café/menu`, `é/menu` stays. An address copied from a browser usually has `%` and digits in place of such a letter, and is left out whole. No other request holds anything of a note.
 
-**An address anywhere else in a person's own words is sent as they wrote it**: in the resume or the profile, in an answer to the interviewer, in a question, in a reason for passing on a job, in an update, or in the text of a job that they added.
+**An address anywhere else in a person's own words is sent as they wrote it.** That is so in the resume, the profile, an answer to the interviewer, a question, a reason for passing on a job, an update, and the text of a job that they added.
 
 **A document beside a job is never sent to a model.**
 
