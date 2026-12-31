@@ -46,10 +46,11 @@ from job_board.models import LARGEST_BIGINT
 from job_board.postings.reading import is_open, read_apart, text_to_rate, whole_postings
 from job_board.profiles.profile import profile_of
 from job_board.questions.answer import NamedLead, named_lead
-from job_board.questions.given_note import given_note, given_words
+from job_board.questions.given_note import given_note
 from job_board.questions.limits import MAX_TEXT_READ
 from job_board.questions.prompt import as_data, found_block, job_block
 from job_board.table_codes import MarkKind
+from job_board.text.addresses_left_out import given_words
 from job_board.text.unseen_characters import as_seen
 
 MOST_LISTED = 25  # far past what a short answer names

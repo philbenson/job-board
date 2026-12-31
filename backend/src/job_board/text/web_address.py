@@ -1,4 +1,4 @@
-"""The one rule of a web address that a person gives."""
+"""The one rule of a web address that a person gives in a field for one."""
 
 from typing import Annotated
 
