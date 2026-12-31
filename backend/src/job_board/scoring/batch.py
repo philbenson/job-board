@@ -13,8 +13,12 @@ Invariants:
   without one, the postings are chosen in one short transaction before the first
   request, each is read again in one before its own request, and each result is
   written in its own afterwards.
-- A job that its person removes while the batch runs ends nothing: it is not asked
-  about, or its answer is not kept. One that they correct is rated as it then reads.
+- A posting is asked about only while it is still left to rate. The batch passes over
+  one that closed or was marked after it was picked, one that now has the words of a
+  job rated on another board, and a job of the person's own whose text they took away.
+  One corrected in any other way is rated as it then reads.
+- A job that its person removes while the batch runs does not end it: the job is not
+  asked about, or its answer is not kept.
 - The opened key lives in this module's locals and the model built from it,
   for one batch. It is never logged, raised, stored or passed anywhere else.
   A failure is logged by its kind alone, since an error's text may quote the
@@ -47,6 +51,7 @@ from job_board.model_key.scoring_stop import keep_scoring_stop, scoring_stop
 from job_board.model_key.sealing import SealBroken, SealedUnderAnotherKey, open_sealed, sealed_with
 from job_board.models import Score
 from job_board.person_row import person_is_gone
+from job_board.postings.left_to_rate import is_left_to_rate
 from job_board.postings.reading import (
     ChosenPosting,
     is_there_to_stay,
@@ -108,9 +113,11 @@ class BatchResult:
     Only ``stopped`` is a failure, for which the command exits 1; ``functions.scoring``
     says which of its reasons fail a run.
 
-    - ``finished``: every posting picked was asked about. Each has its row, but for
-      those passed over: the ones that ``refused`` counts, and one whose request got
-      no answer. A job that its person removed meanwhile has no row, and no count here.
+    - ``finished``: every posting picked was asked about, if it was still left to rate
+      when its turn came. Each has its row, but for those passed over: the ones that
+      ``refused`` counts, and one whose request got no answer. A posting that was no
+      longer left to rate has no row and no count here, and neither has a job that its
+      person removed meanwhile.
     - ``daily limit reached``: none was left to the person for now, so no request
       was made.
     - ``out of time``: too little was left to rate another, so the rest wait for
@@ -375,7 +382,10 @@ async def _rate_each(
             raise _Stopped("key-changed", end="skipped")
         async with sessionmaker() as session:
             posting = (await whole_postings(session, [chosen.id])).get(chosen.id)
-        if posting is None:
+            # Asked after the read. The other way round, a text taken away in between would
+            # leave a posting to send that has none.
+            left = await is_left_to_rate(session, person_id, chosen.id)
+        if posting is None or not left:
             continue
         try:
             text = text_to_rate(posting)

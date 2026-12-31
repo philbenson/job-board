@@ -29,6 +29,7 @@ from planted_batches import (
     unrated_of,
 )
 from planted_batches import engine as engine
+from planted_jobs import Jobs
 from scripted_ratings import (
     GOOD,
     UNREADABLE,
@@ -755,6 +756,57 @@ async def test_a_job_removed_or_corrected_before_its_turn_is_not_sent_or_is_sent
         ["Quillfeather"],
         ["Company 3"],
     ]
+
+
+NO_TEXT = "UPDATE postings SET content_html = NULL WHERE id = :job"
+CLOSED = "UPDATE postings SET closed_at = now() WHERE id = :job"
+MARKED = (
+    "INSERT INTO lead_marks (person_id, posting_id, kind, lead) "
+    "VALUES (:person, :job, 'passed', '{}') ON CONFLICT DO NOTHING"
+)
+WITH_THE_WORDS_OF_THE_FIRST = (
+    "UPDATE postings SET title = first.title, company_name = first.company_name, "
+    "location = first.location FROM postings first "
+    "WHERE postings.id = :job AND first.id = :first"
+)
+
+
+@pytest.mark.parametrize(
+    ("added_by_the_person", "meanwhile"),
+    [
+        pytest.param(True, NO_TEXT, id="an added job whose text is taken away"),
+        pytest.param(True, CLOSED, id="an added job that is closed"),
+        pytest.param(True, MARKED, id="an added job that is marked"),
+        pytest.param(True, WITH_THE_WORDS_OF_THE_FIRST, id="an added job that is now a rated one"),
+        pytest.param(False, CLOSED, id="a board's that is closed"),
+        pytest.param(False, MARKED, id="a board's that is marked"),
+        pytest.param(False, WITH_THE_WORDS_OF_THE_FIRST, id="a board's that is now a rated one"),
+    ],
+)
+async def test_a_job_that_is_no_longer_left_to_rate_at_its_turn_is_not_paid_for(
+    engine: AsyncEngine, module_database_url: str, added_by_the_person: bool, meanwhile: str
+) -> None:
+    person = await add_person(engine)
+    first, last = [
+        await add_posting(engine, seen=START - timedelta(n), company=f"Company {n}") for n in (0, 9)
+    ]
+    jobs = Jobs(engine)
+    await jobs.link(person, first)  # or the added job, which was asked for, would go before it
+    before = START - timedelta(1)
+    job = await (
+        jobs.added(person, found=before)
+        if added_by_the_person
+        else add_posting(engine, seen=before, board="elsewhere")
+    )
+
+    def change() -> None:
+        table_rows.run(module_database_url, meanwhile, person=person, job=job, first=first)
+
+    fake = Fake(GOOD, meanwhile=change)
+    result = await run(engine, person, fake)
+    assert await scores_of(engine, person) == [(one, "scored", 4) for one in (first, last)]
+    assert (result.end, result.rated, result.unreadable, fake.calls) == ("finished", 2, 0, 2)
+    assert await unrated_of(engine, person) == []
 
 
 @pytest.mark.parametrize(
