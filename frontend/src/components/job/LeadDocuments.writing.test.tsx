@@ -423,6 +423,65 @@ describe('adding a document when no answer comes', () => {
     expect(sent(fetchMock).map(([method]) => method)).toEqual(['POST', 'PUT', 'PUT'])
   })
 
+  it('does not take an earlier one that arrived late for the one just sent', async () => {
+    const fetchMock = service({ GET: [kept(), kept(), kept(), kept(ADDED)], POST: [lost] })
+    await openNew()
+    await typeNew()
+    for (const title of ['Tides', 'Tides of June']) {
+      await type('Title', title)
+      await press(`Save: ${NEW}`)
+      await waitFor(() => {
+        expect(alert()).toHaveTextContent(ADD_UNSURE)
+      })
+    }
+
+    expect(field('Title')).toHaveValue('Tides of June')
+    expect(beside.onWritten).toHaveBeenLastCalledWith(null)
+    expect(sent(fetchMock).map(([method]) => method)).toEqual(['POST', 'POST'])
+  })
+
+  it('finds the one to save before an earlier one, when both arrived late', async () => {
+    const later = { ...ADDED, id: 13, title: 'Tides of June' }
+    const fetchMock = service({
+      GET: [kept(), kept(), kept(), kept(), kept(ADDED, later)],
+      POST: [lost],
+    })
+    await openNew()
+    await typeNew()
+    for (const title of ['Tides', 'Tides of June']) {
+      await type('Title', title)
+      await press(`Save: ${NEW}`)
+      await waitFor(() => {
+        expect(alert()).toHaveTextContent(ADD_UNSURE)
+      })
+    }
+    await press(`Save: ${NEW}`)
+
+    expect(await screen.findByRole('heading', { name: 'Tides of June' })).toBeVisible()
+    expect(sent(fetchMock).map(([method]) => method)).toEqual(['POST', 'POST'])
+  })
+
+  it.each([
+    ['fails', 500],
+    ['is refused', 401],
+  ])('cannot tell when the look after it %s, and looks again first', async (_how, status) => {
+    const fetchMock = service({
+      GET: [kept(), reply(status, { detail: 'no' }), kept(ADDED)],
+      POST: [lost],
+    })
+    await openNew()
+    await typeNew()
+    await press(`Save: ${NEW}`)
+    await waitFor(() => {
+      expect(alert()).toHaveTextContent(ADD_UNSURE)
+    })
+    expect(beside.onWritten).toHaveBeenCalledExactlyOnceWith(null)
+
+    await press(`Save: ${NEW}`)
+    expect(await screen.findByRole('heading', { name: 'Tides' })).toBeVisible()
+    expect(sent(fetchMock)).toHaveLength(1)
+  })
+
   it('takes one that was there before for another, even of the same words', async () => {
     service({ GET: [kept(ADDED)], POST: [lost] })
     await openNew()

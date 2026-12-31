@@ -15,8 +15,11 @@ export type NewDocument = { before: readonly number[]; unanswered: DocumentToWri
 /**
  * Adds a document, once however often it is saved. The service would keep two of the same
  * words, so one that was sent with no answer is looked for: at once, and again before
- * anything else is sent. It is the one that was not there before and says what was sent. Words
- * typed since then take its place.
+ * anything else is sent. It is the one that was not there before and says what was sent.
+ *
+ * Words typed since may have been sent with no answer too, and either may arrive late. So the
+ * look after a send takes only what was just sent for it. The look before one takes what is
+ * about to be sent first, and otherwise an earlier one, whose place those words then take.
  *
  * Resolves to "unknown" while it is not found or cannot be looked for. A request that the
  * service takes in after such a look, and before the next save, is what this cannot tell.
@@ -28,29 +31,29 @@ export async function addOnce(
   { before, unanswered }: NewDocument,
   signal: AbortSignal,
 ): Promise<Outcome<{ document: JobDocument } | RefusedFields>> {
-  const lookForIt = async () => {
+  const look = async () => {
     const now = await readJobDocuments(getToken, postingId, signal)
     if (now === 'aborted' || failed(now)) {
-      return now === 'not-sent' ? 'unknown' : now
+      return now
     }
-    const found = now.kept.find(
-      (one) =>
-        !before.includes(one.id) && unanswered.some((sent) => isWhatWasSent(one, sent)),
-    )
-    return { found }
+    const arrived = now.kept.filter((one) => !before.includes(one.id))
+    return {
+      asked: arrived.find((one) => isWhatWasSent(one, document)),
+      earlier: arrived.find((one) => unanswered.some((sent) => isWhatWasSent(one, sent))),
+    }
   }
 
   if (unanswered.length > 0) {
-    const looked = await lookForIt()
-    if (typeof looked === 'string') {
-      return looked
+    const found = await look()
+    if (typeof found === 'string') {
+      return found === 'not-sent' ? 'unknown' : found
     }
-    if (looked.found !== undefined) {
-      if (isWhatWasSent(looked.found, document)) {
-        return { document: looked.found }
-      }
+    if (found.asked !== undefined) {
+      return { document: found.asked }
+    }
+    if (found.earlier !== undefined) {
       unanswered.push(document)
-      return replaceJobDocument(getToken, postingId, looked.found.id, document, signal)
+      return replaceJobDocument(getToken, postingId, found.earlier.id, document, signal)
     }
   }
   const came = await addJobDocument(getToken, postingId, document, signal)
@@ -58,9 +61,12 @@ export async function addOnce(
     return came
   }
   unanswered.push(document)
-  const looked = await lookForIt()
-  if (typeof looked === 'string') {
-    return looked
+  const found = await look()
+  if (found === 'aborted') {
+    return found
   }
-  return looked.found === undefined ? 'unknown' : { document: looked.found }
+  // Why a look failed tells nothing of whether the document was added.
+  return typeof found === 'string' || found.asked === undefined
+    ? 'unknown'
+    : { document: found.asked }
 }
