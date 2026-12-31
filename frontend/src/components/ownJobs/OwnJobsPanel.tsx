@@ -182,17 +182,18 @@ export function OwnJobsPanel({
     losing: number,
     item: Element | null,
   ): Promise<SaveOutcome | { updates: number }> => {
-    let lost = false
+    let unsure = false
     const outcome = await send('Removing the job…', async (signal) => {
       const removal = await removeOwnJob(getToken, job.posting_id, losing, signal)
       if (removal !== 'unknown') {
         return removal
       }
-      lost = true
+      unsure = true
       const now = await readOwnJob(getToken, job.posting_id, signal)
       if (now === 'aborted' || failed(now)) {
         return now
       }
+      unsure = false
       return now.job === null ? 'removed' : { refused: REMOVE_FAILED }
     })
     if (outcome === null) {
@@ -202,7 +203,10 @@ export function OwnJobsPanel({
       if (typeof outcome === 'object' && 'updates' in outcome) {
         return { updates: outcome.updates }
       }
-      return { problem: whyNot(outcome, lost ? REMOVE_UNSURE : REMOVE_FAILED) }
+      if (unsure) {
+        onChanged()
+      }
+      return { problem: whyNot(outcome, unsure ? REMOVE_UNSURE : REMOVE_FAILED) }
     }
     say('Job removed')
     if (focusHere(item)) {

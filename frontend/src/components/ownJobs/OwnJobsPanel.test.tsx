@@ -641,19 +641,23 @@ describe('removing a job', () => {
     ])
   })
 
-  it.each<[string, Replies, string]>([
-    ['gone', { read: [GONE] }, 'Job removed'],
-    ['there', { read: [reply(200, ownJobAsSaid())] }, 'Could not remove the job. Try again.'],
+  it.each<[string, Replies, string, number]>([
+    ['gone', { read: [GONE] }, 'Job removed', 1],
+    ['there', { read: [reply(200, ownJobAsSaid())] }, 'Could not remove the job. Try again.', 0],
     [
       'not known',
       { read: [lost] },
       'Could not tell whether the job was removed. Try again: it is safe to press twice.',
+      1,
     ],
-  ])('looks after an answer that was lost, and finds it %s', async (_how, read, says) => {
-    await ask({ delete: [lost], ...read })
+  ])('looks after an answer that was lost, and finds it %s', async (_how, read, says, told) => {
+    const onChanged = vi.fn()
+    await ask({ delete: [lost], ...read }, onChanged)
 
     await user.click(button(`Remove it: ${SPOKEN}`))
 
     expect(await screen.findByText(says)).toBeVisible()
+    // The other lists of jobs may show one that has gone.
+    expect(onChanged).toHaveBeenCalledTimes(told)
   })
 })
