@@ -58,9 +58,10 @@ PIECE = re.compile(
 )
 # Any line that a reader could take for the edge of a sample, also in a list or a quotation.
 EDGE = re.compile(r"^[ \t>]*(?:(?:[-*+]|\d+[.)])[ \t>]+)*(`{3}|~{3}).*$", re.MULTILINE)
-A_PATH = re.compile(  # but not the packages of Go under a folder, such as ./...
-    r"(?!.*/\.\.\.$)(?:[\w.-]+(?:/[\w.-]*)+|[\w.-]*\.(?:hcl|py|sh|tf|toml|ya?ml)|(?:\w+\.)?Dockerfile)"
+A_PATH = re.compile(
+    r"[\w.-]+(?:/[\w.-]*)+|[\w.-]*\.(?:hcl|py|sh|tf|toml|ya?ml)|(?:\w+\.)?Dockerfile"
 )
+A_FILE_TO_COPY = re.compile(r"(?![-/])[\w./-]+")  # with any name, but inside the repository
 UNKNOWN = "\N{HORIZONTAL ELLIPSIS}"  # stands for a placeholder, such as <board>
 # Settings that another program reads, not this repository's code.
 THEIRS = {"AWS_REGION", "CGO_ENABLED", "GIT_DIR", "GOARCH", "GOOS", "SSL_CERT_FILE"}
@@ -68,6 +69,8 @@ OF_A_SAMPLE = {"OLD_DATABASE_URL"}  # what a sample sets for its own later lines
 WRITES = {"-o", ">", ">>", "2>", "<<"}  # before what a command makes, or writes
 # The options of uv that take a value, those that a page is likely to give.
 WITH_A_VALUE = {"--env-file", "--extra", "--group", "--package", "--project", "--python", "--with"}
+# The options of Docker's compose that take no value, those that a page is likely to give.
+SWITCHES = {"-d", "--wait", "--rm", "-T", "-i", "-t", "-it", "--build"}
 SOURCE = "backend/src/"
 MODELS, CODES = (f"{SOURCE}job_board/{name}.py" for name in ("models", "table_codes"))
 WORKFLOWS = ".github/workflows/"
@@ -144,9 +147,10 @@ class Reader:
         return text_of(f"{path}.py", f"{path}/*.py")
 
     def shell(self, text: str) -> None:
+        # Of what a terminal shows, only the commands: "$ " stands before each.
+        text = "\n".join(re.findall(r"(?m)^\$ ((?:.*\\\n)*.*)", text)) or text
         text = re.sub(r"<\w[^<>\n]*>", UNKNOWN, text)
-        # Without comments, and without what a terminal shows before a command.
-        text = re.sub(r"(?m)^\$ |(?<!\S)#\s.*$", "", text).replace("\\\n", " ")
+        text = re.sub(r"(?m)(?<!\S)#\s.*$", "", text).replace("\\\n", " ")  # without comments
         text = re.sub(  # the lines of a file written in the terminal become one word
             r"(?ms)<<\s*(['\"]?)(\w+)\1(.*?)\n(.*?)^\2$",
             lambda file: f"<< {shlex.quote(file[4])}{file[3]}",
@@ -207,7 +211,8 @@ class Reader:
             self.sql(query)
 
     def sql(self, query: str) -> None:
-        for value in re.findall(r"'([a-z_]+)'", query):  # such as a code that a column holds
+        # Such as a code that a column holds, but not a word given to a function.
+        for value in re.findall(r"(?<!\w\()'([a-z_]+)'", query):
             found = re.search(rf"['\"]{value}['\"]", text_of(MODELS, CODES))
             self.hold(found, value, f"{MODELS} or {CODES}")
         query = re.sub(r"'[^']*'", "", query)
@@ -245,14 +250,15 @@ class Reader:
     def cd(self, words: Sequence[str]) -> None:
         self.folder = "." if words[0] == self.cloned else self.path(words[0])
 
-    def paths(self, words: Sequence[str]) -> None:
+    def paths(self, words: Sequence[str], a_path: re.Pattern[str] = A_PATH) -> None:
         given = [word for at, word in enumerate(words) if not at or words[at - 1] not in WRITES]
-        for word in (word.replace("$PWD/", "").split("::")[0] for word in given):
-            if A_PATH.fullmatch(word):
+        for word in given:  # one test of a file is told by ::, and all of Go under a folder by /...
+            word = re.sub(r"^\$PWD/|/\.\.\.$|::.*", "", word)
+            if a_path.fullmatch(word):
                 self.path(word)
 
     def cp(self, words: Sequence[str]) -> None:
-        self.paths(words[:-1])  # the last one is where it goes
+        self.paths(words[:-1], A_FILE_TO_COPY)  # the last one is where it goes
 
     def aws(self, words: Sequence[str]) -> None:
         for name in re.findall(r"job-board-[\w-]*|/job-board/[\w-]*", " ".join(words)):
@@ -311,11 +317,15 @@ class Reader:
 
     def docker(self, words: Sequence[str]) -> None:
         if words[0] == "compose":
-            # The value of an option can stand before the service, so one word has to be one.
-            named = [word for word in words[2:] if re.fullmatch(r"[a-z][\w-]*", word)]
-            if named:
+            named: list[str] = []  # what is no option, nor the value of one: "up", then a service
+            for at, word in enumerate(words[1:]):
+                before = words[at]
+                switch = before in SWITCHES or (before == "-f" and "logs" in named)
+                if not word.startswith("-") and (switch or not before.startswith("-")):
+                    named.append(word)
+            if named[1:] and re.fullmatch(r"[a-z][\w-]*", named[1]):
                 services = re.findall(r"(?m)^  ([\w-]+):", text_of(self.path("compose.yaml")))
-                self.hold({*named} & {*services}, named[0], "the services of compose.yaml")
+                self.hold(named[1] in services, named[1], "the services of compose.yaml")
         elif "build" in words:
             file = self.path(after("-f", words) or "Dockerfile")
             name = after("--build-arg", words).split("=")[0]

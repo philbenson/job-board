@@ -25,6 +25,7 @@ REPOSITORY = {
         "  - run: go run example.com/cmd/linter@2.1.0 ./...\n"
         "  - run: uvx schema-check==0.4.0\n"
     ),
+    "backend/.env.example": "",
     "backend/pyproject.toml": "[project]\n",
     "backend/uv.lock": '[[package]]\nname = "certifi"\n\n[[package]]\nname = "pytest"\n',
     "backend/src/job_board/app.py": "LIMIT: int = 5\n\n\ndef create_app():\n    pass\n",
@@ -55,6 +56,7 @@ REPOSITORY = {
     "fetcher/cmd/fetcher/main.go": 'func main() {\n\tos.Getenv("BOARD_LIST")\n}\n',
     "fetcher/internal/run.go": 'log.Info("board read",\n\t"source", source, "seen", seen)\n',
     "fetcher/internal/run_test.go": 'want := "nobody prints this"\n',
+    "fetcher/internal/store/store.go": "package store\n",
     "frontend/package.json": '{"scripts": {"build": "vite build", "test": "vitest"}}\n',
     "frontend/package-lock.json": "{}\n",
     "infra/app/main.tf": (
@@ -169,7 +171,35 @@ KINDS = [
         "uvx schema-check==0.3.0 render.yaml",
         "schema-check==0.3.0",
     ),
+    (
+        "the packages under a folder",
+        "fetcher",
+        "go test ./internal/store/...",
+        "go test ./internal/stores/...",
+        "./internal/stores",
+    ),
     ("a service", "", "docker compose up -d --wait db", "docker compose up -d --wait dbs", "dbs"),
+    (
+        "a service before a word that is one too",
+        "",
+        "docker compose exec db psql -U job_board db",
+        "docker compose exec dbs psql -U job_board db",
+        "dbs",
+    ),
+    (
+        "a service before a right one",
+        "",
+        "docker compose restart db",
+        "docker compose restart db-old db",
+        "db-old",
+    ),
+    (
+        "a service whose log is followed",
+        "",
+        "docker compose -f compose.yaml logs -f db",
+        "docker compose -f compose.yaml logs -f dbs",
+        "dbs",
+    ),
     (
         "an argument of the image",
         "",
@@ -326,6 +356,13 @@ KINDS = [
         "tools/word.py",
     ),
     (
+        "a file that is copied, with no folder before it",
+        "backend",
+        "cp .env.example .env",
+        "cp .env.sample .env",
+        ".env.sample",
+    ),
+    (
         "a file that is moved",
         "",
         "mv tools/words.py a/b.py",
@@ -344,11 +381,17 @@ KINDS = [
 
 # Commands that are right, and hold a word that is easily taken for a name of ours.
 RIGHT = [
-    ("the packages under a folder", "fetcher", "go test ./internal/store/..."),
+    ("every package", "fetcher", "go test ./..."),
     ("what a command makes", "fetcher", "go build -o bin/fetcher ./cmd/fetcher"),
     ("where a command writes", "", "sh tools/hooks.sh > temp/said.txt"),
     ("a number before a service", "", "docker compose logs --tail 50 db"),
     ("a number and no service", "", "docker compose logs --tail 50"),
+    ("a word for how much of a log", "", "docker compose logs --tail all"),
+    ("a word for the form of a list", "", "docker compose ps --format json"),
+    ("a word for when to fetch an image", "", "docker compose up -d --pull always"),
+    ("a word before the command of compose", "", "docker compose -p trial up -d"),
+    ("the file of compose", "", "docker compose -f compose.yaml up -d"),
+    ("a file of the computer that is copied", "", "cp -r /tmp/page.txt ~/a.txt temp/"),
     ("a person before a service", "", "docker compose exec -u postgres db psql"),
     ("the value of an option of uv", "backend", "uv run --group dev pytest"),
     ("a file of settings for uv", "backend", "uv run --env-file .env python -m job_board.scoring"),
@@ -361,6 +404,11 @@ RIGHT = [
         "a function in a condition",
         "",
         'docker compose exec db psql -c "SELECT id FROM people WHERE created_at > now()"',
+    ),
+    (
+        "a word given to a function",
+        "",
+        "docker compose exec db psql -c \"SELECT date_trunc('day', created_at) FROM people\"",
     ),
     (
         "other names for a table and a column",
@@ -477,6 +525,11 @@ class EachKindOfNameTest(SamplesTestCase):
             self.check(sample("cd frontend\nnpm run built")).stdout.splitlines()[0],
             "docs/page.md:6: built: not found in the scripts of frontend/package.json",
         )
+
+    def test_a_service_after_an_option_without_a_value(self) -> None:
+        for option in ("-d", "--wait", "--rm", "-T", "-i", "-t", "-it", "--build"):
+            with self.subTest(option=option):
+                self.assert_fails(sample(f"docker compose run {option} dbs"), "dbs: not found")
 
 
 class OtherSamplesTest(SamplesTestCase):
@@ -658,6 +711,11 @@ class FenceTest(SamplesTestCase):
                 self.assert_fails(sample("$ cd backends", label=label), "backends: not")
         first = sample("cd frontend", label="bash")
         self.assert_holds(f"{first}\nIn the same terminal, `npm test`.\n", 1, commands=1)
+
+    def test_what_a_terminal_printed_is_not_read_as_a_command(self) -> None:
+        shown = "$ cd backend\nthat's it\n$ uv run \\\n    pytest\ncd backends"
+        self.assert_holds(sample(shown, label="console"), samples=1)
+        self.assert_fails(sample(shown.replace("pytest", "pytester")), "pytester: not found")
 
     def test_a_label_with_no_reader_needs_a_mark(self) -> None:
         self.assert_fails(sample("backend: 1", label="yaml"), "backend: 1: no name")
