@@ -151,6 +151,29 @@ async def test_a_job_that_the_person_closed_is_among_their_closed_ones_alone(
     assert await jobs.leads(person, closed=True) == [(listed, score)]
 
 
+async def test_a_job_that_two_people_added_is_shown_to_each_by_their_own(jobs: Jobs) -> None:
+    person, other = await jobs.person(), await jobs.person()
+    added, others = await jobs.added(person, found=FOUND), await jobs.added(other, found=FOUND)
+    await jobs.close(added, at=FOUND + day(5))
+    await jobs.close(others, at=FOUND + day(9))
+
+    assert await jobs.leads(person, closed=True) == [(added, None)]
+    assert await jobs.leads(other, closed=True) == [(others, None)]
+
+
+async def test_a_job_that_a_person_added_is_not_shown_by_a_board_only_another_linked(
+    jobs: Jobs,
+) -> None:
+    person, other = await jobs.person(), await jobs.person()
+    added = await jobs.added(person, found=FOUND)
+    await jobs.close(added, at=FOUND + day(5))
+    linked = await jobs.posting(SECOND, named=False)
+    await jobs.link(other, linked)
+    await jobs.close(linked, at=FOUND + day(9))
+
+    assert await jobs.leads(person, closed=True) == [(added, None)]
+
+
 async def test_a_posting_that_closed_before_the_day_a_job_was_found_is_another_opening(
     jobs: Jobs,
 ) -> None:
