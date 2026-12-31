@@ -175,7 +175,7 @@ class Reader:
         if words:  # with no command after it, NAME=value is a variable of the shell
             for word in [*settings, *(words[1:] if words[0] == "export" else ())]:
                 self.setting(word.split("=")[0])
-            if words[0] in PROGRAMS:
+            if words[0] in PROGRAMS and words[1:]:
                 PROGRAMS[words[0]](self, words[1:])
 
     def any_word(self, word: str) -> None:

@@ -514,7 +514,7 @@ class StartingFolderTest(SamplesTestCase):
 
 class CommandInTextTest(SamplesTestCase):
     def test_one_that_names_nothing_of_ours_passes_in_silence(self) -> None:
-        self.assert_holds("Never `terraform plan`, `git push` or `docker compose stop`.\n")
+        self.assert_holds("Never `cd`, `terraform plan`, `git push` or `docker compose stop`.\n")
 
     def test_a_placeholder_is_no_name(self) -> None:
         self.assert_holds("From `infra/`, `terraform -chdir=<root> init`.\n")
