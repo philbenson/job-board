@@ -1011,7 +1011,7 @@ const WHY = { name: 'Why pass? (optional)' }
     const why = screen.getByRole('textbox', WHY)
     expect(why).toHaveFocus()
     expect(why).toHaveAccessibleDescription(
-      'It changes no score. The interviewer reads your latest reasons when your next interview starts.',
+      'It changes no score. The interviewer reads your latest reasons, as you wrote them, when your next interview starts, and a question about your leads can read them too.',
     )
     expect(asked).toEqual([])
     await user.type(why, '  Too junior. {Enter}')

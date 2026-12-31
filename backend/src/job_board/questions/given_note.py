@@ -23,9 +23,8 @@ _ADDRESS = re.compile(
 
 
 def given_words(words: str) -> str:
-    """The person's words as they see them, but for each address that ``_ADDRESS`` can tell.
-
-    Some may be an employer's, copied into them.
+    """The person's words as they see them, since they may have copied some from an employer,
+    but for each address that ``_ADDRESS`` can tell.
     """
     return _ADDRESS.sub("(web address left out)", as_seen(words))
 

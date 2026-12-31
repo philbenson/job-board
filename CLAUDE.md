@@ -12,7 +12,7 @@ The commands and the rules for working in this repository. Each part has a page 
 - Open an address that a person gave, log it, or show it to anybody else.
 - Store the address of a pasted link, or answer it back: only the source, the board and the job that it names are kept.
 - Store any other address that a person gave, except in the row of a job that they added and in their note on a job. Never copy it from there into a mark, an answer or a writing. Words of theirs that are kept may hold an address: never take it out to store it apart.
-- Give a model the address of a job of their own, or one from a note; or the model of a question one from a reason for passing or an update. `questions/given_note.py` says which addresses it can tell in their words.
+- Give any model the address of a job of their own, or one from a note. Give the model that answers a question one from a reason for passing or an update. `questions/given_note.py` says which addresses it can tell in their words.
 - Create or alter a table from the fetcher: a schema change is a backend Alembic revision.
 - Put a secret in Terraform, or let a file there create or read a Systems Manager parameter. The lists of boards do pass through it: they open nothing, and are GitHub secrets only to stay out of the public log.
 - Put a private name, a personal email address or a phone number in a file, a path, a commit message or a branch name: this repository is public.
