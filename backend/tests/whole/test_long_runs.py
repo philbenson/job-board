@@ -3,14 +3,18 @@
 A pattern can take the square of a text's length, or worse, where one character stands many times in
 a row, and some of these texts are read while the service answers nobody else. So each row of
 ``ROWS`` is a function that the service gives such a text, with the longest that it is given. One
-test repeats one thing after another to that length, and holds each reading to a second. The other
-names every function with a pattern or a ``while`` that no row reaches, so whoever adds one is told
-of it.
+test repeats one thing after another to that length, and holds each reading to ``SECONDS``. The
+other names every function with a pattern or a ``while`` that no row reaches, so whoever adds one is
+told of it.
 
-Three things get past both:
+Five things get past both:
 
 - A function that reads by ``for``, or by a generator, alone is never named, as ``composed`` in
   ``text/short_text.py`` is not.
+- A pattern split under a name in small letters, or a method of one that is kept under another
+  name, is never named.
+- The square of a short text is quick. Only the rows of 60,000 characters or more are sure to show
+  a pattern that is tried anew from each character.
 - A row that reaches a function may still not read its slow part, since a function can return
   before it.
 - Only one thing is repeated at a time. A pattern may be slow for two that alternate, or for a run
@@ -43,7 +47,7 @@ from job_board.job_search.places import (
     would_move_for,
 )
 from job_board.leads.search_request import MAX_PLACE_LENGTH
-from job_board.links.addresses import LONGEST_ADDRESS, AddressRefused, read_address
+from job_board.links.addresses import BY_HOST, LONGEST_ADDRESS, AddressRefused, read_address
 from job_board.postings.head import PostingHead
 from job_board.postings.own import MAX_DESCRIPTION_LENGTH, JobToAdd
 from job_board.postings.posting_text import plain_text
@@ -66,18 +70,21 @@ from job_board.titles.levels import junior_in, training_in
 from job_board.titles.reading import words
 from job_board.titles.title_spelling import without_levels
 
-SECONDS = 1.0
+# The slowest reading, which grows only with the length, takes half a second on a quiet laptop. A
+# slower computer takes up to four times as long, and this leaves room beyond that.
+SECONDS = 3.0
 
 # A board may send any length. This is four times the longest that a person may paste.
 A_BOARDS_DESCRIPTION = 4 * MAX_DESCRIPTION_LENGTH
-# A title, a place and a company have no limit of a board's either, but what reads one stops at a
-# length of its own. This is past them all, to see that it does.
+# A title, a place and a company have no limit of a board's either. Most of what reads one stops at
+# a length of its own. This is past them all.
 A_BOARDS_FIELD = 5 * LONGEST_FOR_THE_RANK
 # A check reads all that was sent before it counts. This is the longest text that is taken, and a
 # body has room for four times as much: a check that takes the square of the length shows at this.
 SENT = MAX_DOCUMENT_LENGTH
-# A reply is limited in tokens alone. One is some four characters of English, so this is past it.
-A_REPLY = 10 * MAX_TOKENS
+# A reply is limited in tokens alone. One is some four characters of English, so this is far past
+# it: long enough for a square to show.
+A_REPLY = 20 * MAX_TOKENS
 SHORT = LONGEST_LINE + 100  # and still longer than a line that is parted at its sentences
 
 PIECES = (
@@ -115,8 +122,10 @@ def _refusing(check: Callable[[str], object]) -> Callable[[str], None]:
 
 
 def _pasted_link(text: str) -> None:
-    with suppress(AddressRefused):
-        read_address(text)
+    """The text by itself, and as what follows the host of each kind of board."""
+    for opening in ("", *BOARD_OPENINGS):
+        with suppress(AddressRefused):
+            read_address(opening + text)
 
 
 def _pasted_posting(text: str) -> None:
@@ -140,6 +149,7 @@ def _resume_for_a_job(text: str) -> None:
     OwnWords(resume=text, skills=text).source_of(text[:MAX_LINE_LENGTH])
 
 
+BOARD_OPENINGS = [f"https://{host}/" for host in BY_HOST]
 HELPED = "Helped 70 people on Windows and macOS. "
 LED = "Led a team of 12 analysts and cut costs by 5% at Ottermere"
 WOULD_MOVE = Places(
@@ -167,7 +177,7 @@ ROWS = (
         A_BOARDS_FIELD,
         ("Austin, TX; ", "London, ON; "),
     ),
-    Row("a posting's place, ranked", offers, LONGEST_FOR_THE_RANK, ("Austin, TX; ",)),
+    Row("a posting's place, for the search", offers, A_BOARDS_FIELD, ("Austin, TX; ",)),
     Row(
         "a posting's company",
         lambda text: would_move_for(WOULD_MOVE, [text]),
@@ -186,7 +196,7 @@ ROWS = (
         MAX_TITLE_LENGTH,
         ("VP/Director of Sales; ", "Sr/Data Engineer; "),
     ),
-    Row("a pasted link", _pasted_link, LONGEST_ADDRESS, ("https://jobs.example.com/",)),
+    Row("a pasted link", _pasted_link, LONGEST_ADDRESS - max(map(len, BOARD_OPENINGS))),
     Row("a note, for a model", given_words, MAX_NOTE_LENGTH, ("https://example.com/a ",)),
     Row(
         "a model's answer",
