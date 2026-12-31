@@ -20,7 +20,7 @@ LONGEST_NAME = 200  # of a title or a company, which a board may send at any len
 
 class PassedOn(NamedTuple):
     """One job passed on: its title and company as the person saw them, and their reason
-    without the web addresses in it.
+    as ``given_words`` gives it.
     """
 
     title: str

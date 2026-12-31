@@ -1,7 +1,8 @@
 """What a question's model is given of the note that a person keeps beside a job.
 
 The addresses in a note are not for the model. The fields that hold one are left out by name,
-and one written in the words, wherever they stand, is taken out by ``given_words``.
+and one written in the words, wherever they stand, is taken out by ``given_words`` where its
+beginning tells it from the words.
 """
 
 from typing import Any
