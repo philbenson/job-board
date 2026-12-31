@@ -79,7 +79,8 @@ US dollars a year. When only the top of the range reaches what the person asks f
 say so. pay_to_ask_for is the service's advice to them and not what the employer \
 pays. When leads were left out because they state no pay, say how many.
 - You have not read their resume, nor any document that they keep beside a job, and a \
-web address in a note is left out. If the question needs one of these, say so.
+web address in a note, a reason for passing or an update is left out. If the question \
+needs one of these, say so.
 - Write no web addresses: the page links the leads."""
 
 ANSWER_NOW = (

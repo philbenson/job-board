@@ -179,7 +179,7 @@ A person can add a job that no board here lists, such as one that a recruiter wr
 
 ## The leads and their order
 
-A lead is an open posting that was scored for the person and that they have not marked, on a board whose jobs [can reach them](#links) or added by them. [A job that they added](#jobs-that-a-person-adds) is a lead before it is scored too, and says that it has no rating. The list shows each with its score, its fit, its overall number out of 100, the reason, the matches and gaps, the posted pay, what to ask for, and a link to the posting. If the person keeps [a note](#notes-on-jobs) on the job, the lead shows their own fit, why they are still weighing it, and the rest once they open it. A job from Jobicy also names Jobicy, with a link to it there.
+A lead is an open posting that was scored for the person and that they have not marked, on a board whose jobs [can reach them](#links) or added by them. [A job that they added](#jobs-that-a-person-adds) is a lead before it is scored too, and then says that it has no rating. Rated or not, it says that they added it themselves, until a board lists the job too and the board's posting is shown. The list shows each with its score, its fit, its overall number out of 100, the reason, the matches and gaps, the posted pay, what to ask for, and a link to the posting. If the person keeps [a note](#notes-on-jobs) on the job, the lead shows their own fit, why they are still weighing it, and the rest once they open it. A job from Jobicy also names Jobicy, with a link to it there.
 
 **The order.** The overall number adds four parts, and the person sets how much each counts, from 0 to 100:
 
@@ -245,7 +245,7 @@ A person says that they applied to a lead, or passes on it, with or without a re
 - A mark can keep the day they applied or passed, for a job they mark some days later. The list then shows that day and puts the job in its place by it, where any other job goes by the day it was marked. The page has no field for the day: a request to the service gives it, and another request can correct it. A day that has not begun anywhere is refused, since the service does not know where a person is.
 - Undoing a mark makes a job that is still open a lead again, and puts one that has closed among [the closed jobs](#the-leads-and-their-order). The page says which mark it showed. If another has replaced that one since, as from another tab, the service undoes nothing, and the page shows the mark there is now.
 
-A reason for passing changes no score. The interviewer reads it, at the start of an interview.
+A reason for passing changes no score. The interviewer reads the latest reasons, as they were written, at the start of an interview, and a question about the person's leads can read them too.
 
 ## Updates on an application
 

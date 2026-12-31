@@ -205,6 +205,22 @@ async def test_only_ones_own_leads_have_a_brief_to_ask_for_read_or_throw_away(
     assert [row[:3] for row in brief_rows(planted, owner)] == [(kept, theirs, "An earlier brief.")]
 
 
+async def test_a_boards_posting_that_nobody_rated_has_a_brief_for_whoever_added_its_job_alone(
+    service: Service, planted: Planted
+) -> None:
+    planted.posting(owner=service.reader)
+    listed = planted.posting()
+
+    assert (await service.written(listed))["brief"] is not None
+
+    someone = person_ready(planted)
+    async with brief_service(planted.database_url, someone) as theirs:
+        refused = await theirs.ask(listed)
+        await theirs.settled()
+        assert (refused.status_code, refused.json()) == (404, {"detail": NO_SUCH_LEAD})
+        assert theirs.model.requests == []
+
+
 async def test_past_the_days_limit_the_refusal_says_when_the_next_may_be_asked(
     service: Service, planted: Planted
 ) -> None:
