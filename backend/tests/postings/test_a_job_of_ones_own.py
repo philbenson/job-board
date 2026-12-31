@@ -3,7 +3,7 @@
 from datetime import datetime, timedelta
 
 import pytest
-from planted_jobs import A_MOMENT, FIRST, SECOND, START, Batch, Jobs
+from planted_jobs import A_MOMENT, FIRST, SECOND, START, THIRD, Batch, Jobs
 from planted_jobs import jobs as jobs
 from sqlalchemy.ext.asyncio import create_async_engine
 
@@ -42,14 +42,15 @@ async def test_a_job_is_rated_and_listed_for_who_added_it_and_changes_nothing_fo
     theirs = await jobs.added(other, title="Writer")
     assert (await jobs.to_rate(person), await jobs.to_rate(other)) == ([added], [theirs])
     await jobs.rate(person, added, 4)
-    assert (await jobs.leads(person), await jobs.leads(other)) == ([(added, 4)], [])
+    assert await jobs.leads(person) == [(added, 4)]
+    assert await jobs.leads(other) == [(theirs, None)]
 
     # Last seen long before the job was added, so it would be stale beside that one.
     listed = await jobs.posting(FIRST)
     left = {row.posting_id: row.fresh for row in await jobs.still_to_rate(other)}
     assert left == {theirs: True, listed: True}
     await jobs.rate(other, listed, 5)
-    assert await jobs.leads(other) == [(listed, 5)]
+    assert await jobs.leads(other) == [(listed, 5), (theirs, None)]
 
 
 @pytest.mark.parametrize(
@@ -199,8 +200,74 @@ async def test_a_job_added_asks_for_the_next_opening_when_the_one_rated_has_clos
     await jobs.close(rated)
     again = await jobs.posting(FIRST, title="Chef", seen=THE_DAY)
 
-    assert await jobs.leads(person) == []
+    assert await jobs.leads(person) == [(again, None)]
     assert await jobs.to_rate(person) == [again]
+
+
+async def test_a_job_that_nobody_rated_is_listed_for_who_added_it_alone_until_it_is_marked(
+    jobs: Jobs,
+) -> None:
+    person, other = await jobs.person(), await jobs.person()
+    added = await jobs.added(person, with_text=False)
+    assert (await jobs.leads(person), await jobs.leads(other)) == ([(added, None)], [])
+
+    listed = await jobs.posting(FIRST)
+    assert (await jobs.leads(person), await jobs.leads(other)) == ([(listed, None)], [])
+    # What the person had said of the one goes on covering the job on the other.
+    await jobs.mark(person, added)
+    assert await jobs.leads(person) == []
+
+
+async def test_a_posting_that_the_search_leaves_out_is_listed_once_its_job_is_added_and_still_named(
+    jobs: Jobs,
+) -> None:
+    person = await jobs.person()
+    listed = await jobs.posting(FIRST, title="Data Engineer Intern")
+    dropped = Batch([], 0, [listed])
+    assert (await jobs.batch(person), await jobs.leads(person)) == (dropped, [])
+
+    await jobs.added(person, title="Data Engineer Intern", with_text=False)
+
+    assert (await jobs.batch(person), await jobs.leads(person)) == (dropped, [(listed, None)])
+
+
+async def test_a_job_that_nobody_rated_is_one_lead_whatever_boards_and_openings_it_has(
+    jobs: Jobs,
+) -> None:
+    person, other = await jobs.person(), await jobs.person()
+    await jobs.added(person, found=START, with_text=False)
+    await jobs.added(person, found=FOUND, with_text=False)
+    # Only somebody else links to that board.
+    await jobs.link(other, await jobs.posting(("ashby", "aaa"), named=False))
+    # Nobody has read this board since: the job may have closed there.
+    await jobs.posting(FIRST, last_seen=START)
+    seen = START + timedelta(days=9)
+    older, newer = [
+        await jobs.posting(SECOND, published=START + timedelta(days=days), last_seen=seen)
+        for days in (0, 1)
+    ]
+    await jobs.posting(THIRD, published=START + timedelta(days=5), last_seen=seen)
+
+    assert await jobs.leads(person) == [(newer, None)]
+    await jobs.close(newer)
+    assert await jobs.leads(person) == [(older, None)]
+
+
+async def test_a_job_with_a_rating_on_one_board_or_opening_is_not_listed_for_another(
+    jobs: Jobs,
+) -> None:
+    person = await jobs.person()
+    await jobs.added(person)
+    opening, rated = [await jobs.posting(SECOND) for _ in range(2)]
+    copy = await jobs.posting(FIRST)
+    await jobs.rate(person, rated, 2)
+    assert await jobs.leads(person) == [(rated, 2)]
+
+    await jobs.close(rated)
+    # The copy reads the rating, and the second opening on the board that closed has none.
+    assert await jobs.leads(person) == [(copy, 2)]
+    await jobs.close(copy)
+    assert await jobs.leads(person) == [(opening, None)]
 
 
 @pytest.mark.parametrize("rated", [False, True], ids=["never rated", "rated"])

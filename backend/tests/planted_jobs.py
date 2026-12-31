@@ -233,7 +233,8 @@ class Jobs:
         async with make_sessionmaker(self.engine)() as session:
             return [one for one in postings if await is_theirs_to_act_on(session, person, one)]
 
-    async def leads(self, person: int) -> list[tuple[int, int]]:
+    async def leads(self, person: int) -> list[tuple[int, int | None]]:
+        """Each lead of theirs in order, with the score it reads, if it has one."""
         rank = lead_rank(DEFAULT_WEIGHTS, pay=None, places=None, now=START)
         async with self.engine.connect() as connection:
             statement = leads_statement(

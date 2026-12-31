@@ -10,7 +10,7 @@ import {
 import { type BriefOfJob, fetchBrief, throwBriefAway, writeBrief } from './briefs.ts'
 import type { GetToken } from './request.ts'
 
-const NOT_RATED = 'This job is no longer among those rated for you.'
+const NOT_A_LEAD = 'This job is no longer among your leads.'
 
 describe('the routes of a brief', () => {
   afterEach(() => {
@@ -58,7 +58,7 @@ describe('the routes of a brief', () => {
   })
 
   it.each([
-    [404, 'no such lead', NOT_RATED],
+    [404, 'no such lead', NOT_A_LEAD],
     [409, 'Your last brief is still being written; wait for it to finish.', 'Your last brief is still being written; wait for it to finish.'],
     [429, 'You can ask for the next in 5 minutes.', 'You can ask for the next in 5 minutes.'],
   ])('says why a brief was refused with a %i', async (status, detail, message) => {
@@ -67,10 +67,10 @@ describe('the routes of a brief', () => {
     expect(await writeBrief(signedIn, 7)).toEqual({ refused: message })
   })
 
-  it('says of a job that is not rated any longer that it is not', async () => {
+  it('says of a job that is no lead any longer that it is not', async () => {
     stubBriefService({ read: [() => briefAnswer(404, { detail: 'no such lead' })] })
 
-    expect(await fetchBrief(signedIn, 7)).toEqual({ refused: NOT_RATED })
+    expect(await fetchBrief(signedIn, 7)).toEqual({ refused: NOT_A_LEAD })
   })
 
   it('throws the brief that it names away', async () => {

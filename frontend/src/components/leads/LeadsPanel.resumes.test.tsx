@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ListedLead } from '../../api/leads.ts'
 import { briefAnswer, briefOfJobWith, writtenBriefWith } from '../../test/briefAnswers.ts'
 import { asksBeforeLeaving } from '../../test/leaving.ts'
-import { listedLeadWith } from '../../test/listedLeads.ts'
+import { leadsBody, listedLeadWith } from '../../test/listedLeads.ts'
 import { marksAnswer, markWith } from '../../test/markAnswers.ts'
 import {
   resumeAnswer,
@@ -59,7 +59,7 @@ async function mount(leads: ListedLead[], end = written) {
         kept = kept.filter((lead) => lead.posting_id !== posting_id)
         return marksAnswer(200, markWith({ posting_id }))
       }
-      return Promise.resolve(Response.json({ leads: kept, total: kept.length }))
+      return Promise.resolve(Response.json(leadsBody(kept)))
     },
   })
   const onWritingEnded = vi.fn<() => void>()

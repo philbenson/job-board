@@ -706,7 +706,7 @@ describe('a tailored resume, below its lead', () => {
     await show()
 
     expect(box()).toHaveValue(THEIRS)
-    expect(screen.getByText('This job is no longer among those rated for you.')).toBeVisible()
+    expect(screen.getByText('This job is no longer among your leads.')).toBeVisible()
     expect(
       screen.getByText('There is no tailored resume to save this to any more. Copy what you want to keep.'),
     ).toBeVisible()

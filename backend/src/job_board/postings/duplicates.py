@@ -23,8 +23,8 @@ These rules hold:
   (``still_to_be_rated``, then ``one_board_each``).
 - A job is one lead (``leads_of``), and is listed once among those that the checks
   dropped (``shown_among``).
-- A mark covers every posting with the job's key, and a star and a writing reach as
-  far (``marks_of_job``).
+- A mark covers every posting with the job's key, and a star, a writing and a note reach
+  as far (``marks_of_job``).
 
 A job is rated and shown twice when its boards write its company, title or place
 in different words. It is too when it moves along three boards and is never open on
@@ -41,6 +41,7 @@ from datetime import datetime, timedelta
 from typing import Any, Protocol
 
 from sqlalchemy import (
+    CTE,
     ColumnElement,
     ScalarSelect,
     Select,
@@ -49,16 +50,20 @@ from sqlalchemy import (
     case,
     exists,
     func,
+    null,
     or_,
     select,
     true,
     tuple_,
+    union_all,
 )
+from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import InstrumentedAttribute, aliased
 from sqlalchemy.sql.base import ReadOnlyColumnCollection
 
 from job_board.models import (
+    JobNotes,
     LeadMark,
     LeadStar,
     LeadWriting,
@@ -78,6 +83,14 @@ SLACK = timedelta(days=2)
 # Nothing ties it to the fetcher's list of sources, or to the one the pages credit
 # (SourceCredit.tsx); CLAUDE.md names every place a new source is written.
 _LISTS_OTHERS_JOBS = "jobicy"
+
+# Postings with no date of publishing come last. The order is total, so that neither a
+# batch nor the posting shown depends on chance.
+NEWEST_FIRST = (
+    Posting.first_published_at.desc().nulls_last(),
+    Posting.first_seen_at.desc(),
+    Posting.id.desc(),
+)
 
 type _Column[T] = ColumnElement[T] | InstrumentedAttribute[T]
 # The table of postings, or a subquery's columns, which have the same names.
@@ -299,7 +312,7 @@ async def awaits_its_text(session: AsyncSession, posting_id: int) -> bool:
 def job_key_of(person_id: int, posting_id: int) -> ScalarSelect[str]:
     """The key of a posting's job, or null for one that does not exist or is another person's.
 
-    With a null key there is no mark, star or writing of the job to find.
+    With a null key there is no mark, star, writing or note of the job to find.
     """
     return (
         select(Posting.job_key)
@@ -348,6 +361,38 @@ def writings_of_job(person_id: int, job_key: _Column[str]) -> Select[int]:
         select(LeadWriting.id)
         .join(written, written.id == LeadWriting.posting_id)
         .where(LeadWriting.person_id == person_id, written.job_key == job_key)
+    )
+
+
+def notes_of_job(person_id: int, job_key: _Column[str]) -> Select[int]:
+    noted = aliased(Posting)
+    return (
+        select(JobNotes.id)
+        .join(noted, noted.id == JobNotes.posting_id)
+        .where(JobNotes.person_id == person_id, noted.job_key == job_key)
+    )
+
+
+def note_to_answer_with(posting_id: int | _Column[int]) -> tuple[ColumnElement[Any], ...]:
+    """The order of ``mark_to_answer_with``, for notes."""
+    return ((JobNotes.posting_id == posting_id).desc(), JobNotes.id.asc())
+
+
+def notes_by_posting(person_id: int) -> Subquery:
+    """The ``note_id`` of the note that answers for each posting that the person's notes cover.
+
+    A list joins it once. A lookup for each lead goes through all their notes every time while
+    PostgreSQL has no count of the table yet.
+    """
+    noted, covered = aliased(Posting), aliased(Posting)
+    return (
+        select(covered.id.label("posting_id"), JobNotes.id.label("note_id"))
+        .join(noted, noted.id == JobNotes.posting_id)
+        .join(covered, covered.job_key == noted.job_key)
+        .where(JobNotes.person_id == person_id)
+        .ext(distinct_on(covered.id))
+        .order_by(covered.id, *note_to_answer_with(covered.id))
+        .subquery()
     )
 
 
@@ -473,6 +518,46 @@ def asked_for_first[Row: Listing](
 def leads_of(person_id: int) -> Subquery:
     """The person's leads: the id of each open posting to show, and of the score it reads.
 
+    They are the jobs rated for the person and, with a null ``score_id``, those that they
+    added and that nobody has rated.
+    """
+    rated = _rated_leads(person_id)
+    not_rated = _added_and_not_rated(person_id, rated)
+    return union_all(
+        select(rated.c.posting_id, rated.c.score_id),
+        select(not_rated.c.posting_id, null()),
+    ).subquery()
+
+
+def _added_and_not_rated(person_id: int, rated: CTE) -> Subquery:
+    """The ``posting_id`` of the one open posting to show of each job that the person added and
+    that no lead of ``rated`` is of.
+
+    It is the posting that the app would rate for having been asked: the newest on the first
+    board. The job's other openings are no leads of their own until they are rated, since the
+    person added one job.
+    """
+    added = aliased(Posting)
+    left = select(Posting.id).where(
+        Posting.closed_at.is_(None),
+        Posting.job_key.in_(select(added.job_key).where(added.person_id == person_id)),
+        Posting.job_key.not_in(select(rated.c.job_key)),
+        Posting.id.not_in(_giving_way(person_id)),
+        ~marks_of_job(person_id, Posting.job_key).correlate(Posting).exists(),
+    )
+    shown = shown_among(left, person_id)
+    return (
+        select(shown.c.posting_id)
+        .join(Posting, Posting.id == shown.c.posting_id)
+        .ext(distinct_on(Posting.job_key))
+        .order_by(Posting.job_key, *NEWEST_FIRST)
+        .subquery()
+    )
+
+
+def _rated_leads(person_id: int) -> CTE:
+    """The leads that have a rating to read, each with its ``job_key``.
+
     A job is one lead, though its two openings on one board are two. The posting shown
     is the open one that has the rating, or the one on the first board when several do.
     Once that posting closes, or goes stale while a twin does not, an open twin takes its
@@ -517,10 +602,12 @@ def leads_of(person_id: int) -> Subquery:
     columns = candidates.c
     placed = select(
         columns.posting_id,
+        columns.job_key,
         columns.score_id,
         _on_the_board_shown(columns, first=(columns.own.desc(),)).label("shown"),
     ).subquery()
-    return select(placed.c.posting_id, placed.c.score_id).where(placed.c.shown).subquery()
+    leads = select(placed.c.posting_id, placed.c.job_key, placed.c.score_id)
+    return leads.where(placed.c.shown).cte()
 
 
 def shown_among(postings: Select[int], person_id: int) -> Subquery:

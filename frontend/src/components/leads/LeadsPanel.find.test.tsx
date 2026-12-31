@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { EVERY_LEAD, type LeadQuery, type ListedLead } from '../../api/leads.ts'
 import type { Mark, MarkToMake } from '../../api/marks.ts'
-import { listedLeadWith } from '../../test/listedLeads.ts'
+import { leadsBody, listedLeadWith } from '../../test/listedLeads.ts'
 import { marksAnswer, markWith, standingAnswer, undoneAnswer } from '../../test/markAnswers.ts'
 import { LeadsPanel } from './LeadsPanel.tsx'
 
@@ -22,7 +22,7 @@ type Asked = LeadQuery & { offset: number }
 
 /**
  * The search route over `leads`, two to a page, which finds by the company
- * alone, turns the list about for any order but the best first, and puts the
+ * and by what is still weighed, turns the list about for any order but the best first, and puts the
  * starred leads first; the marks route, which takes the lead marked off them
  * and puts it back; the stars route; and how a lead stands after those. `fail`
  * answers the next request a 500, `refuse` the next search the rule its text
@@ -100,7 +100,10 @@ function service(leads: ListedLead[]) {
     }
     const body = JSON.parse(String(init?.body)) as Asked
     asked.push(body)
-    const found = kept.filter(({ company }) => company.includes(body.company ?? ''))
+    const found = kept.filter(
+      ({ company, still_weighing }) =>
+        company.includes(body.company ?? '') && (!body.still_weighing || still_weighing !== null),
+    )
     const ordered = (body.sort === 'best' ? found : found.toReversed()).toSorted(
       (one, other) => Number(other.starred) - Number(one.starred),
     )
@@ -116,10 +119,12 @@ function service(leads: ListedLead[]) {
     }
     return fails
       ? new Response('{"detail": "down"}', { status: 500 })
-      : Response.json({
-          leads: ordered.slice(body.offset, body.offset + PAGE),
-          total: ordered.length,
-        })
+      : Response.json(
+          leadsBody(ordered.slice(body.offset, body.offset + PAGE), {
+            total: ordered.length,
+            weighing: kept.some(({ still_weighing }) => still_weighing !== null),
+          }),
+        )
   })
   return {
     asked,
@@ -186,6 +191,8 @@ function titles(): (string | null)[] {
 const form = () => screen.getByRole('search', { name: 'Find a lead' })
 const company = () => within(form()).getByRole('textbox', { name: 'Company' })
 const place = () => within(form()).getByRole('textbox', { name: 'Place' })
+const stillWeighing = () =>
+  within(form()).getByRole('checkbox', { name: 'Only jobs you are still weighing' })
 const find = () => within(form()).getByRole('button', { name: 'Find leads' })
 const clear = () => within(form()).getByRole('button', { name: 'Clear what to find' })
 const more = () => screen.getByRole('button', { name: 'Show more of your leads' })
@@ -251,6 +258,7 @@ describe('finding a lead', () => {
         place: 'Denver',
         workplaces: ['remote', 'on-site'],
         published_within_days: 7,
+        still_weighing: false,
         sort: 'newest',
         by_company: true,
         offset: 0,
@@ -380,6 +388,31 @@ describe('finding a lead', () => {
     expect(titles()).toEqual(['Job 2'])
     expect(api.asked.at(-1)).toMatchObject({ sort: 'newest' })
     expect(within(form()).getByLabelText('Order')).toHaveDisplayValue('Newest first')
+  })
+
+  it('finds the jobs they are still weighing, on any page, and offers it to nobody who weighs none', async () => {
+    const weighed = { ...job(4), still_weighing: 'The move.', noted: true }
+    const { user, api } = await shown([job(1), job(2), job(3), weighed])
+    expect(titles()).toEqual(['Job 1', 'Job 2'])
+
+    await user.click(stillWeighing())
+    await user.click(find())
+    await settle()
+
+    expect(api.asked.at(-1)).toEqual({ ...EVERY_LEAD, still_weighing: true, offset: 0 })
+    expect(titles()).toEqual(['Job 4'])
+    expect(screen.getByText('Only leads that match: still being weighed.')).toBeInTheDocument()
+
+    // They weigh it no more, and may still take the condition off.
+    api.remove(4)
+    await comeBack()
+    expect(screen.getByText(/^No leads match: still being weighed\./)).toBeInTheDocument()
+    expect(stillWeighing()).toBeChecked()
+
+    await user.click(clear())
+    await settle()
+    expect(titles()).toEqual(['Job 1', 'Job 2'])
+    expect(within(form()).queryByText('Only jobs you are still weighing')).not.toBeInTheDocument()
   })
 
   it('tells the Place box how a place is read', async () => {

@@ -6,23 +6,24 @@ This page is for a reader who meets a common word here that seems to mean someth
 
 | Word | What it means here |
 | --- | --- |
-| Source | a site or service that many employers list their jobs on: Greenhouse, Lever, Ashby or Jobicy |
+| Source | a site or service that many employers list their jobs on: Greenhouse, Lever, Ashby or Jobicy. In the code, a job that a person added has the source `own` |
 | Board | one employer's list of open jobs at a source, always read whole. Jobicy, which lists many employers' jobs, counts as one board, though its feed lists only the last week's jobs |
 | Job board | this project. A job board, in general, is a site such as Greenhouse, or one employer's list there |
-| Posting | one job as one board lists it |
+| Posting | one job as one board lists it, or as a person added it |
 | Head, of a posting | its title, company and place, and whether the source marks it as remote, hybrid or on-site, without its description. The search and the title filters read no more than this |
 | Job | what one posting offers, or several on different boards whose company, title and place read alike |
 | Copy | another board's posting of the same job. The code calls it a twin if the two were also open at the same time |
 | Link, or pasted link | a posting that a person named by pasting its address. The address itself is not kept |
+| Added job, or job of one's own | a posting that a person added themselves, which nobody else sees. It gives way to a board's posting of the same job |
 | Run, of the fetcher | one start of the program, which reads the boards and exits. The table `fetch_runs` holds one row for each board it tried, not for each run |
 
 ## What is rated for a person
 
 | Word | What it means here |
 | --- | --- |
-| Reach | a board's jobs reach a person if the fetcher's settings name the board, or if one of the person's own links does. The code says that its postings count for them. A search reaches a posting whose title and place it accepts |
-| Left to rate | what an open posting is for a person when its board reaches them, the job has neither a rating nor a mark of theirs, no reply about the posting was unreadable, and it is not waiting a day after a request that failed. Their search and title filters judge it only afterwards, so many postings that are left are never rated |
-| Search | the titles and places in a person's profile, which a posting must match to be rated, unless they pasted its link. The code has it in `job_search/`. What a person asks of the list of leads is a search too, in `leads/search_request.py`, and changes no rating |
+| Reach | a board's jobs reach a person if the fetcher's settings name the board, or if one of the person's own links does. A job that they added reaches them alone. The code says that its postings count for them. A search reaches a posting whose title and place it accepts |
+| Left to rate | what an open posting is for a person when it reaches them, it has a text if they added it, the job has neither a rating nor a mark of theirs, no reply about the posting was unreadable, and it is not waiting a day after a request that failed. Their search and title filters judge it only afterwards, so many postings that are left are never rated |
+| Search | the titles and places in a person's profile, which a posting must match to be rated, unless they pasted its link or added the job. The code has it in `job_search/`. What a person asks of the list of leads is a search too, in `leads/search_request.py`, and changes no rating |
 | Family | titles that employers use for one kind of work, such as those of software engineering. Looking for one finds the others |
 | Role | the part of a title that names the work, as "Senior Recruiter" does in "Senior Recruiter, Security". What stands beside it is a team, a subject or a place. In `infra/`, it is AWS's word for the permissions that a program takes on |
 | Level | how senior a title says the job is, with training, such as an internship, the lowest. Looking for a title finds it at the other levels too, but a title that names an internship finds only internships. The title filters may then drop a training or a junior title |
@@ -40,12 +41,15 @@ This page is for a reader who meets a common word here that seems to mean someth
 
 | Word | What it means here |
 | --- | --- |
-| Lead | an open posting that was rated for the person, on a board whose jobs still reach them, and that they have not marked |
+| Lead | an open posting that still reaches the person and that they have not marked, and that was rated for them or is of a job that they added |
 | Rank | the number out of 100 that the leads are put in order by, unless the person asks for another order. It is made of fit, newness, pay and place, each counting as much as the person's weights say. The web app shows it as "Overall" |
 | Mark | a person's word that they applied to a job, or passed on it. The job then leaves their leads. In the rank, a mark is what each part gives, from 0 to 1, such as the middle mark of a part that the posting does not state |
 | Star | what a person puts on a lead to keep it above the others. It leaves the score as it was |
 | Standing, of a lead | the person's mark and star on its job, as they are now. The web app asks for it when a mark, an undo or a star got no answer, to learn whether it was made, and when another mark had a mark or an undo refused. A pasted link has a state instead, such as open or closed, which `links/link_status.py` works out |
 | Update | a stage that an application reached, such as an interview, with its day and a note if the person wrote one |
+| Note, on a job | what a person keeps beside a job for themselves alone, in the table `job_notes`. Its own text is one part of it. An update has a note too, which is a line about that stage |
+| Own fit | how well the person finds that a job fits them, from 1 to 5, in their note. The fit is a model's |
+| Still weighing | what a job is while the person's note says why they have not made up their mind about it |
 
 ## What a model does when a person asks
 

@@ -62,7 +62,7 @@ async def test_answers_no_leads_for_someone_with_no_scores(planted: Planted) -> 
     reader = planted.person()
     planted.posting()
 
-    assert await leads_for(planted, reader) == {"leads": [], "total": 0}
+    assert await leads_for(planted, reader) == {"leads": [], "total": 0, "weighing": False}
 
 
 async def test_each_person_sees_only_the_leads_scored_for_them_with_their_own_scores(
@@ -112,12 +112,12 @@ async def test_a_board_only_links_name_is_in_the_leads_of_those_who_link_it_alon
         planted.score(other, posting, score=score)
     planted.star(linker, beside)
 
-    assert await leads_for(planted, other) == {"leads": [], "total": 0}
+    assert await leads_for(planted, other) == {"leads": [], "total": 0, "weighing": False}
     theirs = ranked(await leads_for(planted, linker))
     assert theirs == [(beside, 4, "A fair match."), (linked, 5, "A fair match.")]
 
     planted.take_back(linker)
-    assert await leads_for(planted, linker) == {"leads": [], "total": 0}
+    assert await leads_for(planted, linker) == {"leads": [], "total": 0, "weighing": False}
 
     # Their ratings and their star were kept, and come back with the board.
     planted.link(linker, linked)
@@ -593,6 +593,8 @@ async def test_answers_each_leads_fields_naming_the_board_when_no_company_is_giv
             "has_brief": False,
             "has_resume": False,
             "changed_since_rated": False,
+            "still_weighing": None,
+            "noted": False,
         },
         {
             "posting_id": unnamed,
@@ -618,6 +620,8 @@ async def test_answers_each_leads_fields_naming_the_board_when_no_company_is_giv
             "has_brief": False,
             "has_resume": False,
             "changed_since_rated": False,
+            "still_weighing": None,
+            "noted": False,
         },
     ]
     assert body["total"] == 2

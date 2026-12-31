@@ -127,9 +127,10 @@ async def mark(
     except MarkedOtherwise as other:
         body = MarkRefused(detail=OTHER_MARK[other.kind], marked=other.kind)
         return JSONResponse(status_code=status.HTTP_409_CONFLICT, content=body.model_dump())
-    if made is None:
+    shown = None if made is None else await as_marks_has_it(session, made)
+    if shown is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=NO_SUCH_LEAD)
-    return await as_marks_has_it(session, made)
+    return shown
 
 
 @router.delete(

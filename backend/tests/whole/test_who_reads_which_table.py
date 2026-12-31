@@ -30,6 +30,7 @@ OWNERS: Owners = {
     "CheckpointBlob": "interview",
     "CheckpointMigration": "interview",
     "CheckpointWrite": "interview",
+    "JobNotes": "job_notes",
     "LeadStar": "leads",
     "LeadWeightsRow": "leads",
     "FetchRun": "links",
@@ -56,7 +57,10 @@ OWNERS: Owners = {
 READERS: Readers = {
     "deletion": (["PastedLink", "Person"], "the person goes, and the boards they linked are kept"),
     "evaluation": (["InterviewRow", "Person"], "it makes up a person, in a database of its own"),
-    "leads": (["Posting", "PostingForm", "Score"], "a lead is a posting with its score"),
+    "leads": (
+        ["JobNotes", "Posting", "PostingForm", "Score"],
+        "a lead is a posting with its score, and with what the person keeps beside it",
+    ),
     "links": (["LeadMark", "Posting", "Score"], "a pasted link is shown with what became of it"),
     "marks": (
         ["Posting"],
@@ -65,8 +69,9 @@ READERS: Readers = {
     ),
     "model_runs": (["LeadQuestion", "LeadWriting"], "whether a run is over is told of both alike"),
     "postings": (
-        ["LeadMark", "LeadStar", "LeadWriting", "PastedLink", "Score"],
-        "it says which postings a score, a mark, a star or a writing covers, and for whom",
+        ["JobNotes", "LeadMark", "LeadStar", "LeadWriting", "PastedLink", "Score"],
+        "it says which postings a score, a mark, a star, a writing or a note covers, and for "
+        "whom, and takes what is on a person's own job away with it",
     ),
     "scoring": (
         ["ModelKey", "Person", "ProfileRow", "UnratedRequest"],
@@ -87,6 +92,7 @@ USES_POSTINGS = {
     "marks.reading",
     "postings.duplicates",
     "postings.left_to_rate",
+    "postings.own",
     "postings.pasted",
     "postings.reading",
     "title_filters.preview",

@@ -5,9 +5,9 @@ however many processes. One is taken in a transaction that holds the person's ow
 row, so the second of two finds the first unfinished.
 
 Invariant: an unfinished one is ended once. A run that finds it ended, or gone with its
-person, has nothing left to do. One older than any run can be is one whose run is over
-and could not say so, as when its process died: it reads as interrupted, blocks nothing,
-and is written so as the next is taken.
+person or with a job that they removed, has nothing left to do. One older than any run
+can be is one whose run is over and could not say so, as when its process died: it reads
+as interrupted, blocks nothing, and is written so as the next is taken.
 """
 
 from collections.abc import Sequence
@@ -119,7 +119,8 @@ async def turn_to_ask(
 async def is_unfinished(
     sessionmaker: async_sessionmaker[AsyncSession], kind: Kind, asked_id: int
 ) -> bool:
-    """Whether it still waits on its run; False once it ended, or went with its person."""
+    """Whether it still waits on its run; False once it ended, or went with its person
+    or with a job that they removed."""
     async with sessionmaker() as session:
         waiting = await session.scalar(
             select(kind.table.finished_at.is_(None)).where(kind.table.id == asked_id)

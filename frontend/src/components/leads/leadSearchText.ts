@@ -33,5 +33,8 @@ export function searchedFor(query: LeadQuery): string {
     const choice = WITHIN_CHOICES.find(([value]) => value === String(days))
     asked.push(`published in ${choice?.[1].toLowerCase() ?? `the last ${days} days`}`)
   }
+  if (query.still_weighing) {
+    asked.push('still being weighed')
+  }
   return asked.join(', ')
 }

@@ -15,7 +15,7 @@ from collections.abc import Mapping
 
 from pydantic import BaseModel
 
-from job_board.leads.listing import Lead
+from job_board.leads.listing import Lead, address_to_keep
 from job_board.text.written_by_models import keepable
 
 _ID = r"[0-9]+"
@@ -54,7 +54,7 @@ def named_lead(lead: Lead) -> NamedLead:
         posting_id=lead.posting_id,
         title=lead.title,
         company=lead.company,
-        url=lead.url,
+        url=address_to_keep(lead),
         source=lead.source,
     )
 

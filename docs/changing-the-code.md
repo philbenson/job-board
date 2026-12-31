@@ -22,9 +22,11 @@ Each package holds to a few rules, and some have no test behind them.
 
 **`marks`.** The interviewer is told the latest jobs passed on with a reason (`passes.py`), as data between `<passed>` tags. The stages of an application are named by `Stage` in `table_codes.py`, which the table's check is made from, so a new one needs a migration, and in `frontend/src/api/applicationUpdates.ts`.
 
+**`job_notes`.** One model, `JobNote` in `note.py`, checks a note as it is written and as it is read. So a rule that is tightened needs the stored notes migrated first. Which note answers for a job is said in `postings/duplicates.py`. Nothing of a note is given to a model, which `test_what_a_provider_is_sent.py` holds.
+
 **`resumes`.** The text is read by `python -I -m job_board.resumes.text_child`, which the service starts with an empty environment and limits on processor time and memory. The file is held in memory and never kept: an upload has a place from `ResumeTextReader.place` before a byte of it is read.
 
-**`postings`.** A query that picks postings to rate or show goes through `duplicates.py`. It leaves out the boards that only other people's links name and the jobs that other people added (`_counts_for`), and gives a job on several boards once. A job that the person added is left out while a board lists it too (`_giving_way`), so the two are never compared. It is rated all the same while the board's posting cannot be, because the answer about that one could not be read or it waits a day. The board's posting then shows that rating.
+**`postings`.** A query that picks postings to rate or show goes through `duplicates.py`. It leaves out the boards that only other people's links name and the jobs that other people added (`_counts_for`), and gives a job on several boards once. A job that the person added is left out while a board lists it too (`_giving_way`), so the two are never compared. It is rated all the same while the board's posting cannot be, because the answer about that one could not be read or it waits a day. The board's posting then shows that rating. Only `own.py` writes a job that a person added, and it refuses a second with the same words.
 
 What reads one posting by its id does not ask whether its board counts. It goes by what the person already has on the posting, such as a rating or a link. The words of a job that they added are not enough, since they chose them: a board's posting with the same words is theirs only if its board counts for them and it was open on the day they added theirs, or since. A posting can also belong to one person, and to anybody else its id is one that does not exist. So an id that a request or a model gave is looked up through `theirs_to_act_on` or `job_key_of`, which both ask whose it is. Two tests in `tests/whole/` watch over that:
 
@@ -39,7 +41,9 @@ Neither notices a new read in a module that is on that list, or one that goes th
 2. **The search, then the checks** (`title_filters/search_and_checks.py`).
 3. **One board for each job** (`one_board_each` in `duplicates.py`). A posting is dropped before this step, never after it, or it would hold back its copies on other boards.
 
-`duplicates.py` also says once which postings a mark, a star or a writing covers (`marks_of_job`, `stars_of_job`, `writings_of_job`). Marking a job leaves its star, and `leads/search_request.py` puts starred leads first in each order, so an undone mark brings the lead back starred.
+`duplicates.py` also says once which postings a mark, a star, a note or a writing covers (`marks_of_job`, `stars_of_job`, `notes_of_job`, `writings_of_job`). Marking a job leaves its star, and `leads/search_request.py` puts starred leads first in each order, so an undone mark brings the lead back starred.
+
+`leads_of`, there too, says what a person's leads are. **A lead can have no score**, since a job that they added is one before it is rated. What orders or compares by the score then takes `SCORE_OR_OWN_FIT` in `leads/rank.py`, and says where a job with neither goes: PostgreSQL puts a missing value first when it counts down.
 
 **`evaluation`.** It makes and drops a database of its own and reads no table of yours, which is why it alone may turn tracing on. The ratings may be measured on a real person's file, so that part turns tracing off around its calls, and sends LangSmith nothing. What it sends a model comes from the service's own functions, never a copy, and `test_ratings_as_the_service.py` holds the two alike. `marking.py`, `report.py`, `data_set.py` and `experiment.py` know nothing of interviews, so that another part can be measured with them. `test_evaluation_apart.py` fails when loading one of them loads a module of the interview, or another module of `evaluation`.
 
@@ -131,7 +135,7 @@ This is also for a new route that writes (step 4) and a new panel for signed-in 
 
 A deletion, by `DELETE /me` or by `python -m job_board.deletion`, takes the person's row, and every other row of theirs goes with it. So a new one has to hang on that row.
 
-1. **The table**, with its migration and [its owner](#where-a-new-module-goes), references `people`, or a table that does, with `ON DELETE CASCADE`. A new column goes in such a table, never in a shared one. One shared table also holds rows that belong to one person: a posting of the source `own` names its owner in `person_id`, and goes with them. That is for a job of theirs, which everything about a job then works on, and for nothing else. What a person has on any posting still goes in a table of its own. A migration runs while the older version still serves, and the scheduled functions are deployed apart. Add first; remove, rename or make required in a later change: [after the first deploy](deploying.md#after-the-first-deploy).
+1. **The table**, with its migration and [its owner](#where-a-new-module-goes), references `people`, or a table that does, with `ON DELETE CASCADE`. A new column goes in such a table, never in a shared one. One shared table also holds rows that belong to one person: a posting of the source `own` names its owner in `person_id`, and goes with them. That is for a job of theirs, which everything about a job then works on, and for nothing else. What a person has on any posting still goes in a table of its own. Its key to `postings` cascades too, or the table is named in `HOLD_A_JOB_BACK` in `postings/own.py`, which empties it for a job that is removed: a test fails until one or the other is done. A migration runs while the older version still serves, and the scheduled functions are deployed apart. Add first; remove, rename or make required in a later change: [after the first deploy](deploying.md#after-the-first-deploy).
 2. **A row for it** in `PLANTS` in `tests/planted_everywhere.py`. A table or column that says nothing of anyone is named in `SHARED` in `test_deletion_reach.py` instead. The tests fail until one or the other is done. `OWNED_ROW_BY_ROW`, beside it, is for `postings` alone.
 3. **Anything kept outside the database**, such as a file, is deleted by name in `deletion/removal.py`. Nothing there is today, and nothing notices when it is missing.
 4. **A new route that writes** can find the person gone, and answers 409. `web/writes_after_deletion.py` adds that to the description of each `PUT` and `POST` of a signed-in person. A route that saves nothing new is named there, and one with a 409 of its own says this reason too.
@@ -194,7 +198,7 @@ If a person can paste a link to it, there is more:
 
 ## Adding a form of address
 
-Add a `_Form` in `links/addresses.py`, and the addresses it takes and refuses in `test_link_addresses.py`. The address itself is never requested, stored, logged or answered back: only the source, the board and the posting it names are kept.
+Add a `_Form` in `links/addresses.py`, and the addresses it takes and refuses in `test_link_addresses.py`. An address pasted as a link is never requested, stored, logged or answered back: only the source, the board and the posting it names are kept.
 
 ## Adding a title family or a place
 

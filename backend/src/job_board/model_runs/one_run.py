@@ -5,8 +5,9 @@ loaded. Writing how it ended comes after, outside that time.
 
 Invariant: before each request what was asked for and the key are looked for again
 (``check_still_asked``). A run whose own row was ended for it, or went with its
-person's data, sends nothing more, writes nothing, and has not failed. One whose key
-was removed, replaced or refused sends nothing more on it, and has failed.
+person's data or with a job that they removed, sends nothing more, writes nothing, and
+has not failed. One whose key was removed, replaced or refused sends nothing more on it,
+and has failed.
 
 Invariant: every way a run can end is written to its row, once: what it made, its
 failure, or that shutdown cut it off. Only a process that dies, or a database that does
@@ -75,7 +76,8 @@ class Taken:
 
 
 class NoLongerAsked(Exception):
-    """What was asked for was ended for this run, or went with its person's data."""
+    """What was asked for was ended for this run, or went with its person's data or with a job
+    that they removed."""
 
 
 def model_for(
@@ -147,8 +149,9 @@ async def _run[Made](
             if limit.expired()
             else run_failure(taken.key.provider, error)
         )
-    # Warned of only where the row was still there to fail. A run whose person's data was
-    # deleted meanwhile can end here too, with nothing to read or with a model that failed.
+    # Warned of only where the row was still there to fail. A run whose person deleted their
+    # data meanwhile, or the job it is about, can end here too, with nothing to read or with
+    # a model that failed.
     if await end(services.sessionmaker, kind, taken.id, failure=code):
         logger.warning("person %d: %s's run failed: %s", taken.person_id, kind.named, reason)
 

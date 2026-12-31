@@ -9,6 +9,7 @@ from typing import Any
 import anthropic
 import httpx2
 import pytest
+import table_rows
 from canned_anthropic import canned_anthropic, message, rating
 from langchain_core.exceptions import ModelRefusalError
 from langchain_core.language_models import LanguageModelInput
@@ -28,6 +29,7 @@ from planted_batches import (
     unrated_of,
 )
 from planted_batches import engine as engine
+from planted_jobs import Jobs
 from scripted_ratings import (
     GOOD,
     UNREADABLE,
@@ -713,3 +715,110 @@ async def test_writes_down_each_answer_before_it_asks_for_the_next(engine: Async
         ([refusal], [good, bad]),
         ([refusal, silence], [good, bad]),
     ]
+
+
+def remove_posting(database_url: str, posting: int) -> None:
+    table_rows.run(database_url, "DELETE FROM postings WHERE id = :id", id=posting)
+
+
+async def test_a_job_removed_or_corrected_before_its_turn_is_not_sent_or_is_sent_as_it_reads_now(
+    engine: AsyncEngine, module_database_url: str
+) -> None:
+    person = await add_person(engine)
+    first, removed, corrected, last = [
+        await add_posting(engine, seen=START - timedelta(n), company=f"Company {n}")
+        for n in range(4)
+    ]
+    sent: list[str] = []
+
+    def factory(key: str) -> nullcontext[RatingModel]:
+        async def answer(messages: LanguageModelInput) -> Rating:
+            if not sent:
+                remove_posting(module_database_url, removed)
+                table_rows.run(
+                    module_database_url,
+                    "UPDATE postings SET company_name = 'Quillfeather' WHERE id = :id",
+                    id=corrected,
+                )
+            sent.append(str(messages))
+            return GOOD
+
+        return nullcontext(RunnableLambda(answer))
+
+    result = await run(engine, person, factory)
+    assert (result.end, result.rated) == ("finished", 3)
+    assert await scores_of(engine, person) == [
+        (posting, "scored", 4) for posting in (first, corrected, last)
+    ]
+    companies = ("Company 0", "Company 1", "Company 2", "Quillfeather", "Company 3")
+    assert [[name for name in companies if name in text] for text in sent] == [
+        ["Company 0"],
+        ["Quillfeather"],
+        ["Company 3"],
+    ]
+
+
+NO_TEXT = "UPDATE postings SET content_html = NULL WHERE id = :job"
+CLOSED = "UPDATE postings SET closed_at = now() WHERE id = :job"
+MARKED = (
+    "INSERT INTO lead_marks (person_id, posting_id, kind, lead) "
+    "VALUES (:person, :job, 'passed', '{}') ON CONFLICT DO NOTHING"
+)
+WITH_THE_WORDS_OF_THE_FIRST = (
+    "UPDATE postings SET title = first.title, company_name = first.company_name, "
+    "location = first.location FROM postings first "
+    "WHERE postings.id = :job AND first.id = :first"
+)
+
+
+@pytest.mark.parametrize(
+    ("added_by_the_person", "meanwhile"),
+    [
+        pytest.param(True, NO_TEXT, id="an added job whose text is taken away"),
+        pytest.param(True, CLOSED, id="an added job that is closed"),
+        pytest.param(True, MARKED, id="an added job that is marked"),
+        pytest.param(True, WITH_THE_WORDS_OF_THE_FIRST, id="an added job that is now a rated one"),
+        pytest.param(False, CLOSED, id="a board's that is closed"),
+        pytest.param(False, MARKED, id="a board's that is marked"),
+        pytest.param(False, WITH_THE_WORDS_OF_THE_FIRST, id="a board's that is now a rated one"),
+    ],
+)
+async def test_a_job_that_is_no_longer_left_to_rate_at_its_turn_is_not_paid_for(
+    engine: AsyncEngine, module_database_url: str, added_by_the_person: bool, meanwhile: str
+) -> None:
+    person = await add_person(engine)
+    first, last = [
+        await add_posting(engine, seen=START - timedelta(n), company=f"Company {n}") for n in (0, 9)
+    ]
+    jobs = Jobs(engine)
+    await jobs.link(person, first)  # or the added job, which was asked for, would go before it
+    before = START - timedelta(1)
+    job = await (
+        jobs.added(person, found=before)
+        if added_by_the_person
+        else add_posting(engine, seen=before, board="elsewhere")
+    )
+
+    def change() -> None:
+        table_rows.run(module_database_url, meanwhile, person=person, job=job, first=first)
+
+    fake = Fake(GOOD, meanwhile=change)
+    result = await run(engine, person, fake)
+    assert await scores_of(engine, person) == [(one, "scored", 4) for one in (first, last)]
+    assert (result.end, result.rated, result.unreadable, fake.calls) == ("finished", 2, 0, 2)
+    assert await unrated_of(engine, person) == []
+
+
+@pytest.mark.parametrize(
+    "reply", [GOOD, UNREADABLE, rating_error(500)], ids=["rated", "unreadable", "no answer"]
+)
+async def test_a_job_removed_while_its_rating_was_asked_keeps_no_other_from_being_rated(
+    engine: AsyncEngine, module_database_url: str, reply: object
+) -> None:
+    person = await add_person(engine)
+    removed, last = [await add_posting(engine, seen=START - timedelta(n)) for n in range(2)]
+    fake = Fake(reply, GOOD, meanwhile=lambda: remove_posting(module_database_url, removed))
+    result = await run(engine, person, fake)
+    assert (result.end, fake.calls) == ("finished", 2)
+    assert await scores_of(engine, person) == [(last, "scored", 4)]
+    assert await unrated_of(engine, person) == []

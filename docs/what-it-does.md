@@ -69,7 +69,7 @@ Scoring reads every section.
 
 ## Searches
 
-Of everything the boards list, only the postings that a person's titles and places reach are scored. The one exception is [a job they pasted the link of](#links), which is scored whatever its title and place.
+Of everything the boards list, only the postings that a person's titles and places reach are scored. The exceptions are [a job they pasted the link of](#links) and [one that they added](#jobs-that-a-person-adds), which are scored whatever their title and place.
 
 **Titles.** A target or nearby title finds its other spellings and levels. Four kinds of work also find each other's titles, as employers name them in several ways: client services, operations coordination, implementation, and software engineering. Software work is also found where a title names it by a language or a framework, as "Rust Engineer" and "React Developer" do. A title that names an internship finds only internships. One entry may hold several titles, with a slash, a bar, a semicolon or "or" between them, and words that share a role may share it there too: "AI/ML Engineer" finds AI engineers and ML engineers.
 
@@ -85,7 +85,7 @@ When in doubt it keeps the posting, since a posting kept wrongly costs one ratin
 
 ## Title filters
 
-The filters drop a posting by its title alone, before any model reads it. They judge only the postings inside a person's search, and never one whose link the person pasted.
+The filters drop a posting by its title alone, before any model reads it. They judge only the postings inside a person's search, and never one that the person asked for, by pasting its link or by [adding the job](#jobs-that-a-person-adds).
 
 | Dropped for | When | Kept all the same |
 | --- | --- | --- |
@@ -107,7 +107,7 @@ The filters read words, not meaning, and they do not read the level that a job b
 
 ## Scoring
 
-Scoring rates each open posting left for a person against their profile, with a model on their own key. It takes only the boards whose jobs [can reach that person](#links). It does so for each person who has a working key and at least one target title. The jobs whose links they pasted go first, then the newest.
+Scoring rates each open posting left for a person against their profile, with a model on their own key. It takes only the boards whose jobs [can reach that person](#links), and the jobs that [they added](#jobs-that-a-person-adds). It does so for each person who has a working key and at least one target title. The jobs that they asked for go first, by a link or by adding them, then the newest.
 
 Scoring is a command that a schedule starts, so new leads appear after a run, not while a person waits. [Scoring by hand](../backend/README.md#scoring-by-hand) says how to run it, and what it does when a request fails.
 
@@ -142,7 +142,7 @@ A rating, like the answer to a question, reads the beginning and the end of a ve
 
 ## The leads and their order
 
-A lead is an open posting that was scored for the person and that they have not marked, on a board whose jobs [can reach them](#links). The list shows each with its score, its fit, its overall number out of 100, the reason, the matches and gaps, the posted pay, what to ask for, and a link to the posting. A job from Jobicy also names Jobicy, with a link to it there.
+A lead is an open posting that was scored for the person and that they have not marked, on a board whose jobs [can reach them](#links) or added by them. [A job that they added](#jobs-that-a-person-adds) is a lead before it is scored too, and says that it has no rating. The list shows each with its score, its fit, its overall number out of 100, the reason, the matches and gaps, the posted pay, what to ask for, and a link to the posting. If the person keeps [a note](#notes-on-jobs) on the job, the lead shows their own fit, why they are still weighing it, and the rest once they open it. A job from Jobicy also names Jobicy, with a link to it there.
 
 **The order.** The overall number adds four parts, and the person sets how much each counts, from 0 to 100:
 
@@ -157,7 +157,9 @@ Near a city means in its area, by the same list of cities that the search uses. 
 
 A part that a posting does not state gets a middle mark, so a posting that says little can still be compared. A job rated 1 comes last, since 1 is what a deal-breaker scores. Changing the weights, the pay or the places puts the list in another order and asks no model.
 
-**Finding leads.** A person can ask for a company, a place, one or more kinds of workplace, and how lately a job was published. They can put the newest or the highest paid first, and keep each company's leads together. A posting that gives no date or no workplace is left out when one is asked for. One that gives no date or no pay goes last when the order goes by it, unless it is starred.
+**What a person [noted beside a job](#notes-on-jobs) counts where no rating says it.** Their own fit, from 1 to 5, then stands for the score, so a 1 puts the job last. The pay and the days in the office that they noted stand for those of the posting. A job with neither a score nor a fit of theirs counts as a 3. Once the job is rated, what the rating says goes first. The list goes on showing their fit, and shows the pay that they noted only in the note.
+
+**Finding leads.** A person can ask for a company, a place, one or more kinds of workplace, how lately a job was published, and only the jobs that they are still weighing, which the page offers while there is one. They can put the newest or the highest paid first, and keep each company's leads together. A posting that gives no date or no workplace is left out when one is asked for, and so is a job that the person added without one. One that gives no date or no pay goes last when the order goes by it, unless it is starred.
 
 **Quick to apply to.** A lead has this tag when its application form asks for at most one written answer, and that one a short one. Greenhouse alone publishes its forms, so no other job has the tag. An employer that takes applications on its own site may ask for more than the form shows.
 
@@ -172,7 +174,7 @@ A star counts for the job, so it stays when the lead shown is another board's co
 A person says that they applied to a lead, or passes on it, with or without a reason.
 
 - The job leaves their leads at once and is not scored for them again, on that board or on another that writes its company, title and place alike. A second opening written exactly alike leaves with it, and a copy that one board [rewords later](#scoring) comes back.
-- What they marked is kept with its lead as it stood, so the list still reads well when the posting closes. It never picks up a later correction to the posting.
+- What they marked is kept with its lead as it stood, so the list still reads well when the posting closes. It never picks up a later correction to the posting, but for the web address of a job that they added.
 - Undoing a mark makes a job that is still open a lead again. The page says which mark it showed. If another has replaced that one since, as from another tab, the service undoes nothing, and the page shows the mark there is now.
 
 A reason for passing changes no score. The interviewer reads it, at the start of an interview.
@@ -194,7 +196,7 @@ Each link says whether its board has been read yet, and whether the job is open,
 
 The other jobs on that board can become leads too, like any other job that fits. If the board is one the fetcher's settings name, it is read for everybody. If only links name it, its jobs are rated for, and shown to, only the people who have a link to one of them.
 
-A job whose link is removed keeps its score, and any mark, star or writing. It leaves the person's leads with the rest of its board, unless the settings name that board or another of their links does.
+A job whose link is removed keeps its score, and any mark, star, note or writing. It leaves the person's leads with the rest of its board, unless the settings name that board or another of their links does.
 
 These are refused, and the page says why:
 
@@ -202,19 +204,47 @@ These are refused, and the page says why:
 - a job on Lever's European site, whose boards the fetcher cannot read;
 - a job on a board whose name the service cannot read yet.
 
+## Jobs that a person adds
+
+A person can add a job that no board here lists, such as one that a recruiter wrote to them about. Nobody else ever sees it. **The web app has no form for this yet**: the requests under `/own-jobs` do it, which [the description of the routes](../backend/openapi.json) lists.
+
+- A title and a company are all that it needs. It may also have a place, the kind of workplace, a web address, the text of the posting, the pay in the posting's own words, and the days it was found, published and closed.
+- It is among their leads at once, whatever they search for, and [stands there](#the-leads-and-their-order) by their own fit until it is rated.
+- It is rated once it has a text, with the jobs whose links the person pasted and under the same daily limit. Without a text it has no rating, no brief and no tailored resume.
+- A second job with the same company, title and place is refused, and the answer names the first. The three are compared as they are [between boards](#scoring).
+- What the person has on the job stays on it when they correct it, whatever its new words are. A job that was rated is not rated again: the lead says that it was changed since.
+- They close it with the day it closed. It then leaves the leads, as a posting does that is gone from its board, and comes back if they open it again.
+- Removing it takes all that is on it: the rating, the star, the mark with its updates, the note, the brief and the tailored resume. The service refuses to take more updates than the person was told of. What they have on a board's posting of the job stays.
+
+**When a board lists the job too**, the two are one lead, and the board's posting is the one shown. A rating, a mark, a star, a note or a writing on either counts for both. That holds if the board's jobs [reach the person](#links) and the posting was open on the day they found the job, or later. The board's posting stays a lead when they close their own. Where the board lists the job twice, the newer posting alone is shown until they are rated.
+
+**Only the words tie the two.** If the board writes the company, the title or the place in another way, names a place where the person gave none, or rewords its posting later, they are two jobs. One that the person applied to can then come up as new, and be rated again. Correcting the job to the board's words makes them one.
+
+## Notes on jobs
+
+A person can keep a note beside any job that they may act on. Nobody else sees it, and no model is told what it says. **The web app shows a note and has no form for one yet**: `PUT /leads/{posting_id}/note` writes it, as [the description of the routes](../backend/openapi.json) says.
+
+- Each part of it may be left empty: what they wrote, how well the job fits them from 1 to 5, why they are still weighing it, what they mean to ask for and what they asked, the pay they know of, the days in the office, whether it means moving, the agency, the technologies, how its people rate the workplace, what the application form asks, and links to other pages.
+- A note is written whole. The last one to be saved replaces the one before, and an empty one removes it.
+- It covers the job, as a [star](#stars) does, so it stays when the lead shown is another board's copy, and when the job is marked. Where two copies of a job each had a note before they became one, the note of the copy shown is the one that is read and changed.
+- The leads and the applications show the person's own fit and why they are still weighing the job. The rest is read when they open the note.
+- An address in it is a link for the person alone, and the service never opens it.
+
+What a person writes here changes no score. Their own fit, the pay and the days in the office can move a job [in the order of the leads](#the-leads-and-their-order).
+
 ## Questions about leads
 
-A person asks a question about their own leads, about one posting rated for them, or about a job they applied to. A model answers it on their key.
+A person asks a question about their own leads, about one posting rated for them or added by them, or about a job they applied to. A model answers it on their key.
 
 - It looks things up with four tools that only read, and that see one person's data: their leads, one lead with its posting, the jobs they marked, and their profile. It does not see their resume.
 - What a tool gives reaches the model as material to read, never as instructions, since a posting may hold some.
-- An answer is words and leads. Each link in it is to one of the person's own leads and is made by the service: an address that the model wrote never becomes a link.
+- An answer is words and leads. Each link in it is to one of the person's own leads and is made by the service: an address that the model wrote never becomes a link. A job that the person added is named without its link, since the answer would keep an address that they took back.
 - The model is told what day it is in UTC, since the service does not know where a person is. So "today" in an answer may be a day off from theirs.
 - Each question starts afresh. Only the last one is kept, and asking the next replaces it.
 
 ## Briefs
 
-A brief is a page about one posting rated for the person, written by a model on their key when they ask for one. It says what the job is, where they fit, where they do not and how to speak of it, what to ask, and what the posting leaves out.
+A brief is a page about one posting rated for the person or added by them, written by a model on their key when they ask for one. It says what the job is, where they fit, where they do not and how to speak of it, what to ask, and what the posting leaves out.
 
 - It is written from the posting as it stood, the profile and the checked resume. Nothing is looked up on the web, and an address in what the model wrote never becomes a link.
 - Each place where they fit quotes the words it rests on, from their resume or from the skills in their profile. The service leaves out one whose words it does not find there, as it does one that is too long or lacks a part, and says how many it left out.
@@ -223,7 +253,7 @@ A brief is a page about one posting rated for the person, written by a model on 
 
 ## Tailored resumes
 
-A person has their checked resume cut and put in order for one posting rated for them, to send with their application. The model may leave lines out, move them and reword them, and is told to add nothing.
+A person has their checked resume cut and put in order for one posting rated for them or added by them, to send with their application. The model may leave lines out, move them and reword them, and is told to add nothing.
 
 **Each line is held to the person's own.** It names the lines of theirs it came from, up to three, and plain code refuses it in these cases:
 
@@ -265,7 +295,7 @@ The page shows the last 30 days, with about what they cost. That is an estimate 
 
 ## Deleting
 
-A person deletes everything the service keeps of them, once they have read what goes and what stays and have said yes. Every row of theirs goes, down to the counts of what their key was used for.
+A person deletes everything the service keeps of them, once they have read what goes and what stays and have said yes. Every row of theirs goes, down to the counts of what their key was used for, and so do the jobs that they added.
 
 - If something of theirs is still being saved, the service tries three times. If that is not enough it deletes nothing and says so, and asking again finishes it.
 - Work under way for them ends and writes nothing back: an interview, a question, a brief, a tailored resume or a run of scoring.
@@ -277,7 +307,7 @@ What stays, and what a deletion cannot reach, is in [Personal data](personal-dat
 
 ## Limits
 
-A day here is any 24 hours, not a calendar day. Requests that failed count towards the limits on questions, briefs and tailored resumes, since they may have been paid for. An interview's limit counts each reply that came, one that could not be used included, and no request that got none.
+A day here is any 24 hours, not a calendar day. Requests that failed count towards the limits on questions, briefs and tailored resumes, since they may have been paid for. An interview's limit counts each reply that came, one that could not be used included, and no request that got none. Removing [a job that they added](#jobs-that-a-person-adds) gives back the places that its rating, its brief and its tailored resume took in the day's limits, though the counts of their [usage](#usage) stay.
 
 | What | Limit |
 | --- | --- |
@@ -294,6 +324,8 @@ A day here is any 24 hours, not a calendar day. Requests that failed count towar
 | Updates on one application | 50, each with a note of 500 characters |
 | A reason for passing | 200 characters |
 | Links | 25 at once, and 50 added a day |
+| Jobs that a person adds | 2,000, each with a text of 24,000 characters |
+| A note on a job | 10,000 characters, with 50 questions of the form, and 10 links |
 | Questions | one at a time, 20 a day, each of 500 characters |
 | Requests to the model for one question | 6 |
 | Briefs | one at a time, 10 a day |
@@ -310,4 +342,4 @@ Nothing limits how many leads a person can have, or how many people the service 
 | One person's leads | A page of them takes 1.2 seconds when they have 500 leads, 3.1 seconds with 9,600 and 4.7 seconds with 20,000, which was every open posting. | After 15 seconds the page says that the leads could not be loaded. |
 | People with a profile and a working key | It takes half a second for each, one after another, to find out whether they have a posting left to rate: 53 seconds for 100 people, most of whom had 2,500 ratings. Somebody with very many ratings, as one who has a rating of every open posting has, takes nearly twice as long. The deployed service does this every quarter of an hour. | It is stopped after 5 minutes. Worked out from these times, that is enough for about 550 people, or about 300 who all have very many ratings. With more, no rating is started, so nobody gets a new one. |
 
-These were measured on December 30, 2026, on made-up data: 100,000 postings, of which 20,000 were open. The database had a tenth of a processor and 256 MB of memory, had already read what it needed from its disk, and was asked nothing else meanwhile. Each time is the quickest of several, and leaves out the way to the person's browser. All that is asked at the same moment shares the processor, the scheduled work with the people who look at their leads too, and that was not measured. Both waits also grow with the postings stored, and a closed posting is never deleted.
+These were measured on December 30, 2026, on made-up data: 100,000 postings, of which 20,000 were open. The database had a tenth of a processor and 256 MB of memory, had already read what it needed from its disk, and was asked nothing else meanwhile. Each time is the quickest of several, and leaves out the way to the person's browser. All that is asked at the same moment shares the processor, the scheduled work with the people who look at their leads too, and that was not measured. Both waits also grow with the postings stored, and a board's posting is never deleted once it closes.

@@ -201,6 +201,15 @@ class Planted:
             posting=posting_id,
         )
 
+    def note(self, reader: Reader, posting_id: int, **said: Any) -> None:
+        """What the person keeps beside the job, by the names of the table's columns."""
+        values = {"person_id": reader.id, "posting_id": posting_id, **said}
+        self._one(
+            f"INSERT INTO job_notes ({', '.join(values)}) "
+            f"VALUES ({', '.join(f':{name}' for name in values)}) RETURNING id",
+            **values,
+        )
+
     def form(self, posting_id: int, written: int | None, long: int | None) -> None:
         """What the fetcher read of the posting's application form; None twice is unknown."""
         self._one(

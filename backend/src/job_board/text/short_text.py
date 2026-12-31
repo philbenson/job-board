@@ -144,6 +144,15 @@ def checked_text(noun: str, max_length: int, *, stored: bool = False) -> Callabl
     return check
 
 
+def none_if_blank(check: Callable[[str], str]) -> Callable[[str], str | None]:
+    """For a text that need not be there: one that shows nothing is none, and is not refused."""
+
+    def checked(text: str) -> str | None:
+        return check(text) if any(map(shows_something, text)) else None
+
+    return checked
+
+
 def fold(text: str) -> str:
     """The key two texts share when they differ only in case or composition."""
     # Composed last, since folding case can decompose a composed letter.

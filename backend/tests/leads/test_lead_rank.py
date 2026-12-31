@@ -12,11 +12,11 @@ from typing import Any
 
 import pytest
 from search_examples import CITIES, COMPANIES
-from sqlalchemy import Connection, select, text
+from sqlalchemy import Connection, insert, select, text
 
 from job_board.leads.rank import PlacesRead, lead_rank, places_read
 from job_board.leads.weights import DEFAULT_WEIGHTS, LeadWeights
-from job_board.models import Posting, Score
+from job_board.models import JobNotes, Posting, Score
 from job_board.profiles.sections import Office, Pay, Places
 
 NOW = datetime(2026, 9, 1, 12, tzinfo=UTC)
@@ -44,6 +44,7 @@ class Posted:
     location: str | None = "Fairview, OH"
     company: str | None = "Example Co"
     board: str = "example-board"
+    noted: dict[str, int] = field(default_factory=dict)  # what the person keeps beside it
 
 
 @dataclass(frozen=True)
@@ -101,10 +102,17 @@ def rank_of(connection: Connection, posted: Posted, asker: Asker) -> Decimal:
             "days": posted.office_days,
         },
     )
+    if posted.noted:
+        connection.execute(
+            insert(JobNotes).values(person_id=person_id, posting_id=posting_id, **posted.noted)
+        )
     answered = read(posted, asker.places)
     rank = lead_rank(asker.weights, pay=asker.pay, places=answered, now=NOW)
     found: Decimal = connection.execute(
-        select(rank).select_from(Posting).outerjoin(Score, Score.posting_id == Posting.id)
+        select(rank)
+        .select_from(Posting)
+        .outerjoin(Score, Score.posting_id == Posting.id)
+        .outerjoin(JobNotes, JobNotes.posting_id == Posting.id)
     ).scalar_one()
     return found
 
@@ -415,6 +423,72 @@ def test_a_job_with_no_rating_gets_what_its_posting_says_and_the_middle_mark_for
     unrated = Posted(score=None, source_workplace="remote")
 
     assert rank_of(connection, unrated, asker) == rank
+
+
+@pytest.mark.parametrize(
+    ("own_fit", "rank"), [(1, "0"), (2, "25"), (3, "50"), (4, "75"), (5, "100")]
+)
+def test_the_persons_own_fit_counts_as_a_score_does_until_there_is_a_rating(
+    connection: Connection, own_fit: int, rank: str
+) -> None:
+    unrated = Posted(score=None, noted={"own_fit": own_fit})
+
+    assert rank_of(connection, unrated, Asker(weights=FIT)) == Decimal(rank)
+
+
+def test_a_job_that_the_person_gives_the_lowest_fit_ranks_nothing(connection: Connection) -> None:
+    beside_todays_date = Posted(score=None, noted={"own_fit": 1})
+
+    assert rank_of(connection, beside_todays_date, Asker(weights=NEWNESS)) == 0
+
+
+@pytest.mark.parametrize(
+    ("rating", "own_fit", "rank"),
+    [
+        ({"score": 4, "fit": 72}, 1, "72"),
+        ({"score": 4, "fit": None}, 1, "75"),
+        ({"score": 1, "fit": 40}, 5, "0"),
+    ],
+    ids=["a fit", "a score alone", "a score of 1"],
+)
+def test_a_rating_goes_before_the_persons_own_fit(
+    connection: Connection, rating: dict[str, int | None], own_fit: int, rank: str
+) -> None:
+    rated = Posted(**rating, noted={"own_fit": own_fit})  # type: ignore[arg-type]
+
+    assert rank_of(connection, rated, Asker(weights=FIT)) == Decimal(rank)
+
+
+@pytest.mark.parametrize(
+    ("stated", "noted", "rank"),
+    [
+        ((None, None), {"posted_pay_low": 1, "posted_pay_high": 200_000}, 100),
+        ((None, None), {"posted_pay_low": 200_000}, 100),
+        ((None, None), {"pay_to_ask": 200_000, "pay_asked": 200_000}, 40),
+        ((1, None), {"posted_pay_high": 200_000}, 0),
+    ],
+    ids=["the most noted", "the least noted", "what they would ask", "what the rating read"],
+)
+def test_the_pay_that_the_person_noted_stands_in_for_one_that_the_rating_did_not_find(
+    connection: Connection,
+    stated: tuple[int | None, int | None],
+    noted: dict[str, int],
+    rank: int,
+) -> None:
+    asker = Asker(weights=PAY, pay=A_RANGE)
+
+    assert rank_of(connection, Posted(pay=stated, noted=noted), asker) == rank
+
+
+@pytest.mark.parametrize(
+    ("read_in_it", "rank"), [(None, 75), (4, 60)], ids=["none read", "what the rating read"]
+)
+def test_the_office_days_that_the_person_noted_stand_in_for_those_that_the_rating_did_not_find(
+    connection: Connection, read_in_it: int | None, rank: int
+) -> None:
+    hybrid = Posted(source_workplace="hybrid", office_days=read_in_it, noted={"office_days": 1})
+
+    assert rank_of(connection, hybrid, Asker(weights=PLACE, places=places("Fairview"))) == rank
 
 
 def test_the_persons_cities_travel_beside_the_statement_never_in_it() -> None:
