@@ -65,7 +65,7 @@ npm run dev
 
 With the database stopped, `/health` answers 503 within two seconds and says that the database is unreachable. The web app says "Service is unavailable" within about a minute, or sooner if you reload its page or leave its tab and come back.
 
-If you restarted the computer, first run `docker compose up -d --wait db` in the repository's folder, since the database does not start by itself. To start both programs again, run only the last line of steps 2 and 3: `uv run uvicorn job_board.app:create_app --factory --reload` in `backend/`, and `npm run dev` in `frontend/`. The whole block of step 2 would write `.env` anew, with another encryption key, and a model key you had saved would no longer open.
+If you restarted the computer, first start the database from the repository root with `docker compose up -d --wait db`, since it does not start by itself. To start both programs again, run only the last line of steps 2 and 3: from `backend/`, `uv run uvicorn job_board.app:create_app --factory --reload`, and from `frontend/`, `npm run dev`. The whole block of step 2 would write `.env` anew, with another encryption key, and a model key you had saved would no longer open.
 
 ## Sign in
 
@@ -136,6 +136,6 @@ Nothing runs by itself on your computer: run the fetcher and scoring again when 
 | --- | --- |
 | The service stops after a long trace that ends in the names of settings | Those settings are missing or malformed, and the last lines say what each must be. Mend them in `backend/.env`. |
 | It stops because of a setting you did not write | Your environment holds one that could send what people write elsewhere. Unset it: [this list](../backend/README.md#settings-the-service-refuses) gives them all. |
-| "Service is unavailable" on the page, or `Connection refused` from a command | The database or the service is not running. Run `docker compose up -d --wait db` again, and look at the service's terminal. |
+| "Service is unavailable" on the page, or `Connection refused` from a command | The database or the service is not running. From the repository root, run `docker compose up -d --wait db` again, and look at the service's terminal. |
 | "The service did not accept your sign-in" | You opened `127.0.0.1` in place of `localhost`, or the two Clerk values in `backend/.env` are not of the application whose publishable key is in `frontend/.env.local`. |
 | "Your saved key ending in … can no longer be used", or scoring says `no key opens` | `MODEL_KEY_ENCRYPTION_KEY` was changed after the key was saved. Put the old value back, or enter the key again. |

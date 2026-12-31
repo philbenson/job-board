@@ -32,7 +32,7 @@ None of these starts the fetcher, which collects postings from job boards, or sc
 
 1. Fork this repository on GitHub, then make three things right in the fork:
 
-   - Make every commit there under the no-reply address GitHub gives you (Settings, then Emails). The public-content check, which GitHub runs on every push to keep personal email addresses and phone numbers out of a public repository, fails on any other address. A failing check stops the deploy. Run `sh tools/install-hooks.sh` once in your clone, and git refuses another address before the push makes it public. A commit already pushed under another address fails the check on every later push too, because the check reads the whole history. If it is the last commit, make it again under the no-reply address with `git commit --amend --reset-author --no-edit`, then push the branch over the old one with `git push --force-with-lease`.
+   - Make every commit there under the no-reply address GitHub gives you (Settings, then Emails). The public-content check, which GitHub runs on every push to keep personal email addresses and phone numbers out of a public repository, fails on any other address. A failing check stops the deploy. Once in your clone, from the repository root, run `sh tools/install-hooks.sh`, and git refuses another address before the push makes it public. A commit already pushed under another address fails the check on every later push too, because the check reads the whole history. If it is the last commit, make it again under the no-reply address with `git commit --amend --reset-author --no-edit`, then push the branch over the old one with `git push --force-with-lease`.
    - Open the Actions tab and turn workflows on. GitHub leaves them off in a fork, and Render deploys a push only once its checks have passed.
    - Render makes the service's address from `name` in `render.yaml`, which is `job-board`. Change it there, in a commit, for another address.
 
@@ -74,7 +74,7 @@ So when you remove somebody, or they ask you to delete their data, do all of thi
 1. **Copy their user ID**, which begins with `user_`, from their page under [Users](https://dashboard.clerk.com/~/users) in the Clerk dashboard. You need it in step 4, and their page goes with the account.
 2. **Delete the user there.** This comes before the data, since a page they have open would otherwise make a row for them again at its next request.
 3. **Wait at least 65 seconds.** A page can go on using the last token Clerk gave it, which [runs out after 60 seconds](https://clerk.com/docs/guides/how-clerk-works/overview) and cannot be called back. The service allows 5 more, for clocks that differ.
-4. **Delete the data.** Run this on your own machine, in `backend/` of a copy of this repository, with [`uv`](https://docs.astral.sh/uv/) installed. Run the first line alone: it waits for you to paste the database's address and press Return. That is its external URL, from the Connect menu on the database's page on Render, with `?sslmode=verify-full&sslrootcert=system` at its end, in place of `?sslmode=require` if it ends in that. The ending encrypts the connection and checks that the server is the one the address names. The address is not shown, and does not reach your shell's history. `SSL_CERT_FILE` says which certificates to trust, since Python's PostgreSQL library finds none by itself.
+4. **Delete the data.** Run this on your own machine, from `backend/` in a copy of this repository, with [`uv`](https://docs.astral.sh/uv/) installed. Run the first line alone: it waits for you to paste the database's address and press Return. That is its external URL, from the Connect menu on the database's page on Render, with `?sslmode=verify-full&sslrootcert=system` at its end, in place of `?sslmode=require` if it ends in that. The ending encrypts the connection and checks that the server is the one the address names. The address is not shown, and does not reach your shell's history. `SSL_CERT_FILE` says which certificates to trust, since Python's PostgreSQL library finds none by itself.
 
    ```sh
    read -rs DATABASE_URL && export DATABASE_URL
@@ -126,7 +126,7 @@ What this says of Render rests on its pages as read on December 25, 2026, and ha
 
 **Where to look.** In the service's dashboard, the Deploys page has the log of each deploy, and the [Logs page](https://render.com/docs/logging) what the running service writes, kept for seven days on Render's smallest plan. Render can email you when a deploy fails or the running service stops answering: see that failure notices are on, under [Integrations, then Notifications](https://render.com/docs/notifications). A fault that leaves the service answering, such as a broken sign-in, sends no notice.
 
-**First, see whether a migration came.** One did if `backend/migrations/versions/` has a new file since the version you would go back to. Look at every version after that one, not only the bad one. The Deploys page names the commit of each, and this lists the new files:
+**First, see whether a migration came.** One did if `backend/migrations/versions/` has a new file since the version you would go back to. Look at every version after that one, not only the bad one. The Deploys page names the commit of each, and this, run from the repository root, lists the new files:
 
 ```sh
 git diff --name-only <the good commit> <the bad commit> -- backend/migrations/versions/
@@ -152,7 +152,7 @@ Render [restores a moment you choose](https://render.com/docs/postgresql-backups
 
 1. **Stop what uses the database.** If you run the scheduled functions, [stop them](../infra/README.md#stopping-it-for-a-while) and wait the fifteen minutes that a run under way can last. Then suspend the web service.
 2. **Restore the database** with its settings copied, and wait until Render says it is available.
-3. **Find who has deleted their data since.** In `backend/`, as in [the steps above](#removing-somebody), run these two lines one at a time. The first waits for the old database's address, and the second for the new one's. Give each address the ending `?sslmode=verify-full&sslrootcert=system`, in place of `?sslmode=require` if it ends in that:
+3. **Find who has deleted their data since.** From `backend/`, as in [the steps above](#removing-somebody), run these two lines one at a time. The first waits for the old database's address, and the second for the new one's. Give each address the ending `?sslmode=verify-full&sslrootcert=system`, in place of `?sslmode=require` if it ends in that:
 
    ```sh
    read -rs OLD_DATABASE_URL && export OLD_DATABASE_URL
@@ -196,7 +196,7 @@ The log is only as old as Render keeps it: [7 days](https://render.com/docs/logg
 
 ## Updating the base images
 
-Nothing tells you when a base image gets a security update. `Dockerfile` and `backend/functions.Dockerfile` name each one by its digest, which stands for one exact build, so building again brings in nothing new. Look for a newer one once a month, and whenever you hear of a hole in Debian, Python or Node. From the root of the repository:
+Nothing tells you when a base image gets a security update. `Dockerfile` and `backend/functions.Dockerfile` name each one by its digest, which stands for one exact build, so building again brings in nothing new. Look for a newer one once a month, and whenever you hear of a hole in Debian, Python or Node. From the repository root:
 
 ```sh
 for image in node:24-trixie-slim python:3.14-slim-trixie public.ecr.aws/lambda/python:3.14-arm64; do
