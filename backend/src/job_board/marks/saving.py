@@ -14,7 +14,7 @@ from datetime import UTC, date, datetime
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from job_board.leads.listing import lead_now
+from job_board.leads.listing import address_to_keep, lead_now
 from job_board.models import ApplicationUpdate, LeadMark
 from job_board.person_row import take_turn
 from job_board.postings.duplicates import job_key_of, mark_to_answer_with, marks_of_job
@@ -91,7 +91,7 @@ async def mark_lead(
         kind=kind,
         reason=reason,
         happened_on=happened_on,
-        lead=lead.model_dump(mode="json"),
+        lead=lead.model_dump(mode="json") | {"url": address_to_keep(lead)},
     )
     session.add(mark)
     await session.commit()

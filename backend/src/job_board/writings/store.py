@@ -5,8 +5,9 @@ it is read, replaced and thrown away on whichever board's posting of the job is 
 (``job_board.postings.duplicates``). One that fails leaves the one before it standing. An
 edit can make two jobs one, which then has two until the next is finished: the later is read.
 
-Invariant: the day's limit counts all that were asked for. So one thrown away keeps its
-row, empty, and an empty row a day old goes when another of its kind is asked for.
+Invariant: the day's limit counts all that were asked for, but for those about a job of
+the person's own that they removed since. So one thrown away keeps its row, empty, and an
+empty row a day old goes when another of its kind is asked for.
 
 Invariant: only a document the person has been shown is thrown away. So it is named by its
 number, and a later one is left as it is.
@@ -87,7 +88,8 @@ async def finish(
 ) -> bool:
     """Ends one with what was written, in the place of the one before it.
 
-    False when it had ended already or went with its person: nothing is changed then.
+    False when it had ended already, or went with its person or with a job that they
+    removed: nothing is changed then.
 
     The person's row is taken first. A deletion of their data holds it and comes to the
     earlier document before this one, the other way round from here: without that row

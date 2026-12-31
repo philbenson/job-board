@@ -6724,7 +6724,7 @@
           "updates"
         ],
         "title": "Mark",
-        "description": "One job the person marked, with its lead as it stood then."
+        "description": "One job the person marked, with its lead as it stood then. The address of a job that they\nadded is the one it has now."
       },
       "MarkNotThere": {
         "properties": {

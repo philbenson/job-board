@@ -2,7 +2,9 @@
 
 It bounds what scoring spends from the person's own key, so it counts requests and not
 ratings: each that brought a row in ``scores``, an unreadable reply's included, and each that
-brought none and may have been billed, which ``unrated_requests`` keeps.
+brought none and may have been billed, which ``unrated_requests`` keeps. Removing a job of the
+person's own takes its rows and so gives back their places. It is their own bill that the
+limit guards, and ``model_usage`` still counts each reply.
 
 Invariant: read under the person's scoring lock, so two batches never both
 spend what is left.

@@ -4,7 +4,7 @@ from datetime import date, datetime
 from typing import Any
 
 from pydantic import BaseModel, Field
-from sqlalchemy import RowMapping, Select, func, select
+from sqlalchemy import RowMapping, Select, case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.leads.listed_writings import has_each_writing
@@ -13,11 +13,13 @@ from job_board.marks.order import LATEST_MARK_FIRST
 from job_board.marks.updates import Update, updates_on
 from job_board.models import LeadMark, Posting
 from job_board.postings.duplicates import keeps_documents
-from job_board.table_codes import MarkKind
+from job_board.table_codes import OWN, MarkKind
 
 
 class Mark(BaseModel):
-    """One job the person marked, with its lead as it stood then."""
+    """One job the person marked, with its lead as it stood then. The address of a job that they
+    added is the one it has now.
+    """
 
     posting_id: int
     kind: MarkKind
@@ -66,8 +68,9 @@ class Marks(BaseModel):
 
 def _answer(mark: LeadMark, updates: list[Update], today: RowMapping) -> Mark:
     """``today`` is a row of ``_of_today``, named as the fields are. What else it holds is left
-    out.
+    out, but for the address, which a kept lead of the person's own job has none of.
     """
+    address = today["address_of_their_own"]
     return Mark.model_validate(
         {
             **today,
@@ -76,7 +79,7 @@ def _answer(mark: LeadMark, updates: list[Update], today: RowMapping) -> Mark:
             "reason": mark.reason,
             "marked_at": mark.marked_at,
             "happened_on": mark.happened_on,
-            "lead": mark.lead,
+            "lead": mark.lead if address is None else {**mark.lead, "url": address},
             "updates": updates,
         }
     )
@@ -86,6 +89,7 @@ def _of_today(person_id: int) -> Select[*tuple[Any, ...]]:
     """What no kept lead says of a posting."""
     today = select(
         Posting.closed_at.is_(None).label("still_open"),
+        case((Posting.source == OWN, Posting.url)).label("address_of_their_own"),
         *has_each_writing(person_id),
         *OF_A_NOTE,
         keeps_documents(person_id).label("keeps_documents"),

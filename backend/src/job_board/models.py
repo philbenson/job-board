@@ -483,7 +483,9 @@ class LeadMark(Base):
     """What a person did about one lead: applied for the job, or passed on it.
 
     ``job_board.postings.duplicates`` says which postings a mark covers. ``lead`` is the
-    lead as it stood when they marked it, whatever the posting or the rating says since.
+    lead as it stood when they marked it, whatever the posting or the rating says since. That
+    of a job they added themselves holds no address (``address_to_keep``).
+
     Deleting a posting someone marked is an error: code that did would have to decide what
     becomes of their record.
     """

@@ -1907,7 +1907,8 @@ export interface components {
         };
         /**
          * Mark
-         * @description One job the person marked, with its lead as it stood then.
+         * @description One job the person marked, with its lead as it stood then. The address of a job that they
+         *     added is the one it has now.
          */
         Mark: {
             /** Posting Id */

@@ -4,7 +4,8 @@ import asyncio
 import json
 import logging
 import secrets
-from collections.abc import Iterator
+from collections.abc import Coroutine, Iterator
+from contextlib import contextmanager
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 
@@ -13,9 +14,11 @@ import pytest
 from planted_everywhere import Rows, every_row, plant
 from planted_leads import START, Planted, Reader, client_for
 from resume_service import Someone
+from sqlalchemy import Connection, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from table_rows import run
+from waiting_sessions import another_connection, until_waiting
 
 from job_board.postings.own import MAX_DESCRIPTION_LENGTH, MOST_JOBS
 from job_board.postings.reading import text_to_write_from, whole_postings
@@ -280,7 +283,8 @@ async def test_two_people_can_add_one_job_at_one_address_and_neither_learns_of_t
 
 
 async def test_a_person_can_have_so_many_jobs_and_no_more(planted: Planted) -> None:
-    reader = planted.person()
+    reader, other = planted.person(), planted.person()
+    planted.posting(owner=other)
     run(
         planted.database_url,
         "INSERT INTO postings (person_id, source, board, external_id, title, company_name, url, "
@@ -459,6 +463,66 @@ async def test_a_job_whose_application_has_updates_is_removed_once_the_person_kn
         assert (await remove(client, reader, posting, losing=2)).status_code == 204
     left = run(planted.database_url, "SELECT 1 FROM postings WHERE id = :id", id=posting)
     assert left == []
+
+
+@contextmanager
+def in_another_request(planted: Planted, reader: Reader) -> Iterator[Connection]:
+    """A connection that has the person's turn, as any request that writes for them does."""
+    with another_connection(planted.database_url) as other:
+        take = text("SELECT 1 FROM people WHERE id = :person FOR NO KEY UPDATE")
+        other.execute(take, {"person": reader.id})
+        yield other
+
+
+async def once_it_ends(
+    planted: Planted, other: Connection, sent: Coroutine[Any, Any, httpx.Response]
+) -> httpx.Response:
+    """The answer to a request that has to wait until ``other`` commits."""
+    answer = asyncio.create_task(sent)
+    await until_waiting(planted.database_url, other)
+    other.commit()
+    return await answer
+
+
+async def test_a_job_is_not_given_the_words_of_one_that_is_added_at_the_same_time(
+    planted: Planted,
+) -> None:
+    reader = planted.person()
+    async with client_for(planted.database_url) as client:
+        posting = await added(client, reader)
+        with in_another_request(planted, reader) as other:
+            other.execute(
+                text(
+                    "INSERT INTO postings (person_id, source, board, external_id, title, "
+                    "company_name, url, first_seen_at, last_seen_at) VALUES (:person, 'own', '', "
+                    ":external, 'Dock Engineer', 'Quillfeather', '', now(), now())"
+                ),
+                {"person": reader.id, "external": secrets.token_hex(8)},
+            )
+            answer = await once_it_ends(
+                planted, other, correct(client, reader, posting, title="Dock Engineer")
+            )
+    assert (answer.status_code, kept(planted, posting).title) == (409, "Harbour Engineer")
+
+
+async def test_a_job_whose_application_gets_an_update_at_the_same_time_is_not_removed(
+    planted: Planted,
+) -> None:
+    reader = planted.person()
+    async with client_for(planted.database_url) as client:
+        posting = await added(client, reader)
+        planted.keep(reader, posting, {})
+        with in_another_request(planted, reader) as other:
+            other.execute(
+                text(
+                    "INSERT INTO application_updates (mark_id, happened_on, stage) "
+                    "SELECT id, '2026-10-01', 'heard-back' FROM lead_marks WHERE posting_id = :id"
+                ),
+                {"id": posting},
+            )
+            answer = await once_it_ends(planted, other, remove(client, reader, posting, losing=0))
+    assert (answer.status_code, answer.json()["updates"]) == (409, 1)
+    assert kept(planted, posting).title == "Harbour Engineer"
 
 
 async def test_only_ones_own_updates_are_counted(planted: Planted) -> None:

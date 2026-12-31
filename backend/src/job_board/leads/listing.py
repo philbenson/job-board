@@ -65,7 +65,7 @@ from job_board.postings.duplicates import (
 )
 from job_board.profiles.profile import Profile, profile_of
 from job_board.profiles.sections import Places
-from job_board.table_codes import Workplace
+from job_board.table_codes import OWN, Workplace
 
 log = logging.getLogger(__name__)
 
@@ -122,6 +122,15 @@ class Lead(BaseModel):
             "ones, rounded: two leads that show one rank may still differ."
         ),
     )
+
+
+def address_to_keep(lead: Lead) -> str:
+    """The address for a copy of the lead that is kept.
+
+    It is empty for a job that the person added. The copy would outlive a correction of the job,
+    and keep an address that they took back.
+    """
+    return "" if lead.source == OWN else lead.url
 
 
 class ListedLead(Lead):
