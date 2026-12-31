@@ -257,9 +257,9 @@ export function LinksPanel({ changes = 0 }: { changes?: number }) {
         shows its details after the next reading. The other jobs on its board
         can become leads too, for you and for others who pasted a link to a job
         on it, or for everyone if the job board follows that board already. Jobs
-        are scored once you have saved a working model key and a target title and
-        your profile has gone half an hour without a change; past the limit for
-        24 hours, they wait for a later run.
+        are scored once you have saved a working model key and a target title,
+        though they may wait until your profile has gone half an hour without a
+        change; past the limit for 24 hours, they wait for a later run.
       </p>
       <form
         noValidate

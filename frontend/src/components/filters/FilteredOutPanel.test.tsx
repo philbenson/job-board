@@ -850,6 +850,16 @@ describe('the postings filtered out', () => {
     ).toBeVisible()
   })
 
+  it('says when a change shows', async () => {
+    service({ [DROPPED]: [() => postings()] })
+
+    await opened()
+
+    expect(within(droppedPart()).getByText(/^As the last scoring run found them/)).toHaveTextContent(
+      'A change to your words shows here after the next run. So does one to your titles or skills, but that run may wait until your profile has gone half an hour without a change.',
+    )
+  })
+
   it('says when none is filtered out', async () => {
     service({ [DROPPED]: [() => postings()] })
 

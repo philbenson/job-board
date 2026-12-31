@@ -446,13 +446,15 @@ export function LeadsPanel({
       {shown !== null && rows.length === 0 && listSays === '' && (
         <>
           <p>
-            No leads to show. Leads appear once your model key and at least one
-            target title are saved and your profile has gone half an hour without
-            a change, when scoring next runs. They leave when you say you applied
-            or pass. Only postings that match your titles and places
-            are scored. If no new ones appear, see whether the line on your saved
-            model key, above, says that scoring stopped. If it does not, try a
-            shorter or more common title.
+            No leads to show. A job that you add yourself is listed at once.
+            Others appear once your model key and at least one target title are
+            saved, when scoring next runs. Scoring may wait until your profile
+            has gone half an hour without a change. Leads leave when you say you
+            applied or pass. Only postings that match your titles and places are
+            scored, apart from jobs that you add or link to. If no new ones
+            appear, see whether the line on your saved model key, above, says
+            that scoring stopped. If it does not, try a shorter or more common
+            title.
           </p>
           <button type="button" onClick={() => find({ ...shown.query, closed: true })}>
             Show closed jobs

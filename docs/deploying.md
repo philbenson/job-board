@@ -51,7 +51,7 @@ None of these starts the fetcher, which collects postings from job boards, or sc
 
 4. Deploy. Render builds the image, runs `alembic upgrade head` against the new database, starts the service, and sends it visitors once `/api/health` answers.
 5. Look at the address Render gave the service. If it added something to the name, put the real address in `CLERK_AUTHORIZED_PARTIES` and deploy again. While the two differ, the pages load but the service refuses everyone who signs in.
-6. Follow the link in the email that Clerk sent you, and make your account. Then open the address and sign in with the email you invited: the page says "Signed in" once the service has recognised you. Choose whose model to use, save your API key and start on your profile. The list of leads stays empty until the fetcher and scoring have run, which [the scheduled functions](../infra/README.md) sets up.
+6. Follow the link in the email that Clerk sent you, and make your account. Then open the address and sign in with the email you invited: the page says "Signed in" once the service has recognised you. Choose whose model to use, save your API key and start on your profile. The list of leads holds only the jobs that you add yourself until the fetcher and scoring have run, which [the scheduled functions](../infra/README.md) sets up.
 
 ## Inviting people
 

@@ -486,7 +486,7 @@ describe('ProfilePanel, as parts', () => {
       'Your own rules',
     ])
     expect(
-      screen.getByText('Scoring reads every section. Each job is rated once. Rating starts half an hour after your last change to your profile.'),
+      screen.getByText('Scoring reads every section. Each job is rated once. Rating may wait until your profile has gone half an hour without a change, or it may start sooner.'),
     ).toBeInTheDocument()
   })
 
