@@ -80,12 +80,14 @@ describe('writing a note beside a marked job', () => {
     await write()
     await press(`Undo the mark on ${HARBOUR}`)
 
-    const says = 'What you typed beside this job is not saved. Save it or cancel it first.'
+    const says =
+      'What you typed beside this job is not saved. Save it, cancel it or take it out first.'
     expect(row().getByText(says)).toBeVisible()
     expect(screen.getByLabelText('How well the job fits you')).toHaveValue('2')
     expect(asked.some((one) => one.startsWith('DELETE'))).toBe(false)
 
     await press(`Cancel: your note on ${HARBOUR}`)
+    expect(row().queryByText(says)).toBeNull()
     await press(`Undo the mark on ${HARBOUR}`)
     await waitFor(() => {
       expect(screen.queryByRole('heading', { name: 'Harbour Engineer' })).toBeNull()

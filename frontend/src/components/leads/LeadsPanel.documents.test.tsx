@@ -86,7 +86,9 @@ it('does not search or mark the job while words of a document are not saved', as
   )
   await user.click(screen.getByRole('button', { name: /^I applied to Harbour/ }))
   expect(
-    screen.getByText('What you typed beside this job is not saved. Save it or cancel it first.'),
+    screen.getByText(
+      'What you typed beside this job is not saved. Save it, cancel it or take it out first.',
+    ),
   ).toBeVisible()
   expect(lists()).toBe(1)
   expect(screen.getByLabelText('Title')).toHaveValue('Letter')

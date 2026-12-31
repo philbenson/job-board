@@ -8,7 +8,6 @@ import type { ModelProvider } from '../../api/modelProviders.ts'
 import { failed, type GetToken, whyNot } from '../../api/request.ts'
 import { Confirm } from '../controls/Confirm.tsx'
 import { focusHere } from '../controls/focusHere.ts'
-import type { OnUnsent } from '../controls/useUnsent.ts'
 import { AskAboutButton } from '../job/AskAboutButton.tsx'
 import { jobHeading } from '../job/jobHeading.ts'
 import { LeadDocuments } from '../job/LeadDocuments.tsx'
@@ -200,13 +199,17 @@ export function MarksPanel({
     change(id, (mark) => ({ ...mark, ...now }))
   })
 
+  const forgetNotUndone = (): void => {
+    setNotUndone(null)
+    beside.forget()
+  }
+
   const undo = async (mark: Mark, item: Element | null): Promise<void> => {
     if (changing.held) {
       return
     }
-    const unsaved = beside.stops(mark.posting_id)
-    setNotUndone(unsaved === null ? null : { mark, text: unsaved })
-    if (unsaved !== null) {
+    forgetNotUndone()
+    if (beside.stops(mark.posting_id)) {
       return
     }
     setLoaded('')
@@ -280,7 +283,7 @@ export function MarksPanel({
     }
     const words = CHANGE_WORDS[wanted.do]
     setStatus(words.running)
-    setNotUndone(null)
+    forgetNotUndone()
     setLoaded('')
     writings.forget()
     const outcome = await changing.update(id, wanted)
@@ -350,7 +353,11 @@ export function MarksPanel({
                   mark={mark}
                   isGone={isGone(mark.posting_id)}
                   held={changing.held}
-                  problem={notUndone?.mark.posting_id === mark.posting_id ? notUndone.text : ''}
+                  problem={
+                    notUndone?.mark.posting_id === mark.posting_id
+                      ? notUndone.text
+                      : beside.refusal(mark.posting_id)
+                  }
                   losing={asking?.mark.posting_id === mark.posting_id ? asking.updates : null}
                   onUndo={(item) => {
                     void undo(mark, item)
@@ -358,11 +365,10 @@ export function MarksPanel({
                   onKeep={() => {
                     flushSync(() => {
                       setAsking(null)
-                      setNotUndone(null)
+                      forgetNotUndone()
                     })
                   }}
                   onChangeUpdate={(wanted) => changeUpdate(mark.posting_id, wanted)}
-                  onUnsent={() => hold(mark.posting_id)}
                   beside={beside.of(mark.posting_id, mark.lead)}
                   onAsk={onAsk}
                   writings={writings}
@@ -416,7 +422,6 @@ function MarkItem({
   onUndo,
   onKeep,
   onChangeUpdate,
-  onUnsent,
   beside,
   onAsk,
   writings,
@@ -429,7 +434,6 @@ function MarkItem({
   onUndo: (item: Element | null) => void
   onKeep: () => void
   onChangeUpdate: (wanted: UpdateChange) => Promise<UpdateOutcome>
-  onUnsent: OnUnsent
   beside: WritingBeside
   onAsk: ((lead: Lead) => void) | undefined
   writings: AllWritings
@@ -459,7 +463,7 @@ function MarkItem({
           updates={mark.updates}
           held={held}
           onChange={onChangeUpdate}
-          onUnsent={onUnsent}
+          onUnsent={beside.onUnsent}
         />
       )}
       {/* As it stood when the job was marked: a later rating changes the lead, not

@@ -216,7 +216,7 @@ A person can keep a note beside any job that they may act on. No other person wh
 - The service takes a whole note in the place of the one before, and an empty one removes it. As it saves, the page reads the note again and puts into it only what was changed here. So what the person wrote meanwhile in another tab stays, unless both changed the same part. The rating of the workplace is one part, and so are all the links.
 - Before it empties the note, the page reads the note again, shows what it says now, and asks the person below that whether to empty it. If the note cannot be read, the page says so and asks nothing.
 - The form shows what they wrote, their own fit and why they are still weighing the job. The rest is folded away under one line until some of it is filled.
-- While words typed in it are not saved, the job stays where it is on the page, even when its list no longer has it, as after it is closed, removed or marked in another tab. The page then says that the job is not in this list any more. Until the words are saved or let go, the page also refuses to mark this job or to undo its mark, and to search the leads when it is one of them. It says why, and the browser asks before the page is left.
+- While words typed in it are not saved, the job stays where it is on the page, even when its list no longer has it, as after it is closed, removed or marked in another tab. The page then says that the job is not in this list any more. Until the words are saved or let go, the page also refuses to mark this job, to undo its mark in the list of the jobs they applied to or passed on, which the job would then leave, and to search the leads when it is one of them. It says why, and the browser asks before the page is left.
 - It covers the job, as a [star](#stars) does, so it stays when the lead shown is another board's copy, and when the job is marked. Where two copies of a job each had a note before they became one, the note of the copy shown is the one that is read and changed.
 - The list of leads, that of the jobs they applied to and that of the jobs they passed on show the person's own fit and why they are still weighing the job. The rest is read when they open the note.
 - The service never opens an address in it. When a model reads the note, the web addresses that begin with `https://` or `www.` are left out.
@@ -251,7 +251,7 @@ A reason for passing changes no score. The interviewer reads the latest reasons 
 
 A job that a person applied to keeps what has happened since. Each update has its day, its stage, and a note if they write one, and they can correct it or remove it.
 
-Undoing the mark removes the updates too, and the page first says how many. If there are more by then, the service undoes nothing, and the page asks again with the new number.
+Undoing the mark removes the updates too, and the page first says how many. If there are more by then, the service undoes nothing, and the page asks again with the new number. While the note of an update is typed and not saved, the list of the jobs they applied to refuses to undo the mark, and says why.
 
 ## Questions about leads
 

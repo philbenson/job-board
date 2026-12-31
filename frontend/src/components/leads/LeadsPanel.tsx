@@ -280,6 +280,7 @@ export function LeadsPanel({
       setLoaded('')
       adrift.forget()
       setProblem(null)
+      beside.forget()
       writings.forget()
       beforeChange.current = latest.current
     }
@@ -317,9 +318,8 @@ export function LeadsPanel({
   async function mark(lead: ListedLead, toMake: MarkToMake): Promise<MarkShown> {
     const id = lead.posting_id
     startChange()
-    const unsaved = changing.held ? null : beside.stops(id)
-    if (unsaved !== null) {
-      notChanged(lead, 'marked', unsaved)
+    if (!changing.held && beside.stops(id)) {
+      setStatus('')
       return 'unmarked'
     }
     const made = await changing.mark(id, toMake)
@@ -480,7 +480,11 @@ export function LeadsPanel({
                   mark={marks.get(lead.posting_id)}
                   starred={stars.get(lead.posting_id) ?? lead.starred}
                   held={changing.held}
-                  problem={problem?.postingId === lead.posting_id ? problem.text : ''}
+                  problem={
+                    problem?.postingId === lead.posting_id
+                      ? problem.text
+                      : beside.refusal(lead.posting_id)
+                  }
                   unfit={problem?.unfit ?? false}
                   onMark={(toMake) => mark(lead, toMake)}
                   onUndo={(made) => undo(lead, made)}

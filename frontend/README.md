@@ -61,7 +61,7 @@ It does not ask about two things typed in a list: a reason for passing on a lead
 
 While words typed in a list are not saved, their job stays on the page as the list is read again: [Notes on jobs](../docs/what-it-does.md#notes-on-jobs) says what a person sees. That holds for those two, for a correction of a job that the person added, and for a note or a document beside a job. `rows` and `isGone` of `src/components/panel/useListPages.ts` do it. When other jobs have moved the job further down, the page reads on to it. When the list no longer has it, it keeps its place and is not counted. If the job itself was removed, as one that a person added can be, the save is refused, and the words are there to copy. A job whose note or documents only stand open is looked for too, and goes when the list no longer has it.
 
-What the page refuses while words in a note or a document are not saved is said in [Notes on jobs](../docs/what-it-does.md#notes-on-jobs), and the code is in `src/components/job/useWritingBeside.ts`. A search is not refused for a typed reason for passing, which goes when the search does not show its job.
+What the page refuses while words in a note, a document or an update are not saved is said in [Notes on jobs](../docs/what-it-does.md#notes-on-jobs) and [Updates on an application](../docs/what-it-does.md#updates-on-an-application), and the code is in `src/components/job/useWritingBeside.ts`. A search is not refused for a typed reason for passing, which goes when the search does not show its job.
 
 ## The steps for getting a key
 

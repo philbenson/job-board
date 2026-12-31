@@ -227,12 +227,25 @@ describe('writing a note in the list of leads', () => {
     await press(/^I applied to Harbour/)
 
     expect(
-      row().getByText('What you typed beside this job is not saved. Save it or cancel it first.'),
+      row().getByText(
+        'What you typed beside this job is not saved. Save it, cancel it or take it out first.',
+      ),
     ).toBeVisible()
     expect(screen.getByLabelText('Why you are still weighing it')).toHaveValue('The com')
 
     await press(/^I applied to Tide/)
     expect(await screen.findByRole('button', { name: /^Undo applying to Tide/ })).toBeVisible()
+    expect(row().queryByText(/^What you typed/)).toBeNull()
+  })
+
+  it('no longer says why it is not marked once the words are let go', async () => {
+    service(LEADS)
+    await mount()
+    await writeOnHarbour(undefined, 'The com')
+    await press(/^I applied to Harbour/)
+    expect(row().getByText(/^What you typed/)).toBeVisible()
+
+    await press(`Cancel: your note ${ON_HARBOUR}`)
     expect(row().queryByText(/^What you typed/)).toBeNull()
   })
 
