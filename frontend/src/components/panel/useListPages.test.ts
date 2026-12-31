@@ -192,6 +192,27 @@ describe('an item with words not saved that the list no longer has', () => {
     expect(panel().shown?.total).toBe(5)
   })
 
+  it('leaves, and is not counted twice, when it is taken off again with its words let go', async () => {
+    const { panel, letGo } = await loseTheSecond()
+
+    act(() => {
+      letGo()
+      panel().drop(2)
+    })
+    expect(panel().shown?.total).toBe(5)
+    expect(panel().rows).toEqual([1, 3])
+  })
+
+  it('stays above the item it stood above when the one before it is taken off', async () => {
+    const { panel } = await loseTheSecond()
+
+    act(() => {
+      panel().drop(1)
+    })
+    expect(panel().rows).toEqual([2, 3])
+    expect(panel().shown?.total).toBe(4)
+  })
+
   it('has each later refresh read the list once', async () => {
     const { panel, refreshedWith } = await loseTheSecond()
 
