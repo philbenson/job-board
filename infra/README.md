@@ -255,7 +255,7 @@ It prints `"StatusCode": 202`, which says that the run was asked for. A few minu
 aws logs tail /aws/lambda/job-board-fetcher --since 30m
 ```
 
-At the next quarter of an hour, dispatch queues each person who has a working model key and a target title, and whose profile has gone half an hour without a change. Some minutes after that, the web app shows them their first leads, the open postings scored for them, at most 25 for each run of scoring.
+At the next quarter of an hour, dispatch queues each person who has a working model key and a target title, and whose profile has gone half an hour without a change. Some minutes after that, the web app shows them their first ratings, of at most 25 open postings for each run of scoring.
 
 Two emails come soon after the first deployment, saying that the fetcher and dispatch have been silent. They are right: neither has run yet. Dispatch's alarm clears once its first quarter of an hour has come round, and the fetcher's within an hour or two of your starting it by hand, since AWS looks at an alarm that covers more than a day only once an hour.
 
