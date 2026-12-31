@@ -645,6 +645,9 @@ class FenceTest(SamplesTestCase):
         page = "```sh\ncd one\n\n" + sample("cd backend")
         self.assertIn("docs/page.md:7: ```sh: not read", self.check(page).stdout)
 
+    def test_a_comment_is_not_read_as_a_command(self) -> None:
+        self.assert_holds(sample("# it's here; cd backends\ncd backend  # it's ours"), samples=1)
+
     def test_a_shell_line_that_cannot_be_read(self) -> None:
         self.assert_fails(sample("cd backend\necho 'half"), "cd backend: cannot be read as shell")
 
