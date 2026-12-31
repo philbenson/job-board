@@ -27,8 +27,8 @@ export type KeptBeside<Kept> = {
 
 /**
  * What a person keeps beside one job, as it is read, shown and changed. It is read each time
- * it is opened, and again before each change, so what was written in another tab shows then.
- * While it is open, `onOpen` keeps the job on the page.
+ * it is opened, and again as a form to change it opens, so what was written in another tab
+ * shows then. While it is open, `onOpen` keeps the job on the page.
  */
 export function useKeptBeside<Kept>(
   postingId: number,
