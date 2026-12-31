@@ -37,6 +37,7 @@ from collections import Counter
 from collections.abc import Callable, Sequence
 from contextlib import suppress
 from dataclasses import dataclass, field, replace
+from datetime import datetime
 from functools import partial
 from typing import Literal
 
@@ -222,8 +223,12 @@ async def _record(
     rating: Rating | None,
     pay: Pay | None,
     model: str,
+    read_at: datetime,
 ) -> bool:
     """Write the rating, or that there was none, with its pay ask only where ``pay`` allows it.
+
+    It is dated ``read_at``, when its posting was read. A correction made while the model
+    answered is then later than the rating, which was made without it.
 
     False, with nothing written, when the person has removed the job.
     """
@@ -251,6 +256,7 @@ async def _record(
                 score=None if rating is None else rating.score,
                 reason=None if rating is None else rating.reason,
                 model=model,
+                scored_at=read_at,
                 **details,
             )
             .on_conflict_do_nothing(index_elements=["person_id", "posting_id"])
@@ -381,6 +387,8 @@ async def _rate_each(
         if not await _key_still_saved(lock, person_id, found.key):
             raise _Stopped("key-changed", end="skipped")
         async with sessionmaker() as session:
+            # The time the transaction began, and so never later than the reading.
+            read_at = (await session.execute(select(func.now()))).scalar_one()
             posting = (await whole_postings(session, [chosen.id])).get(chosen.id)
             # Asked after the read. The other way round, a text taken away in between would
             # leave a posting to send that has none.
@@ -425,7 +433,13 @@ async def _rate_each(
         scored = rating if isinstance(rating, Rating) else None
         try:
             recorded = await _record(
-                sessionmaker, person_id, posting.id, scored, found.profile.pay, provider.model
+                sessionmaker,
+                person_id,
+                posting.id,
+                scored,
+                found.profile.pay,
+                provider.model,
+                read_at,
             )
         except Exception:
             # Paid for and lost, so it is counted; the first fault is the one to report.

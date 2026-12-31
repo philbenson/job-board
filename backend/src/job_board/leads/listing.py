@@ -250,8 +250,9 @@ def is_starred(person_id: int) -> ColumnElement[bool]:
 def _changed_since_rated() -> ColumnElement[bool]:
     """Whether the posting's own date of change is later than its rating.
 
-    A change that its board made between the fetcher's last reading and the
-    rating is missed: the rating read the older text, and is the later of the two.
+    A rating is dated by when it read the posting, so a change made while the model answered
+    is seen. One that its board made between the fetcher's last reading and the rating is
+    missed: the rating read the older text, and is the later of the two.
 
     A posting listed after its rating shows one made from another board's posting,
     of which its own date of change says nothing. The answer for it is False, even

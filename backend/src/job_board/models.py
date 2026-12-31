@@ -476,6 +476,8 @@ class Score(Base):
     workplace: Mapped[str | None] = mapped_column(Text)
     office_days: Mapped[int | None] = mapped_column(SmallInteger)  # a week, as the posting says
     model: Mapped[str] = mapped_column(Text)
+    # When its posting was read, and not when the model answered: a change of the posting in
+    # between is one that the rating was made without.
     scored_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 

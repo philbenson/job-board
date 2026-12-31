@@ -44,6 +44,8 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from job_board.database import make_sessionmaker
+from job_board.leads.listing import leads_found
+from job_board.leads.search_request import LeadSearch
 from job_board.logging_setup import LOGGER_NAME
 from job_board.model_key.sealing import seal
 from job_board.postings import reading
@@ -756,6 +758,32 @@ async def test_a_job_removed_or_corrected_before_its_turn_is_not_sent_or_is_sent
         ["Quillfeather"],
         ["Company 3"],
     ]
+
+
+async def test_a_lead_says_that_its_job_was_corrected_while_the_model_answered(
+    engine: AsyncEngine, module_database_url: str
+) -> None:
+    person = await add_person(engine)
+    corrected = await Jobs(engine).added(person)
+    left_alone = await add_posting(engine)
+
+    def correct() -> None:
+        if fake.calls == 1:  # the added job goes first, and a later correction would show anyway
+            table_rows.run(
+                module_database_url,
+                "UPDATE postings SET title = 'Lead Engineer', "
+                "source_updated_at = clock_timestamp() WHERE id = :job",
+                job=corrected,
+            )
+
+    fake = Fake(GOOD, meanwhile=correct)
+    await run(engine, person, fake)
+    async with make_sessionmaker(engine)() as session:
+        found = await leads_found(session, person, LeadSearch())
+    assert {lead.posting_id: lead.changed_since_rated for lead in found.leads} == {
+        corrected: True,
+        left_alone: False,
+    }
 
 
 NO_TEXT = "UPDATE postings SET content_html = NULL WHERE id = :job"
