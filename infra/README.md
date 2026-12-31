@@ -1,6 +1,6 @@
 # The scheduled functions on AWS
 
-Three pieces of job-board run on a schedule instead of in the web service: reading the job boards once a day, finding who has postings waiting for a score, and scoring them. This folder describes the AWS side of that in Terraform, and a workflow a person starts deploys it.
+job-board collects postings from companies' job boards, and has a language model score how well they fit a person. Three pieces of it run on a schedule instead of in the web service: reading the job boards once a day, finding who has postings waiting for a score, and scoring those postings. This folder describes the AWS side of that in Terraform, and a workflow a person starts deploys it.
 
 Nothing here is needed to run job-board on your own machine. The web service, the front end and the database live elsewhere, as [deploying it](../docs/deploying.md) says; the functions only need an address for the database.
 
@@ -45,9 +45,9 @@ There are two Terraform folders, because the deployment needs some things to exi
 | A deploy role | What the workflow becomes inside AWS. GitHub signs a token for each run and AWS checks it, so there is no AWS key to store or leak. Only this repository, on `main`, in the `aws` environment, is trusted. |
 | A limit on roles | The most that any role the workflow creates can do, whatever the workflow asks for. |
 
-**`app/`** is applied by the workflow: the three functions, their two schedules, the queue and its dead-letter queue, seven alarms, the functions' logs (kept for 30 days), and one role for each function and schedule. Each role can do only its own work, and only the scoring function can read the key that opens people's model keys.
+**`app/`** is applied by the workflow: the three functions, their two schedules, the queue and its dead-letter queue, seven alarms, the functions' logs (kept for 30 days), and one role for each function and schedule. Each role can do only its own work, and only the scoring function can read the key that opens people's [model keys](../docs/what-it-does.md#the-model-key), which are their own API keys, kept encrypted.
 
-**Nothing in either folder holds a secret.** The two secrets are stored in AWS by you, with a command each. Terraform knows their names and never their values. The lists of boards to read are kept as secrets on GitHub [for another reason](#5-github), and do reach Terraform.
+**Nothing in either folder holds a secret.** The two secrets are stored in AWS by you, with a command each. Terraform knows their names and never their values. The lists of boards to read open nothing. They are secrets on GitHub only so that [the public workflow log does not show which companies you follow](#5-github), and they do reach Terraform.
 
 **No failed schedule is retried.** The next start is the retry. Scoring is tried three times by its queue, and then set aside.
 
@@ -80,9 +80,9 @@ The budget only warns. What holds back a function that runs away is the limits b
 
 **The fetcher** reads the job boards, then at most 300 application forms, half a second or more apart. That many take at least two and a half minutes. Only the first runs have so many to read, and the runs after an update that has every form read again. The others read only the forms of new and changed jobs.
 
-**Scoring** rates at most 25 postings in a batch, and one rating can take about four minutes. A batch stops when it has no time left for another, so slow ones are spread over more batches.
+**Scoring** rates at most 25 postings in a batch, and one rating can take about four minutes. A batch stops when it has no time left for another rating, so slow ratings are spread over more batches.
 
-**Dispatch** queues everyone with a posting left to rate, before the scoring function applies their search and their title filters. So a person with postings left, but none that passes both, is still queued each quarter of an hour, for a short scoring run that never calls the model. A person who has reached the limit of 100 ratings in 24 hours is queued in the same way, until there is room again. Only a person whose profile changed in the last half hour is left out, and dispatch says in its log how many it held back.
+**Dispatch** queues each person who has a working model key, a target title and a posting left to rate, before the scoring function applies their search and their title filters. So a person with postings left, but none that passes both, is still queued each quarter of an hour, for a short scoring run that never calls the model. A person who has reached the limit of 100 ratings in 24 hours is queued in the same way, until there is room again. A person whose profile changed in the last half hour is left out, and dispatch says in its log how many it held back so. It also leaves out one whose profile it cannot read, and then [its run fails](#deploying-a-change).
 
 It asks the database about one person after another, and queues them only once it has asked about everybody. A run that is stopped after its 5 minutes has therefore queued nobody. [What takes longer as it grows](../docs/deploying.md#what-takes-longer-as-it-grows) says how many people fit in that time.
 
@@ -151,7 +151,7 @@ If `terraform apply` stops because an identity provider for `token.actions.githu
 
 ### 4. The two secrets
 
-Each command waits for you to paste the value and press Return. The value is not shown, and it does not reach your shell's history.
+The two secrets are the database's address and the key that opens people's saved model keys. Each has a command below that stores it, and waits for you to paste the value and press Return. The value is not shown, and it does not reach your shell's history.
 
 The database's address. Copy it from the Connect menu on the database's page on Render, and make it right in three ways before you paste it:
 
@@ -209,7 +209,7 @@ These go on the **Variables** tab:
 | `JOBICY_GEO` | The places to ask Jobicy's feed of remote jobs for, by Jobicy's own names for them in lower case, such as `usa,canada`. Leave it out to leave Jobicy unread. |
 | `SCHEDULE_TIME_ZONE` | Only if you want another than UTC: the [name of the time zone](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones), such as `America/New_York`. The fetcher starts at 09:17 in the morning there, and not on the hour, because Jobicy asks not to be read then. Dispatch stays in UTC and starts every fifteen minutes. |
 
-In a public repository, anyone can read these in the workflow's log, together with each deployment's plan, except the fetcher's settings in it. The account's number is part of the first and the third; AWS does not count it as a secret.
+In a public repository, anyone can read these in the workflow's log, together with each deployment's plan, except the fetcher's settings in it. The AWS account's number is part of `AWS_DEPLOY_ROLE_ARN` and `TERRAFORM_STATE_BUCKET`; AWS does not count it as a secret.
 
 The lists of boards go on the **Secrets** tab. They open nothing, but as variables they would show in that log which companies you follow:
 
@@ -219,9 +219,9 @@ The lists of boards go on the **Secrets** tab. They open nothing, but as variabl
 | `LEVER_BOARDS` | The boards to read on Lever, each by [the last part of its address](../fetcher/README.md#settings), with the capitals it has there |
 | `ASHBY_BOARDS` | The boards to read on Ashby, each by [the last part of its address](../fetcher/README.md#settings) |
 
-Separate the boards of a list by commas with no spaces. Each is in letters, digits, `.`, `_` and `-`, and begins with a letter or a digit. Name each board once: on Greenhouse and Ashby, `Acme` and `acme` are the same one, and the fetcher does not start with both. Set at least one of these lists or `JOBICY_GEO`, and leave the others out. Each run also reads the boards that links people pasted name, on any of the three.
+Separate the boards of a list by commas with no spaces. Each is in letters, digits, `.`, `_` and `-`, and begins with a letter or a digit. Name each board once: on Greenhouse and Ashby, `Acme` and `acme` are the same one, and the fetcher does not start with both. Set at least one of these lists or `JOBICY_GEO`, and leave the others out. People can paste links to jobs into the web app, and each run also reads the boards that those links name, on Greenhouse, Lever or Ashby.
 
-GitHub never shows a secret again, so keep a copy of each list: adding one board means setting the whole list anew. And the names are hidden from the workflow's log alone. They can still be read in the fetcher's settings on AWS, in Terraform's state, and in the fetcher's own log on AWS, which names each board in every run. The people you invite see these companies' jobs.
+GitHub never shows a secret again, so keep a copy of each list: adding one board means setting the whole list anew. And the names are hidden from the workflow's log alone. They can still be read in the fetcher's settings on AWS, in Terraform's state, and in the fetcher's own log on AWS, which names each board in every run. The people you [invite to the web app](../docs/deploying.md#inviting-people) see these companies' jobs too.
 
 ### 6. Deploy
 
@@ -255,13 +255,13 @@ It prints `"StatusCode": 202`, which says that the run was asked for. A few minu
 aws logs tail /aws/lambda/job-board-fetcher --since 30m
 ```
 
-At the next quarter of an hour, dispatch queues each person who has a working model key and a target title, and whose profile has gone half an hour without a change. Their first leads are on the page some minutes after that, at most 25 for each run.
+At the next quarter of an hour, dispatch queues each person who has a working model key and a target title, and whose profile has gone half an hour without a change. Some minutes after that, the web app shows them their first leads, the open postings scored for them, at most 25 for each run of scoring.
 
-Two emails come soon after the first deployment, saying that the fetcher and dispatch have been silent. They are right: neither has run yet. Dispatch's alarm clears once its first quarter of an hour has come round, and the fetcher's within an hour or two of this command, since AWS looks at an alarm that covers more than a day only once an hour.
+Two emails come soon after the first deployment, saying that the fetcher and dispatch have been silent. They are right: neither has run yet. Dispatch's alarm clears once its first quarter of an hour has come round, and the fetcher's within an hour or two of your starting it by hand, since AWS looks at an alarm that covers more than a day only once an hour.
 
 ## Deploying a change
 
-Merge it to `main`, and wait for the web service before you run the workflow again. The web service's deployment is what brings the database to its newest migration, and the workflow does not look whether that has happened. Two things must be true first:
+Merge the change to `main`, and wait for the web service to be deployed before you run the workflow **deploy to AWS** again, as in [step 6](#6-deploy). Below, "the workflow" alone means that one. The web service's deployment is what brings the database to its newest migration, and the workflow does not look whether that has happened. Two things must be true first:
 
 1. On the repository's **Actions** page, the newest run on `main` of each of **main**, **infrastructure**, **blueprint** and **public check** has finished and passed. The run named **main** holds the backend's, the web app's, the image's and the fetcher's checks.
 2. On the service's **Deploys** page at Render, the live commit is the newest one on `main`, or nothing that Render deploys has changed since it. This lists what has changed. Compare it with the paths under `buildFilter` in `render.yaml`:
@@ -276,11 +276,11 @@ Do not start the workflow sooner. The functions could run new code on old tables
 
 A change that removes or renames a column, changes its type or makes it required goes the other way round, in two changes. First deploy code that no longer needs the old form, to the web service and then to the functions. Only then merge the migration. A rename is an addition and then a removal: add the new column first, in the ordinary order, and remove the old one this way.
 
-Run the workflow as well after a change to the backend code that scoring uses, such as the title and place rules or what a profile may hold. The web service takes such a change by itself and the functions do not. Until you run it, the filter preview follows the new rules while scoring follows the old ones, and a person whose profile holds an answer the old code does not accept is not scored. Their number is in the logs of dispatch and scoring, as `profile unreadable, not scored`. Each run of dispatch then fails, once it has queued everyone else, so its errors alarm rings.
+Run the workflow as well after a change to the backend code that scoring uses, such as the title and place rules or what a profile may hold. The web service takes such a change by itself and the functions do not. Until you run it, the web app's [preview of a change to the ruled out words](../docs/what-it-does.md#title-filters) follows the new rules while scoring follows the old ones, and a person whose profile holds an answer the old code does not accept is not scored. Their number is in the logs of dispatch and scoring, as `profile unreadable, not scored`. Each run of dispatch then fails, once it has queued everyone else, so its errors alarm rings.
 
 If you forget, an issue in this repository says so. Once a day the workflow **functions behind** compares `main` with the last deployment that succeeded. When a change to the functions has waited for more than a day, it opens one issue, *The functions on AWS are behind main*. The first look after you deploy closes it, even if more has been merged since. It compares files, so a repository variable or secret that you changed and have not deployed goes unnoticed.
 
-GitHub keeps a run of a workflow for 90 days. When the last deployment is older than that, an issue opened then says that none succeeded in the last 90 days, and counts what changed on `main` in them. It cannot say which commit the functions run. It then closes only when you deploy. If `main` was moved back or its history was written again after a deployment, the issue says so at the next look, without waiting a day.
+GitHub keeps a run of a workflow for 90 days. When the last deployment is older than that, an issue opened then says that no deployment succeeded in the last 90 days, and counts what changed on `main` in that time. It cannot say which commit the functions run. It then closes only when you deploy. If `main` was moved back or its history was written again after a deployment, the issue says so at the next look, without waiting a day.
 
 GitHub switches the daily look off when a public repository has had no activity for 60 days, and leaves it off in a new fork. To turn it on, choose **functions behind** on the **Actions** page, then **Enable workflow**. A run of it that fails could not look, and says nothing about the functions. Run it again from its own page, since it counts as a check on the commit too.
 
@@ -306,7 +306,7 @@ AWS scans an image at most once in 24 hours. If it refuses the second command fo
 
 ## Changing a secret
 
-Store the new value with the command of step 4 and `--overwrite` added. A function reads its secrets when a fresh copy of it starts, and keeps them while that copy lives, so make every copy fresh:
+Store the new value with the command that stored the secret in [step 4](#4-the-two-secrets), and add `--overwrite` to its `aws ssm put-parameter`. A function reads its secrets when a fresh copy of it starts, and keeps them while that copy lives, so make every copy fresh:
 
 ```sh
 for name in fetcher dispatch scoring; do
@@ -322,7 +322,7 @@ The next deployment puts the descriptions back.
 1. On the database's page on Render, under **Credential Rotation**, add a new default credential.
 2. Sync the blueprint on Render. The web service's `DATABASE_URL` comes from it, and takes the new user only then. See on the service's Environment page that it did, and that the service is live with it.
 3. Store the new external address here, with the ending of [step 4](#4-the-two-secrets), and make every copy fresh as above.
-4. Delete the old user, once both run on the new one. Until then the old password still opens the database.
+4. Delete the old user, once the web service and the functions both connect as the new one. Until then the old password still opens the database.
 
 Render's page was read on 25 December 2026, and these steps have not been tried on a real account.
 
@@ -407,10 +407,10 @@ The error in its log gives the number of the person whose rating stopped, and th
 |---|---|
 | `blocked-401`, `blocked-402` or `blocked-403` | The refusal is not in the words of the company the key is with. Something in front of its API turned this service away. Nobody's key is at fault and none is marked, so wait: the next run asks again. If `blocked-402` goes on for one person's Google key alone, their credit is probably used up, and Google said so in a word that this service does not know. |
 | `refused-…`, with the company's own code after it | The company refused two postings with no answer between them, so more than one posting is wrong. Compare what the scoring sends with the company's current API. Both postings wait a day, and the next run asks about others. |
-| `billing-or-country` | Google refused a key whose project has no billing, or it does not serve the country the function runs in. The person reads both beside their key. If the keys of several people are refused so, it is the country. |
-| `country-refused` | The company does not serve the place that the functions run in. It refuses everybody whose key is with that company, and waiting does not mend it. What does is a key of another company, which each of them saves in place of theirs. |
+| `billing-or-country` | Google refused a key whose project has no billing, or it does not serve the country the function runs in. The panel that holds a person's key tells them both possible causes. If the keys of several people are refused so, it is the country. |
+| `country-refused` | The company does not serve the place that the functions run in. It refuses everybody whose key is with that company, and waiting does not mend it. Each of these people has to save a key of another company instead. |
 | `model-not-found` | The company no longer serves the model that this service asks it for. Nobody's key is at fault and none is marked. Everybody whose key is with that company goes unrated until you change `MODEL` in its module under `backend/src/job_board/providers/`, and deploy both the web service and the functions. |
-| `unreadable-reply` | The company answered in a form that its client cannot read, and nothing readable came after it. If it goes on, look for a newer version of that client. |
+| `unreadable-reply` | The company answered in a form that the Python library this service asks it with cannot read, and nothing readable came after it. If it goes on, look for a newer version of that library. |
 | `unusable-replies` | The first five replies of a batch were read, and none held a rating. [What to do](#when-no-reply-holds-a-rating) cannot wait. |
 | `unopenable` | The person's saved key is damaged, and this service cannot open it. Every run for them fails until they save their key again. The panel that holds their key does not say so: they read it only when they ask for something that a model writes. So tell them. [The list of everybody](../docs/deploying.md#removing-somebody) has the user ID that goes with the number in the log. |
 | `connection-error` | The company's API could not be reached, and the run had rated nothing before that. The next run asks again. If it goes on, see what the company says of its API's state. |
@@ -419,7 +419,7 @@ The error in its log gives the number of the person whose rating stopped, and th
 
 ### When no reply holds a rating
 
-A run that stops for this has asked about five more postings, and stops there. The person pays for the replies, and those postings are never asked about again. So:
+The model's first five replies held no rating, so the run stopped. Each later run for that person asks about five other postings, and stops in the same way. The person pays for the replies, and those postings are never asked about again. So:
 
 1. See whom it happens to. Each run has a line here that names the person by number, and says how many postings were rated and how many replies held no rating:
 
@@ -431,7 +431,7 @@ A run that stops for this has asked about five more postings, and stops there. T
    - **Several people, or nobody was rated.** The model has probably changed how it answers, or an update here has changed how a reply is read. Everybody is paying for it, so do each step below.
 2. Have the scoring function leave the queue alone, by the two commands of [Stopping it for a while](#stopping-it-for-a-while).
 3. Find what changed and mend it.
-4. Delete the empty answers from the service's database, from when it began. Their postings can then be rated:
+4. Delete the empty answers, which are the rows that the service's database keeps of replies with no rating, from when the fault began. Their postings can then be rated:
 
    ```sql
    WITH deleted AS (
@@ -452,11 +452,11 @@ A batch of fewer than five postings never stops for this reason, so a person wit
 
 ### When every run fails for something unexpected
 
-A posting that scoring fails on in a way nobody foresaw waits a day, and counts as one of the person's 100. So one odd posting cannot keep the others from being rated. When the fault is not one posting's, though, each run may put one more posting off and rate none. Once the person's 100 are used, the runs have nothing left to ask, and the alarm goes quiet with the fault still there.
+A posting that scoring fails on in a way nobody foresaw waits a day, and counts toward the person's limit of 100 postings in 24 hours. So one odd posting cannot keep the others from being rated. When the fault is not one posting's, though, each run may put one more posting off and rate none. Once the person's 100 are used, the runs have nothing left to ask, and the alarm goes quiet with the fault still there.
 
 1. Find the fault and mend it. The log gives only the kind of the error, since its text could quote a key.
 2. [Deploy](#deploying-a-change) the functions.
-3. If you do not want to wait a day for those postings, delete what counts them from the service's database, from when the fault began:
+3. If you do not want to wait a day for the postings that the fault put off, delete their rows in `unrated_requests` from the service's database, from when the fault began. Those rows make a posting wait, and count it toward the 100:
 
    ```sql
    DELETE FROM unrated_requests
@@ -556,7 +556,7 @@ aws ssm delete-parameters --names /job-board/database-url /job-board/model-key-e
 aws ecr delete-repository --repository-name job-board-functions --force
 ```
 
-Terraform refuses to delete a bucket that still holds something, and this one keeps every old version. Empty it in the AWS console, with the bucket's **Empty** button, and then remove the rest:
+Terraform refuses to delete a bucket that still holds something, and the one that holds its state keeps every old version of it. Empty it in the AWS console, with the bucket's **Empty** button, and then remove the rest:
 
 ```sh
 cd bootstrap
@@ -584,4 +584,4 @@ The last two need [tflint](https://github.com/terraform-linters/tflint); the wor
 
 The stand-in accepts anything that is well formed. It cannot tell that AWS would refuse a permission, a quota or an image, so the first deployment of a change is what proves it.
 
-To move to a new version of the AWS provider, change it in both `versions.tf` files, run `terraform init -upgrade` in each folder, and record the files for each kind of machine that runs it: `terraform providers lock -platform=linux_amd64 -platform=linux_arm64 -platform=darwin_arm64`.
+To move to a new version of the AWS provider, change it in both `versions.tf` files. Then run two commands in each of the two folders: `terraform init -upgrade`, and `terraform providers lock -platform=linux_amd64 -platform=linux_arm64 -platform=darwin_arm64`. The second records in `.terraform.lock.hcl` the provider's checksums for each kind of machine that runs Terraform here.
