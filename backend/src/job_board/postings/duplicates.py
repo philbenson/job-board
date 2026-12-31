@@ -647,9 +647,9 @@ def _rated_leads(person_id: int) -> CTE:
 def closed_leads_of(person_id: int) -> Subquery:
     """The jobs that have closed for the person, in the columns of ``leads_of``.
 
-    A job has closed when no posting of it that counts for them is open, rated or not. An open one
-    that they added does not count here when it gives way to a board's (``_giving_way``): the job
-    that its board has closed would otherwise be in neither list.
+    A job has closed when no posting of it that counts for them is open, rated or not. A posting of
+    their own that is still open, and that gives way to a board's (``_giving_way``), does not keep
+    the job open. Without this, a job that its board has closed would be in neither list.
 
     Each is shown by the posting that closed last, of those that have a rating to read and those
     of a job that the person added. One rated for them is here even when its board counts for them
