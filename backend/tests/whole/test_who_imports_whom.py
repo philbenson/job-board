@@ -49,6 +49,7 @@ SHARED: Order = {
     "titles": ["text"],
     "postings": ["models", "table_codes", "text", "titles"],
     "profiles": ["models", "text"],
+    "job_notes": ["models", "person_row", "postings", "profiles", "text"],
     "resumes": ["models", "table_codes", "text"],
     "job_search": ["company_names", "profiles", "text", "titles"],
     # Asking a model.

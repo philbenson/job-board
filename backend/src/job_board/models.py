@@ -542,6 +542,52 @@ class LeadStar(Base):
     starred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class JobNotes(Base):
+    """What a person keeps beside a job for themselves: a note, and details that they looked up.
+
+    It covers its posting's job on every board, as a mark and a star do, so one job can have
+    several rows, and ``job_board.postings.duplicates`` says which one answers. A row says
+    something: one that is emptied goes. Unlike a mark, it goes with its posting.
+
+    What each JSON column holds is a model of ``job_board.job_notes.note``.
+    """
+
+    __tablename__ = "job_notes"
+    __table_args__ = (
+        UniqueConstraint("person_id", "posting_id"),
+        CheckConstraint("own_fit BETWEEN 1 AND 5", name="own_fit_on_the_scale"),
+        CheckConstraint(
+            "pay_to_ask BETWEEN 1 AND 10000000 AND pay_asked BETWEEN 1 AND 10000000 "
+            "AND posted_pay_low BETWEEN 1 AND 10000000 "
+            "AND posted_pay_high BETWEEN 1 AND 10000000",
+            name="pay_within_the_limit",
+        ),
+        CheckConstraint("posted_pay_low <= posted_pay_high", name="posted_pay_in_order"),
+        CheckConstraint("office_days BETWEEN 1 AND 5", name="office_days_in_a_week"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    person_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("people.id", ondelete="CASCADE"))
+    posting_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("postings.id", ondelete="CASCADE")
+    )
+    note: Mapped[str | None] = mapped_column(Text)
+    own_fit: Mapped[int | None] = mapped_column(SmallInteger)
+    still_weighing: Mapped[str | None] = mapped_column(Text)  # why; null when they are not
+    # Pay is whole US dollars a year, as in a rating.
+    pay_to_ask: Mapped[int | None] = mapped_column(Integer)
+    pay_asked: Mapped[int | None] = mapped_column(Integer)  # in the end
+    posted_pay_low: Mapped[int | None] = mapped_column(Integer)
+    posted_pay_high: Mapped[int | None] = mapped_column(Integer)
+    office_days: Mapped[int | None] = mapped_column(SmallInteger)  # a week
+    must_move: Mapped[bool | None] = mapped_column(Boolean)
+    agency: Mapped[str | None] = mapped_column(Text)
+    technologies: Mapped[str | None] = mapped_column(Text)
+    workplace_rating: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
+    application_form: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
+    further_links: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONB(none_as_null=True))
+
+
 class LeadWeightsRow(Base):
     """How much each part of a lead's rank counts for one person, once they have changed it.
 

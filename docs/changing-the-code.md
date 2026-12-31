@@ -22,6 +22,8 @@ Each package holds to a few rules, and some have no test behind them.
 
 **`marks`.** The interviewer is told the latest jobs passed on with a reason (`passes.py`), as data between `<passed>` tags. The stages of an application are named by `Stage` in `table_codes.py`, which the table's check is made from, so a new one needs a migration, and in `frontend/src/api/applicationUpdates.ts`.
 
+**`job_notes`.** One model, `JobNote` in `note.py`, checks a note as it is written and as it is read. So a rule that is tightened needs the stored notes migrated first. Which note answers for a job is said in `postings/duplicates.py`. Nothing of a note is given to a model, which `test_what_a_provider_is_sent.py` holds.
+
 **`resumes`.** The text is read by `python -I -m job_board.resumes.text_child`, which the service starts with an empty environment and limits on processor time and memory. The file is held in memory and never kept: an upload has a place from `ResumeTextReader.place` before a byte of it is read.
 
 **`postings`.** A query that picks postings to rate or show goes through `duplicates.py`. It leaves out the boards that only other people's links name and the jobs that other people added (`_counts_for`), and gives a job on several boards once. A job that the person added is left out while a board lists it too (`_giving_way`), so the two are never compared. It is rated all the same while the board's posting cannot be, because the answer about that one could not be read or it waits a day. The board's posting then shows that rating. Only `own.py` writes a job that a person added, and it refuses a second with the same words.
@@ -39,7 +41,7 @@ Neither notices a new read in a module that is on that list, or one that goes th
 2. **The search, then the checks** (`title_filters/search_and_checks.py`).
 3. **One board for each job** (`one_board_each` in `duplicates.py`). A posting is dropped before this step, never after it, or it would hold back its copies on other boards.
 
-`duplicates.py` also says once which postings a mark, a star or a writing covers (`marks_of_job`, `stars_of_job`, `writings_of_job`). Marking a job leaves its star, and `leads/search_request.py` puts starred leads first in each order, so an undone mark brings the lead back starred.
+`duplicates.py` also says once which postings a mark, a star, a note or a writing covers (`marks_of_job`, `stars_of_job`, `notes_of_job`, `writings_of_job`). Marking a job leaves its star, and `leads/search_request.py` puts starred leads first in each order, so an undone mark brings the lead back starred.
 
 **`evaluation`.** It makes and drops a database of its own and reads no table of yours, which is why it alone may turn tracing on. The ratings may be measured on a real person's file, so that part turns tracing off around its calls, and sends LangSmith nothing. What it sends a model comes from the service's own functions, never a copy, and `test_ratings_as_the_service.py` holds the two alike. `marking.py`, `report.py`, `data_set.py` and `experiment.py` know nothing of interviews, so that another part can be measured with them. `test_evaluation_apart.py` fails when loading one of them loads a module of the interview, or another module of `evaluation`.
 

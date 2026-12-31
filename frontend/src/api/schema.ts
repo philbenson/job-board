@@ -205,6 +205,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/leads/{posting_id}/note": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Job Note
+         * @description What the person keeps beside a job, whichever board's posting they wrote it on.
+         */
+        get: operations["read_job_note_leads__posting_id__note_get"];
+        /**
+         * Write Job Note
+         * @description Put this in the place of all that the person keeps beside a job, and answer what is there.
+         *
+         *     Every part is sent, null for one that they keep nothing of. With all of them null the note
+         *     goes.
+         */
+        put: operations["write_job_note_leads__posting_id__note_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/lead-weights": {
         parameters: {
             query?: never;
@@ -432,8 +459,8 @@ export interface paths {
         post?: never;
         /**
          * Remove Own Job
-         * @description Remove a job that the person added, with its rating, their mark and star on it, and what was
-         *     written about it. What they have on a board's posting of the job stays.
+         * @description Remove a job that the person added, with its rating, their mark, star and note on it, and
+         *     what was written about it. What they have on a board's posting of the job stays.
          */
         delete: operations["remove_own_job_own_jobs__posting_id__delete"];
         options?: never;
@@ -912,6 +939,26 @@ export interface components {
             title: string;
         };
         /**
+         * ApplicationForm
+         * @description What the person saw the application form ask for.
+         */
+        ApplicationForm: {
+            /**
+             * Questions
+             * @description The questions that want a written answer, in the form's words.
+             */
+            questions: string[] | null;
+            /** Written Answers */
+            written_answers: number | null;
+            /**
+             * Long Answers
+             * @description How many of the written answers are long.
+             */
+            long_answers: number | null;
+            /** Read On */
+            read_on: string | null;
+        };
+        /**
          * Applied
          * @description The body that marks a lead as applied for.
          */
@@ -1147,6 +1194,16 @@ export interface components {
             total: number;
         };
         /**
+         * FurtherLink
+         * @description Another page about the job, beside its posting.
+         */
+        FurtherLink: {
+            /** Name */
+            name: string;
+            /** Url */
+            url: string;
+        };
+        /**
          * Gap
          * @description Something the posting asks for that neither the resume nor the profile shows.
          */
@@ -1224,6 +1281,62 @@ export interface components {
             model_calls: number;
             /** Model Call Limit */
             model_call_limit: number;
+        };
+        /**
+         * JobNote
+         * @description What a person keeps beside a job: each part null when they keep none.
+         */
+        JobNote: {
+            /** Note */
+            note: string | null;
+            /**
+             * Own Fit
+             * @description How well the job fits them, on the scale of the score.
+             */
+            own_fit: number | null;
+            /**
+             * Still Weighing
+             * @description Why they are still weighing the job. Null when they are not.
+             */
+            still_weighing: string | null;
+            /**
+             * Pay To Ask
+             * @description What they mean to ask for: like all pay here, whole US dollars a year.
+             */
+            pay_to_ask: number | null;
+            /**
+             * Pay Asked
+             * @description What they asked for in the end.
+             */
+            pay_asked: number | null;
+            /**
+             * Posted Pay Low
+             * @description What they know of the job's own pay.
+             */
+            posted_pay_low: number | null;
+            /** Posted Pay High */
+            posted_pay_high: number | null;
+            /**
+             * Office Days
+             * @description Days a week in the office.
+             */
+            office_days: number | null;
+            /**
+             * Must Move
+             * @description Whether the job means moving house.
+             */
+            must_move: boolean | null;
+            /**
+             * Agency
+             * @description The recruiting agency that the job came through.
+             */
+            agency: string | null;
+            /** Technologies */
+            technologies: string | null;
+            workplace_rating: components["schemas"]["WorkplaceRating"] | null;
+            application_form: components["schemas"]["ApplicationForm"] | null;
+            /** Further Links */
+            further_links: components["schemas"]["FurtherLink"][] | null;
         };
         /** JobToAdd */
         JobToAdd: {
@@ -1647,6 +1760,16 @@ export interface components {
              * @description Whether the job board dates a change of this posting later than the rating, which was then made from what it said before. The change may be one that no reader would notice. Of a job that the person added, whether they have corrected its words since. Of the boards, Greenhouse alone gives such a date, so False says nothing of a job from another, nor of a posting listed after its rating, which was then made from another posting of the job.
              */
             changed_since_rated: boolean;
+            /**
+             * Still Weighing
+             * @description Why the person is still weighing the job, in their words. Null when they are not.
+             */
+            still_weighing: string | null;
+            /**
+             * Noted
+             * @description Whether the person keeps a note beside this job.
+             */
+            noted: boolean;
         };
         /**
          * Mark
@@ -1682,6 +1805,21 @@ export interface components {
              * @description Whether the person has a resume tailored for it, or one is being written.
              */
             has_resume: boolean;
+            /**
+             * Own Fit
+             * @description How well the person says the job fits them, as they say it now. The lead has what they said on the day of the mark.
+             */
+            own_fit: number | null;
+            /**
+             * Still Weighing
+             * @description Why the person is still weighing the job, in their words. Null when they are not.
+             */
+            still_weighing: string | null;
+            /**
+             * Noted
+             * @description Whether the person keeps a note beside this job.
+             */
+            noted: boolean;
             lead: components["schemas"]["Lead"];
             /**
              * Updates
@@ -2425,6 +2563,26 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /**
+         * WorkplaceRating
+         * @description How the people who work there rate the company, as some site gives it.
+         */
+        WorkplaceRating: {
+            /** Score */
+            score: number;
+            /**
+             * Given By
+             * @description How many people rated it.
+             */
+            given_by: number | null;
+            /**
+             * Whose
+             * @description The site that gives the rating.
+             */
+            whose: string | null;
+            /** Url */
+            url: string | null;
         };
         /**
          * WrittenBrief
@@ -3171,6 +3329,108 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Refused"];
+                };
+            };
+        };
+    };
+    read_job_note_leads__posting_id__note_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                posting_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobNote"];
+                };
+            };
+            /** @description No valid session token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description No such lead */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeadNotThere"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    write_job_note_leads__posting_id__note_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                posting_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JobNote"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobNote"];
+                };
+            };
+            /** @description No valid session token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description No such lead */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeadNotThere"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

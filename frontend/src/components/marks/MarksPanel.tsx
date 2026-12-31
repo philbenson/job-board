@@ -11,8 +11,10 @@ import { focusHere } from '../controls/focusHere.ts'
 import type { OnUnsent } from '../controls/useUnsent.ts'
 import { AskAboutButton } from '../job/AskAboutButton.tsx'
 import { jobHeading } from '../job/jobHeading.ts'
+import { LeadNote } from '../job/LeadNote.tsx'
 import { LeadName, LeadRating } from '../job/LeadParts.tsx'
 import { isOwnJob } from '../job/ownJob.ts'
+import { ownFitFact } from '../job/scoreText.ts'
 import { spokenPosting } from '../job/spokenPosting.ts'
 import { updateCount, updateText } from '../job/updateText.ts'
 import { isSameMark, useLeadChanges } from '../job/useLeadChanges.ts'
@@ -413,11 +415,13 @@ function MarkItem({
         facts={[
           `Marked ${dayOfMoment(mark.marked_at)}`,
           latest !== undefined && updateText(latest),
+          ownFitFact(mark.own_fit),
           !mark.still_open &&
             (isOwnJob(lead) ? 'You closed this job' : 'No longer listed on its board'),
         ]}
       />
       {mark.reason !== null && <p>Your reason: {mark.reason}</p>}
+      <LeadNote lead={lead} listed={mark} under="h3" />
       {mark.kind === 'applied' && (
         <ApplicationUpdates
           job={spokenPosting(lead)}
@@ -427,8 +431,8 @@ function MarkItem({
           onUnsent={onUnsent}
         />
       )}
-      {/* As it stood when the job was marked: a later rating changes the lead,
-          not this. */}
+      {/* As it stood when the job was marked: a later rating changes the lead, not
+          this, and nor does a change to their own fit, which is above as it is now. */}
       <details>
         <summary>
           {lead.score === null ? 'Details' : 'How it was rated'}{' '}

@@ -67,6 +67,8 @@ const PLATFORM_LEAD = {
   has_brief: false,
   has_resume: false,
   changed_since_rated: false,
+  still_weighing: null,
+  noted: false,
 } satisfies ListedLead
 
 // Rated before the details were asked for, so it has none.
@@ -95,6 +97,8 @@ const STAFF_ENGINEER = {
   has_brief: false,
   has_resume: false,
   changed_since_rated: false,
+  still_weighing: null,
+  noted: false,
 } satisfies ListedLead
 
 function answer(status: number, body: LeadsBody | { detail: string }): Promise<Response> {
@@ -207,6 +211,23 @@ describe('LeadsPanel', () => {
     const [changed, other] = await shownLeads()
     expect(changed).toHaveTextContent(CHANGED_SINCE)
     expect(other).not.toHaveTextContent(CHANGED_SINCE)
+  })
+
+  it('says why a lead is still being weighed, and offers the note of that one alone', async () => {
+    service(() =>
+      leads(
+        { ...PLATFORM_LEAD, own_fit: 2, still_weighing: 'The commute.', noted: true },
+        STAFF_ENGINEER,
+      ),
+    )
+
+    render(<LeadsPanel />)
+
+    const [weighed, other] = await shownLeads()
+    expect(weighed).toHaveTextContent('Your fit 2 out of 5')
+    expect(weighed).toHaveTextContent('Still weighing: The commute.')
+    expect(within(weighed).getByRole('button', { name: /^Show your note/ })).toBeVisible()
+    expect(within(other).queryByRole('button', { name: /your note/ })).toBeNull()
   })
 
   it('says of a job that the person added that they changed it, since no board did', async () => {

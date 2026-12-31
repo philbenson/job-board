@@ -593,6 +593,8 @@ async def test_answers_each_leads_fields_naming_the_board_when_no_company_is_giv
             "has_brief": False,
             "has_resume": False,
             "changed_since_rated": False,
+            "still_weighing": None,
+            "noted": False,
         },
         {
             "posting_id": unnamed,
@@ -618,6 +620,8 @@ async def test_answers_each_leads_fields_naming_the_board_when_no_company_is_giv
             "has_brief": False,
             "has_resume": False,
             "changed_since_rated": False,
+            "still_weighing": None,
+            "noted": False,
         },
     ]
     assert body["total"] == 2

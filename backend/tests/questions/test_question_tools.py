@@ -252,19 +252,27 @@ async def test_a_job_the_person_added_is_read_with_nothing_of_a_rating_it_lacks(
     assert "Build the platform." in lead["posting"]
     of_a_rating = ("score", "fit", "rating_reason", "matches", "gaps", "pay_to_ask_for")
     assert {name: lead[name] for name in of_a_rating} == dict.fromkeys(of_a_rating)
-    assert "their_own_fit" not in lead
 
 
-async def test_the_fit_a_person_gave_a_job_is_told_apart_from_the_services(
+async def test_nothing_that_a_person_keeps_beside_a_job_is_given(
     planted: Planted, sessions: Sessions
 ) -> None:
     reader = planted.person()
-    unrated = {"score": None, "reason": None, "scored_at": None}
-    planted.keep(reader, planted.posting(), {**KEPT_LEAD, **unrated, "own_fit": 4})
+    lead, marked = planted.posting(), planted.posting(title="Tide Engineer")
+    for posting in (lead, marked):
+        planted.score(reader, posting)
+        planted.note(reader, posting, note="PRIVATE", still_weighing="PRIVATE", own_fit=4)
+    planted.keep(reader, marked, {**KEPT_LEAD, "own_fit": 4})
+    run = RunReading(sessions, reader.id)
 
-    [job] = (await given(RunReading(sessions, reader.id), "find_marked", kind="applied"))["jobs"]
+    told = [
+        await asked(run, "find_leads"),
+        await asked(run, "find_marked", kind="applied"),
+        *[await asked(run, "read_lead", lead_id=posting) for posting in (lead, marked)],
+    ]
 
-    assert (job["their_own_fit"], job["score"], job["fit"]) == (4, None, None)
+    assert all('"title"' in answer for answer in told)
+    assert not [answer for answer in told if "PRIVATE" in answer or "own_fit" in answer]
 
 
 async def test_another_persons_lead_answers_as_one_that_is_not_there(

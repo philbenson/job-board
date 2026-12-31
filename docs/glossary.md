@@ -47,6 +47,9 @@ This page is for a reader who meets a common word here that seems to mean someth
 | Star | what a person puts on a lead to keep it above the others. It leaves the score as it was |
 | Standing, of a lead | the person's mark and star on its job, as they are now. The web app asks for it when a mark, an undo or a star got no answer, to learn whether it was made, and when another mark had a mark or an undo refused. A pasted link has a state instead, such as open or closed, which `links/link_status.py` works out |
 | Update | a stage that an application reached, such as an interview, with its day and a note if the person wrote one |
+| Note, on a job | what a person keeps beside a job for themselves alone, in the table `job_notes`. Its own text is one part of it. An update has a note too, which is a line about that stage |
+| Own fit | how well the person finds that a job fits them, from 1 to 5, in their note. The fit is a model's |
+| Still weighing | what a job is while the person's note says why they have not made up their mind about it |
 
 ## What a model does when a person asks
 

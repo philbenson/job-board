@@ -21,6 +21,7 @@ from job_board.app import create_app
 from job_board.briefs.routes import REFUSALS as BRIEF_REFUSALS
 from job_board.briefs.routes import brief_model_factory
 from job_board.interview.routes import interview_model_factory
+from job_board.job_notes.note import JobNote
 from job_board.model_key.check import get_key_checker
 from job_board.questions.routes import NO_WORKING_KEY, question_model_factory
 from job_board.tailoring.routes import REFUSALS as RESUME_REFUSALS
@@ -30,6 +31,7 @@ from job_board.web.writes_after_deletion import NOT_SAVED
 
 WEIGHTS = {"fit": 40, "newness": 30, "pay": 20, "place": 10}
 AN_UPDATE = {"happened_on": "2026-10-01", "stage": "heard-back", "note": None}
+A_NOTE = {**dict.fromkeys(JobNote.model_fields), "note": "Ask about the tide."}
 A_LINK = {"address": "https://boards.greenhouse.io/quillfeather/jobs/4001"}
 A_KEY = {"provider": "anthropic", "key": f"sk-ant-api03-{secrets.token_urlsafe(48)}"}
 
@@ -48,6 +50,7 @@ LATE: dict[str, Sent] = {
 FOUND_GONE: dict[str, tuple[Sent, int, str]] = {
     "mark": (("PUT", "/marks/{posting}", {"kind": "applied"}), 404, NO_SUCH_LEAD),
     "star": (("PUT", "/stars/{posting}", None), 404, NO_SUCH_LEAD),
+    "note": (("PUT", "/leads/{posting}/note", A_NOTE), 404, NO_SUCH_LEAD),
     "update": (("POST", "/marks/{posting}/updates", AN_UPDATE), 404, NO_SUCH_MARK),
     # What the page asks when the answer to a change of a lead was lost.
     "standing": (("GET", "/leads/{posting}/standing", None), 404, NO_SUCH_LEAD),
@@ -56,10 +59,11 @@ FOUND_GONE: dict[str, tuple[Sent, int, str]] = {
     "resume": (("POST", "/leads/{posting}/resume", None), 409, RESUME_REFUSALS.no_working_key),
 }
 # Each looks for a row of the person's before it writes, so it finds none for a person who is gone,
-# as the mark, the star and the update above do.
+# as the mark, the star, the note and the update above do.
 LOOK_FIRST = {
     "/interview/answer",
     "/interview/retry",
+    "/leads/{posting_id}/note",
     "/marks/{posting_id}",
     "/marks/{posting_id}/updates",
     "/marks/{posting_id}/updates/{update_id}",

@@ -141,8 +141,8 @@ async def remove_own_job(
         ),
     ] = 0,
 ) -> Response:
-    """Remove a job that the person added, with its rating, their mark and star on it, and what was
-    written about it. What they have on a board's posting of the job stays.
+    """Remove a job that the person added, with its rating, their mark, star and note on it, and
+    what was written about it. What they have on a board's posting of the job stays.
     """
     try:
         removed = await remove_job(session, person.id, posting_id, losing)

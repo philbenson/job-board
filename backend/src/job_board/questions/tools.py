@@ -162,8 +162,7 @@ def _day(moment: datetime | None) -> str | None:
 
 
 def _said_of(lead: Lead) -> dict[str, Any]:
-    # Only when they gave one, so that the leads of everybody else cost them no more to send.
-    own_fit = {} if lead.own_fit is None else {"their_own_fit": lead.own_fit}
+    # Named one by one: what a person keeps beside a job, their own fit among it, goes to no model.
     return {
         "id": lead.posting_id,
         "title": as_seen(lead.title),
@@ -173,7 +172,6 @@ def _said_of(lead: Lead) -> dict[str, Any]:
         "published": _day(lead.published_at),
         "score": lead.score,
         "fit": lead.fit,
-        **own_fit,
         "rating_reason": lead.reason,
         "posted_pay_low": lead.posted_pay_low,
         "posted_pay_high": lead.posted_pay_high,

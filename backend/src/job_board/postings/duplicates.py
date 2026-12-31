@@ -23,8 +23,8 @@ These rules hold:
   (``still_to_be_rated``, then ``one_board_each``).
 - A job is one lead (``leads_of``), and is listed once among those that the checks
   dropped (``shown_among``).
-- A mark covers every posting with the job's key, and a star and a writing reach as
-  far (``marks_of_job``).
+- A mark covers every posting with the job's key, and a star, a writing and a note reach
+  as far (``marks_of_job``).
 
 A job is rated and shown twice when its boards write its company, title or place
 in different words. It is too when it moves along three boards and is never open on
@@ -54,11 +54,13 @@ from sqlalchemy import (
     true,
     tuple_,
 )
+from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import InstrumentedAttribute, aliased
 from sqlalchemy.sql.base import ReadOnlyColumnCollection
 
 from job_board.models import (
+    JobNotes,
     LeadMark,
     LeadStar,
     LeadWriting,
@@ -299,7 +301,7 @@ async def awaits_its_text(session: AsyncSession, posting_id: int) -> bool:
 def job_key_of(person_id: int, posting_id: int) -> ScalarSelect[str]:
     """The key of a posting's job, or null for one that does not exist or is another person's.
 
-    With a null key there is no mark, star or writing of the job to find.
+    With a null key there is no mark, star, writing or note of the job to find.
     """
     return (
         select(Posting.job_key)
@@ -348,6 +350,38 @@ def writings_of_job(person_id: int, job_key: _Column[str]) -> Select[int]:
         select(LeadWriting.id)
         .join(written, written.id == LeadWriting.posting_id)
         .where(LeadWriting.person_id == person_id, written.job_key == job_key)
+    )
+
+
+def notes_of_job(person_id: int, job_key: _Column[str]) -> Select[int]:
+    noted = aliased(Posting)
+    return (
+        select(JobNotes.id)
+        .join(noted, noted.id == JobNotes.posting_id)
+        .where(JobNotes.person_id == person_id, noted.job_key == job_key)
+    )
+
+
+def note_to_answer_with(posting_id: int | _Column[int]) -> tuple[ColumnElement[Any], ...]:
+    """The order of ``mark_to_answer_with``, for notes."""
+    return ((JobNotes.posting_id == posting_id).desc(), JobNotes.id.asc())
+
+
+def notes_by_posting(person_id: int) -> Subquery:
+    """What a list says of the person's notes, by the ``posting_id`` of each posting covered.
+
+    A list joins it once. A lookup for each lead goes through all their notes every time while
+    PostgreSQL has no count of the table yet.
+    """
+    noted, covered = aliased(Posting), aliased(Posting)
+    return (
+        select(covered.id.label("posting_id"), JobNotes.own_fit, JobNotes.still_weighing)
+        .join(noted, noted.id == JobNotes.posting_id)
+        .join(covered, covered.job_key == noted.job_key)
+        .where(JobNotes.person_id == person_id)
+        .ext(distinct_on(covered.id))
+        .order_by(covered.id, *note_to_answer_with(covered.id))
+        .subquery()
     )
 
 

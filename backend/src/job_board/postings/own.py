@@ -21,7 +21,6 @@ from typing import Annotated, Any
 from uuid import uuid4
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field
-from pydantic_core import PydanticCustomError, Url, ValidationError
 from sqlalchemy import ColumnElement, delete, exists, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -32,10 +31,10 @@ from job_board.table_codes import OWN, Workplace
 from job_board.text.days import day_up_to_today
 from job_board.text.length_limits import LONGEST_TAKEN, Published, text_up_to
 from job_board.text.long_text import checked_writing
-from job_board.text.short_text import shows_something
+from job_board.text.short_text import none_if_blank
+from job_board.text.web_address import WebAddress
 
 MOST_JOBS = 2_000  # years of adding several a week, and a list of them that is still quick to read
-MAX_ADDRESS_LENGTH = 2_048  # as much as any browser takes, and more than a job's own address holds
 # No model is sent more of a posting, so a longer text would lose its middle with nobody told.
 MAX_DESCRIPTION_LENGTH = MAX_DESCRIPTION_TO_WRITE_FROM
 
@@ -51,33 +50,9 @@ _WHAT_A_RATING_READS = frozenset(
     {"title", "company_name", "location", "workplace", "pay_summary", "content_html"}
 )
 
-_checked_description = checked_writing("a description", MAX_DESCRIPTION_LENGTH)
-
-
-def _description_or_none(text: str) -> str | None:
-    """None for a text of nothing: a job without a text is not rated, and one with a blank text
-    would be, on the person's key.
-    """
-    return _checked_description(text) if any(map(shows_something, text)) else None
-
-
-def _web_address(address: str) -> str:
-    """Refuses, without repeating it, what a page would not make a link of.
-
-    ``Url`` reads an address by the standard that a browser does, so this is the rule of
-    ``isWebAddress`` in ``frontend/src/components/job/webAddress.ts``.
-    """
-    try:
-        scheme = Url(address).scheme
-    except ValidationError:
-        scheme = None
-    if scheme not in ("https", "http"):
-        raise PydanticCustomError(
-            "address_not_of_the_web",
-            "An address must be a web address, which starts with https:// or http://",
-        )
-    return address
-
+# None for a blank one: a job without a text is not rated, and one with a blank text would be, on
+# the person's key.
+_description_or_none = none_if_blank(checked_writing("a description", MAX_DESCRIPTION_LENGTH))
 
 Title = Annotated[str, text_up_to("a title", MAX_FIELD_CHARACTERS)]
 Company = Annotated[str, text_up_to("a company", MAX_FIELD_CHARACTERS)]
@@ -91,10 +66,9 @@ class _Details(BaseModel):
 
     location: Annotated[str, text_up_to("a place", MAX_FIELD_CHARACTERS)] | None = None
     workplace: Workplace | None = None
-    url: (
-        Annotated[str, text_up_to("an address", MAX_ADDRESS_LENGTH), AfterValidator(_web_address)]
-        | None
-    ) = Field(default=None, description="Where the job is on the web. The service never opens it.")
+    url: WebAddress | None = Field(
+        default=None, description="Where the job is on the web. The service never opens it."
+    )
     description: (
         Annotated[str, Published(_description_or_none, LONGEST_TAKEN, MAX_DESCRIPTION_LENGTH)]
         | None

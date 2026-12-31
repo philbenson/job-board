@@ -142,7 +142,7 @@ A rating, like the answer to a question, reads the beginning and the end of a ve
 
 ## The leads and their order
 
-A lead is an open posting that was scored for the person and that they have not marked, on a board whose jobs [can reach them](#links) or added by them. The list shows each with its score, its fit, its overall number out of 100, the reason, the matches and gaps, the posted pay, what to ask for, and a link to the posting. A job from Jobicy also names Jobicy, with a link to it there.
+A lead is an open posting that was scored for the person and that they have not marked, on a board whose jobs [can reach them](#links) or added by them. The list shows each with its score, its fit, its overall number out of 100, the reason, the matches and gaps, the posted pay, what to ask for, and a link to the posting. If the person keeps [a note](#notes-on-jobs) on the job, the lead shows their own fit, why they are still weighing it, and the rest once they open it. A job from Jobicy also names Jobicy, with a link to it there.
 
 **The order.** The overall number adds four parts, and the person sets how much each counts, from 0 to 100:
 
@@ -211,11 +211,23 @@ A person can add a job that no board here lists, such as one that a recruiter wr
 - A second job with the same company, title and place is refused, and the answer names the first. The three are compared as they are [between boards](#scoring).
 - What the person has on the job stays on it when they correct it, whatever its new words are. A job that was rated is not rated again: the lead says that it was changed since.
 - They close it with the day it closed. It then leaves the leads, as a posting does that is gone from its board, and comes back if they open it again.
-- Removing it takes all that is on it: the rating, the star, the mark with its updates, the brief and the tailored resume. The service refuses to take more updates than the person was told of. What they have on a board's posting of the job stays.
+- Removing it takes all that is on it: the rating, the star, the mark with its updates, the note, the brief and the tailored resume. The service refuses to take more updates than the person was told of. What they have on a board's posting of the job stays.
 
-**When a board lists the job too**, the two are one lead, and the board's posting is the one shown. A rating, a mark, a star or a writing on either counts for both. That holds if the board's jobs [reach the person](#links) and the posting was open on the day they found the job, or later.
+**When a board lists the job too**, the two are one lead, and the board's posting is the one shown. A rating, a mark, a star, a note or a writing on either counts for both. That holds if the board's jobs [reach the person](#links) and the posting was open on the day they found the job, or later.
 
 **Only the words tie the two.** If the board writes the company, the title or the place in another way, names a place where the person gave none, or rewords its posting later, they are two jobs. One that the person applied to can then come up as new, and be rated again. Correcting the job to the board's words makes them one.
+
+## Notes on jobs
+
+A person can keep a note beside any job that they may act on. Nobody else sees it, and it is given to no model. **The web app shows a note and has no form for one yet**: `PUT /leads/{posting_id}/note` writes it, as [the description of the routes](../backend/openapi.json) says.
+
+- Each part of it may be left empty: what they wrote, how well the job fits them from 1 to 5, why they are still weighing it, what they mean to ask for and what they asked, the pay they know of, the days in the office, whether it means moving, the agency, the technologies, how its people rate the workplace, what the application form asks, and links to other pages.
+- A note is written whole. The last one to be saved replaces the one before, and an empty one removes it.
+- It covers the job, as a [star](#stars) does, so it stays when the lead shown is another board's copy, and when the job is marked. Where two copies of a job each had a note before they became one, the note of the copy shown is the one that is read and changed.
+- The leads and the applications show the person's own fit and why they are still weighing the job. The rest is read when they open the note.
+- An address in it is a link for the person alone, and the service never opens it.
+
+What a person writes here changes no score and no order.
 
 ## Questions about leads
 
@@ -310,6 +322,7 @@ A day here is any 24 hours, not a calendar day. Requests that failed count towar
 | A reason for passing | 200 characters |
 | Links | 25 at once, and 50 added a day |
 | Jobs that a person adds | 2,000, each with a text of 24,000 characters |
+| A note on a job | 10,000 characters, with 50 questions of the form, and 10 links |
 | Questions | one at a time, 20 a day, each of 500 characters |
 | Requests to the model for one question | 6 |
 | Briefs | one at a time, 10 a day |

@@ -9,6 +9,8 @@ export function listedLeadWith(fields: Partial<ListedLead> = {}): ListedLead {
     has_brief: false,
     has_resume: false,
     changed_since_rated: false,
+    still_weighing: null,
+    noted: false,
     ...fields,
   }
 }

@@ -1,5 +1,5 @@
 import { isUpdate } from './applicationUpdates.ts'
-import { type Check, fieldsOf, isDate, isText, isYesOrNo, orNull } from './checks.ts'
+import { type Check, fieldsOf, isDate, isScore, isText, isYesOrNo, orNull } from './checks.ts'
 import { isNoSuchLead, NO_LONGER_A_LEAD } from './leadRefused.ts'
 import { isLead, LIST_LIMIT_MS } from './leads.ts'
 import { forForm, refusalIn, type RefusedForm } from './refusals.ts'
@@ -54,6 +54,9 @@ const MARK_FIELDS: Record<keyof Mark, Check> = {
   still_open: isYesOrNo,
   has_brief: isYesOrNo,
   has_resume: isYesOrNo,
+  own_fit: orNull(isScore),
+  still_weighing: orNull(isText),
+  noted: isYesOrNo,
   lead: isLead,
   updates: (value) => Array.isArray(value) && value.every(isUpdate),
 }

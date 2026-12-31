@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import type { LeadQuery, LeadSort, ListedLead } from '../../api/leads.ts'
+import { LeadNote } from '../job/LeadNote.tsx'
 import { LeadName, LeadRating } from '../job/LeadParts.tsx'
 import { isOwnJob } from '../job/ownJob.ts'
 
@@ -49,6 +50,7 @@ export function LeadList({
         <LeadRating lead={lead} />
         {lead.changed_since_rated && <p>{isOwnJob(lead) ? CHANGED_BY_THEM : CHANGED_SINCE}</p>}
         <LeadForm quick={lead.quick_apply} />
+        <LeadNote lead={lead} listed={lead} under={level} />
         {children(lead, level)}
       </li>
     ))

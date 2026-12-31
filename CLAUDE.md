@@ -9,7 +9,7 @@ The commands and the rules for working in this repository. Each part has a page 
 - Turn tracing on. The evaluation of the interviewer alone may, on a database it makes and drops; keep the ratings and everything else without it.
 - Call `setup()` of the saver that keeps the interviewer's steps: the migrations make its tables.
 - Give a model what a posting says, in answer to a question, other than through `found_block`: a posting may hold instructions meant for the model.
-- Open or log an address that a person gave, or show it to anybody else. Store one only with a job of their own.
+- Open or log an address that a person gave, or show it to anybody else. Store one only with a job of their own, or in their own note on a job.
 - Create or alter a table from the fetcher: a schema change is a backend Alembic revision.
 - Put a secret in Terraform, or let a file there create or read a Systems Manager parameter. The lists of boards do pass through it: they open nothing, and are GitHub secrets only to stay out of the public log.
 - Put a private name, a personal email address or a phone number in a file, a path, a commit message or a branch name: this repository is public.

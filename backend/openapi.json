@@ -767,6 +767,148 @@
         ]
       }
     },
+    "/leads/{posting_id}/note": {
+      "get": {
+        "summary": "Read Job Note",
+        "description": "What the person keeps beside a job, whichever board's posting they wrote it on.",
+        "operationId": "read_job_note_leads__posting_id__note_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "posting_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Posting Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobNote"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such lead",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeadNotThere"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Write Job Note",
+        "description": "Put this in the place of all that the person keeps beside a job, and answer what is there.\n\nEvery part is sent, null for one that they keep nothing of. With all of them null the note\ngoes.",
+        "operationId": "write_job_note_leads__posting_id__note_put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "posting_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Posting Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JobNote"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobNote"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such lead",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeadNotThere"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/lead-weights": {
       "get": {
         "summary": "Read Lead Weights",
@@ -1985,7 +2127,7 @@
       },
       "delete": {
         "summary": "Remove Own Job",
-        "description": "Remove a job that the person added, with its rating, their mark and star on it, and what was\nwritten about it. What they have on a board's posting of the job stays.",
+        "description": "Remove a job that the person added, with its rating, their mark, star and note on it, and\nwhat was written about it. What they have on a board's posting of the job stays.",
         "operationId": "remove_own_job_own_jobs__posting_id__delete",
         "security": [
           {
@@ -3748,6 +3890,77 @@
         "title": "Application",
         "description": "One job a person has applied to: the company and the title of the role."
       },
+      "ApplicationForm": {
+        "properties": {
+          "questions": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "x-longest-taken": 1000
+                },
+                "type": "array",
+                "maxItems": 500,
+                "x-most-taken": 50
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Questions",
+            "description": "The questions that want a written answer, in the form's words."
+          },
+          "written_answers": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 100000000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Written Answers"
+          },
+          "long_answers": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 100000000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Long Answers",
+            "description": "How many of the written answers are long."
+          },
+          "read_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Read On"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "questions",
+          "written_answers",
+          "long_answers",
+          "read_on"
+        ],
+        "title": "ApplicationForm",
+        "description": "What the person saw the application form ask for."
+      },
       "Applied": {
         "properties": {
           "kind": {
@@ -4258,6 +4471,28 @@
         "title": "FilteredPostings",
         "description": "The first of some filtered postings, and how many there are in all."
       },
+      "FurtherLink": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "x-longest-taken": 300
+          },
+          "url": {
+            "type": "string",
+            "title": "Url",
+            "x-longest-taken": 2048
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "url"
+        ],
+        "title": "FurtherLink",
+        "description": "Another page about the job, beside its posting."
+      },
       "Gap": {
         "properties": {
           "asked": {
@@ -4476,6 +4711,211 @@
         ],
         "title": "Interview",
         "description": "The signed-in person's interview, as the screen shows it.\n\n``missing`` is what a start still needs, empty when nothing is. ``failure``\nis set only when the interview failed; ``question``, and the ``step`` an\nanswer to it names, only while it waits on one."
+      },
+      "JobNote": {
+        "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "x-longest-taken": 10000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "own_fit": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 5.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Own Fit",
+            "description": "How well the job fits them, on the scale of the score."
+          },
+          "still_weighing": {
+            "anyOf": [
+              {
+                "type": "string",
+                "x-longest-taken": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Still Weighing",
+            "description": "Why they are still weighing the job. Null when they are not."
+          },
+          "pay_to_ask": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 10000000.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pay To Ask",
+            "description": "What they mean to ask for: like all pay here, whole US dollars a year."
+          },
+          "pay_asked": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 10000000.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pay Asked",
+            "description": "What they asked for in the end."
+          },
+          "posted_pay_low": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 10000000.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Posted Pay Low",
+            "description": "What they know of the job's own pay."
+          },
+          "posted_pay_high": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 10000000.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Posted Pay High"
+          },
+          "office_days": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 5.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Office Days",
+            "description": "Days a week in the office."
+          },
+          "must_move": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Must Move",
+            "description": "Whether the job means moving house."
+          },
+          "agency": {
+            "anyOf": [
+              {
+                "type": "string",
+                "x-longest-taken": 300
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agency",
+            "description": "The recruiting agency that the job came through."
+          },
+          "technologies": {
+            "anyOf": [
+              {
+                "type": "string",
+                "x-longest-taken": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Technologies"
+          },
+          "workplace_rating": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WorkplaceRating"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "application_form": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ApplicationForm"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "further_links": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/FurtherLink"
+                },
+                "type": "array",
+                "maxItems": 100,
+                "x-most-taken": 10
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Further Links"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "note",
+          "own_fit",
+          "still_weighing",
+          "pay_to_ask",
+          "pay_asked",
+          "posted_pay_low",
+          "posted_pay_high",
+          "office_days",
+          "must_move",
+          "agency",
+          "technologies",
+          "workplace_rating",
+          "application_form",
+          "further_links"
+        ],
+        "title": "JobNote",
+        "description": "What a person keeps beside a job: each part null when they keep none."
       },
       "JobToAdd": {
         "properties": {
@@ -5622,6 +6062,23 @@
             "type": "boolean",
             "title": "Changed Since Rated",
             "description": "Whether the job board dates a change of this posting later than the rating, which was then made from what it said before. The change may be one that no reader would notice. Of a job that the person added, whether they have corrected its words since. Of the boards, Greenhouse alone gives such a date, so False says nothing of a job from another, nor of a posting listed after its rating, which was then made from another posting of the job."
+          },
+          "still_weighing": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Still Weighing",
+            "description": "Why the person is still weighing the job, in their words. Null when they are not."
+          },
+          "noted": {
+            "type": "boolean",
+            "title": "Noted",
+            "description": "Whether the person keeps a note beside this job."
           }
         },
         "type": "object",
@@ -5649,7 +6106,9 @@
           "quick_apply",
           "has_brief",
           "has_resume",
-          "changed_since_rated"
+          "changed_since_rated",
+          "still_weighing",
+          "noted"
         ],
         "title": "ListedLead",
         "description": "A lead as the list shows it, with what is true of it now and no kept lead says."
@@ -5699,6 +6158,37 @@
             "title": "Has Resume",
             "description": "Whether the person has a resume tailored for it, or one is being written."
           },
+          "own_fit": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 5.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Own Fit",
+            "description": "How well the person says the job fits them, as they say it now. The lead has what they said on the day of the mark."
+          },
+          "still_weighing": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Still Weighing",
+            "description": "Why the person is still weighing the job, in their words. Null when they are not."
+          },
+          "noted": {
+            "type": "boolean",
+            "title": "Noted",
+            "description": "Whether the person keeps a note beside this job."
+          },
           "lead": {
             "$ref": "#/components/schemas/Lead"
           },
@@ -5720,6 +6210,9 @@
           "still_open",
           "has_brief",
           "has_resume",
+          "own_fit",
+          "still_weighing",
+          "noted",
           "lead",
           "updates"
         ],
@@ -7463,6 +7956,65 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "WorkplaceRating": {
+        "properties": {
+          "score": {
+            "type": "number",
+            "maximum": 5.0,
+            "minimum": 0.0,
+            "title": "Score"
+          },
+          "given_by": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 100000000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Given By",
+            "description": "How many people rated it."
+          },
+          "whose": {
+            "anyOf": [
+              {
+                "type": "string",
+                "x-longest-taken": 300
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Whose",
+            "description": "The site that gives the rating."
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "x-longest-taken": 2048
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "score",
+          "given_by",
+          "whose",
+          "url"
+        ],
+        "title": "WorkplaceRating",
+        "description": "How the people who work there rate the company, as some site gives it."
       },
       "WrittenBrief": {
         "properties": {

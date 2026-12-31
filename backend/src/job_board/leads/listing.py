@@ -32,7 +32,7 @@ from decimal import Decimal
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
-from sqlalchemy import ColumnElement, Integer, Select, and_, cast, func, select
+from sqlalchemy import ColumnElement, Integer, Select, Subquery, and_, cast, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.job_search.places import FoundPlaces, found_for
@@ -43,6 +43,7 @@ from job_board.leads.weights import weights_of
 from job_board.models import Posting, PostingForm, Score
 from job_board.postings.duplicates import (
     leads_of,
+    notes_by_posting,
     rating_read,
     stars_of_job,
     theirs_to_act_on,
@@ -137,6 +138,11 @@ class ListedLead(Lead):
             "another posting of the job."
         )
     )
+    still_weighing: str | None = Field(
+        description="Why the person is still weighing the job, in their words. Null when they are "
+        "not."
+    )
+    noted: bool = Field(description="Whether the person keeps a note beside this job.")
 
 
 class Leads(BaseModel):
@@ -146,12 +152,13 @@ class Leads(BaseModel):
     total: int
 
 
-def _described(rank: ColumnElement[Decimal]) -> Select[*tuple[Any, ...]]:
+def _described(rank: ColumnElement[Decimal], notes: Subquery) -> Select[*tuple[Any, ...]]:
     """What a ``Lead`` is read from, of postings that the caller joins to their scores.
 
-    A posting that an outer join leaves without one is a lead with no rating.
+    A posting that an outer join leaves without one is a lead with no rating. ``notes`` is
+    the person's ``notes_by_posting``.
     """
-    return select(
+    said = select(
         Posting.id.label("posting_id"),
         Posting.title,
         Posting.company.label("company"),  # worked out, so it has no name of its own
@@ -162,6 +169,7 @@ def _described(rank: ColumnElement[Decimal]) -> Select[*tuple[Any, ...]]:
         Score.score,
         Score.reason,
         Score.scored_at,
+        notes.c.own_fit,
         Score.fit,
         Score.matches,
         Score.gaps,
@@ -171,6 +179,7 @@ def _described(rank: ColumnElement[Decimal]) -> Select[*tuple[Any, ...]]:
         WORKPLACE.label("workplace"),
         cast(func.round(rank), Integer).label("rank"),
     )
+    return said.select_from(Posting).outerjoin(notes, notes.c.posting_id == Posting.id)
 
 
 # Over ``postings`` joined to the forms read for them. Null when the form is unknown.
@@ -180,6 +189,11 @@ QUICK_APPLY = PostingForm.quick_apply
 def is_starred(person_id: int) -> ColumnElement[bool]:
     """An expression over ``postings``."""
     return stars_of_job(person_id, Posting.job_key).correlate(Posting).exists()
+
+
+def of_a_note(notes: Subquery) -> tuple[ColumnElement[Any], ColumnElement[bool]]:
+    """What a list says of a job's note beside the own fit, which a kept lead has too."""
+    return notes.c.still_weighing, notes.c.posting_id.is_not(None).label("noted")
 
 
 def _changed_since_rated() -> ColumnElement[bool]:
@@ -220,14 +234,16 @@ def leads_statement(
     # One statement for the page and the count, so the two always agree. No index orders it: the
     # sort runs over one person's scored rows, which the unique (person_id, posting_id) index finds.
     mine = leads_of(person_id)
+    notes = notes_by_posting(person_id)
     starred = is_starred(person_id)
     found = (
-        _described(rank)
+        _described(rank, notes)
         .add_columns(
             starred.label("starred"),
             QUICK_APPLY.label("quick_apply"),
             *has_each_writing(person_id),
             _changed_since_rated().label("changed_since_rated"),
+            *of_a_note(notes),
             func.count().over().label("total"),
             func.row_number().over(order_by=order(search.sort, starred, rank)).label("standing"),
         )
@@ -313,7 +329,7 @@ async def lead_now(session: AsyncSession, person_id: int, posting_id: int) -> Le
     )
     row = (
         await session.execute(
-            _described(rank)
+            _described(rank, notes_by_posting(person_id))
             .outerjoin(Score, Score.id == rating_read(Posting, person_id))
             .where(this_one)
         )

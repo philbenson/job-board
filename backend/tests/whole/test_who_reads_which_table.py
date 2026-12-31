@@ -30,6 +30,7 @@ OWNERS: Owners = {
     "CheckpointBlob": "interview",
     "CheckpointMigration": "interview",
     "CheckpointWrite": "interview",
+    "JobNotes": "job_notes",
     "LeadStar": "leads",
     "LeadWeightsRow": "leads",
     "FetchRun": "links",
@@ -65,9 +66,9 @@ READERS: Readers = {
     ),
     "model_runs": (["LeadQuestion", "LeadWriting"], "whether a run is over is told of both alike"),
     "postings": (
-        ["LeadMark", "LeadStar", "LeadWriting", "PastedLink", "Score"],
-        "it says which postings a score, a mark, a star or a writing covers, and for whom, and "
-        "takes what is on a person's own job away with it",
+        ["JobNotes", "LeadMark", "LeadStar", "LeadWriting", "PastedLink", "Score"],
+        "it says which postings a score, a mark, a star, a writing or a note covers, and for "
+        "whom, and takes what is on a person's own job away with it",
     ),
     "scoring": (
         ["ModelKey", "Person", "ProfileRow", "UnratedRequest"],

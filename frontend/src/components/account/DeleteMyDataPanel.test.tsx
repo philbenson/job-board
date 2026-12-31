@@ -60,7 +60,7 @@ describe('DeleteMyDataPanel', () => {
 
     const lists = screen.getAllByRole('list')
     expect(lists).toHaveLength(2)
-    for (const goes of [/profile/, /the text of your resume/, /your model key/, /used for/, /interview/, /stars/, /last question/, /briefs.*resumes tailored/, /links/, /any job you added yourself/, /weights/]) {
+    for (const goes of [/profile/, /the text of your resume/, /your model key/, /used for/, /interview/, /stars/, /every note you keep beside a job/, /last question/, /briefs.*resumes tailored/, /links/, /any job you added yourself/, /weights/]) {
       expect(lists[0]).toHaveTextContent(goes)
     }
     for (const stays of [

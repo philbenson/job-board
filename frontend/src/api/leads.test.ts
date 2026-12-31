@@ -29,6 +29,8 @@ const LEAD = {
   has_brief: true,
   has_resume: false,
   changed_since_rated: false,
+  still_weighing: 'The commute.',
+  noted: true,
 } satisfies ListedLead
 
 // A rating made before its details were asked for.
@@ -47,6 +49,8 @@ const OLD_LEAD = {
   has_brief: false,
   has_resume: true,
   changed_since_rated: false,
+  still_weighing: null,
+  noted: false,
 } satisfies ListedLead
 
 const LEADS = { leads: [LEAD, OLD_LEAD], total: 3 } satisfies LeadsBody
@@ -147,6 +151,8 @@ describe('readLeads', () => {
       'a lead that does not say whether its posting changed since',
       () => withLead({ changed_since_rated: undefined }),
     ],
+    ['a lead that does not say whether it has a note', () => withLead({ noted: undefined })],
+    ['a reason to weigh it that is not text', () => withLead({ still_weighing: 1 })],
     ['matches that are not a list', () => withLead({ matches: 'Go' })],
     ['a gap that is not text', () => withLead({ gaps: [7] })],
     ['a pay ask in words', () => withLead({ pay_ask: 'plenty' })],

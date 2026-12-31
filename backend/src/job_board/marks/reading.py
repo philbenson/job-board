@@ -8,9 +8,10 @@ from sqlalchemy import RowMapping, Select, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.leads.listed_writings import has_each_writing
-from job_board.leads.listing import Lead
+from job_board.leads.listing import Lead, of_a_note
 from job_board.marks.updates import Update, updates_on
 from job_board.models import LeadMark, Posting
+from job_board.postings.duplicates import notes_by_posting
 from job_board.table_codes import MarkKind
 
 
@@ -31,6 +32,17 @@ class Mark(BaseModel):
     has_resume: bool = Field(
         description="Whether the person has a resume tailored for it, or one is being written."
     )
+    own_fit: int | None = Field(
+        ge=1,
+        le=5,
+        description="How well the person says the job fits them, as they say it now. The lead has "
+        "what they said on the day of the mark.",
+    )
+    still_weighing: str | None = Field(
+        description="Why the person is still weighing the job, in their words. Null when they are "
+        "not."
+    )
+    noted: bool = Field(description="Whether the person keeps a note beside this job.")
     lead: Lead
     updates: list[Update] = Field(
         description="What has happened since they applied, latest first; none for a pass."
@@ -63,7 +75,17 @@ def _answer(mark: LeadMark, updates: list[Update], today: RowMapping) -> Mark:
 
 def _of_today(person_id: int) -> Select[*tuple[Any, ...]]:
     """What no kept lead says of a posting."""
-    return select(Posting.closed_at.is_(None).label("still_open"), *has_each_writing(person_id))
+    notes = notes_by_posting(person_id)
+    return (
+        select(
+            Posting.closed_at.is_(None).label("still_open"),
+            *has_each_writing(person_id),
+            notes.c.own_fit,
+            *of_a_note(notes),
+        )
+        .select_from(Posting)
+        .outerjoin(notes, notes.c.posting_id == Posting.id)
+    )
 
 
 async def as_marks_has_it(session: AsyncSession, mark: LeadMark) -> Mark | None:

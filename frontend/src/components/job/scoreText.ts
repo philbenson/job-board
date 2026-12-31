@@ -8,10 +8,14 @@ export function scoreFacts(score: number, fit: number | null): [string, string |
   ]
 }
 
+export function ownFitFact(ownFit: number | null): string | false {
+  return ownFit !== null && `Your fit ${ownFit} out of ${HIGHEST_SCORE}`
+}
+
 /** What is known of how well a job fits, from the service and from the person alike. */
 export function fitFacts(lead: Lead): (string | false)[] {
   return [
     ...(lead.score === null ? [] : scoreFacts(lead.score, lead.fit)),
-    lead.own_fit !== null && `Your fit ${lead.own_fit} out of ${HIGHEST_SCORE}`,
+    ownFitFact(lead.own_fit),
   ]
 }

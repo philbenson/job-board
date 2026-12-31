@@ -17,9 +17,10 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from table_rows import run
 
-from job_board.postings.own import MAX_ADDRESS_LENGTH, MAX_DESCRIPTION_LENGTH, MOST_JOBS
+from job_board.postings.own import MAX_DESCRIPTION_LENGTH, MOST_JOBS
 from job_board.postings.reading import text_to_write_from, whole_postings
 from job_board.table_codes import OWN
+from job_board.text.web_address import MAX_ADDRESS_LENGTH
 from job_board.web.recognized_refusals import NO_SUCH_LEAD
 
 A_JOB = {"title": "Harbour Engineer", "company": "Quillfeather"}

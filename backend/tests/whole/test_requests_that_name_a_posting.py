@@ -57,6 +57,7 @@ FILLED: Mapping[str, Callable[[Kept], Any]] = {
     "edits": lambda _: 0,
     "happened_on": lambda _: "2026-10-01",
     "losing": lambda _: 1,
+    "note": lambda _: "Ask about the tide.",
     "question": lambda _: "Is this one worth my evening?",
     "resume": lambda kept: kept.resume,
     "text": lambda _: "Mara Quill\nLed a team of eight.",
@@ -188,6 +189,8 @@ class Request:
             return first["const"]
         if "enum" in first:
             return first["enum"][0]
+        if {"type": "null"} in _options(schema):
+            return None
         if "properties" not in first:
             raise Unfilled(repr(name))
         needed = {*first.get("required", []), *FILLED, *NAMES_A_POSTING}
@@ -235,7 +238,9 @@ async def client(planted: Planted) -> AsyncIterator[httpx.AsyncClient]:
 
 
 def keeps_everything(planted: Planted, reader: Reader, posting: int) -> Kept:
-    """The person stars the posting, applies, writes an update, and has both documents written."""
+    """The person stars the posting, applies, writes an update and a note, and has both documents
+    written.
+    """
     lines = RESUME.splitlines()
     tailored = {
         "source": lines,
@@ -250,6 +255,12 @@ def keeps_everything(planted: Planted, reader: Reader, posting: int) -> Kept:
     run(
         planted.database_url,
         "INSERT INTO lead_stars (person_id, posting_id) VALUES (:person, :posting)",
+        person=reader.id,
+        posting=posting,
+    )
+    run(
+        planted.database_url,
+        "INSERT INTO job_notes (person_id, posting_id, note) VALUES (:person, :posting, 'Mine.')",
         person=reader.id,
         posting=posting,
     )
