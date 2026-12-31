@@ -1624,7 +1624,7 @@ export interface components {
             still_weighing: boolean;
             /**
              * Closed
-             * @description Whether to give, in place of the open leads, the jobs that have closed on every board that the person sees them from.
+             * @description Whether to give, in place of the open leads, the jobs that have closed on every board that the person sees them from, or that they added and then closed.
              * @default false
              */
             closed: boolean;
@@ -1878,7 +1878,7 @@ export interface components {
             rank: number;
             /**
              * Closed At
-             * @description When the service closed the posting: its board no longer listed it, its own end date had passed, or no pasted link named its board any more, and then the employer may still take applications. For a job that the person added, the day they gave. Null while it is open.
+             * @description When the service closed the posting: its board no longer listed it, its own end date had passed, or no pasted link named its board any more. In the last two cases the employer may still take applications. For a job that the person added, the day they gave. Null while it is open.
              */
             closed_at: string | null;
             /**

@@ -138,9 +138,9 @@ class ListedLead(Lead):
 
     closed_at: datetime | None = Field(
         description="When the service closed the posting: its board no longer listed it, its own "
-        "end date had passed, or no pasted link named its board any more, and then the employer "
-        "may still take applications. For a job that the person added, the day they gave. Null "
-        "while it is open."
+        "end date had passed, or no pasted link named its board any more. In the last two cases "
+        "the employer may still take applications. For a job that the person added, the day they "
+        "gave. Null while it is open."
     )
     starred: bool = Field(
         description="Whether the person starred this job, on any board. Starred leads come first."

@@ -65,7 +65,7 @@ describe('MarksPanel', () => {
     expect(asked).toEqual([`GET ?kind=${kind}&offset=0`])
   })
 
-  it('shows a job with its lead as it stood, when it was marked, why, and that it has closed', async () => {
+  it('shows a job with its lead as it stood, when it was marked, why, and that its posting has closed', async () => {
     const marked_at = '2026-11-07T12:00:00Z'
     service([
       markWith({
@@ -88,7 +88,7 @@ describe('MarksPanel', () => {
       new Date(marked_at),
     )
     expect(list).toHaveTextContent('Ottermere Example · Remote')
-    expect(list).toHaveTextContent(`Marked ${day} · The job has closed`)
+    expect(list).toHaveTextContent(`Marked ${day} · Its posting has closed here`)
     expect(list).toHaveTextContent('Your reason: Too junior.')
     expect(within(list).getByText('Overall 74 out of 100')).toBeInTheDocument()
     expect(within(list).getByText('Eight years of Go')).toBeInTheDocument()
@@ -113,7 +113,7 @@ describe('MarksPanel', () => {
     render(<MarksPanel kind="applied" />)
 
     const list = await screen.findByRole('list', { name: /^Jobs you applied to/ })
-    expect(list).toHaveTextContent('· The job has closed')
+    expect(list).toHaveTextContent('· Its posting has closed here')
   })
 
   it('says what the person thinks of a job now, beside what they thought when they marked it', async () => {

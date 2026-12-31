@@ -447,7 +447,7 @@ function MarkItem({
           whenMarked(mark),
           latest !== undefined && updateText(latest),
           ownFitFact(mark.own_fit),
-          !mark.still_open && 'The job has closed',
+          !mark.still_open && 'Its posting has closed here',
         ]}
       />
       {mark.reason !== null && <p>Your reason: {mark.reason}</p>}

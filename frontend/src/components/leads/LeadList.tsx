@@ -24,7 +24,7 @@ const WITH_A_NOTE =
 // Said once above the closed jobs, since the service does not say of a job which of these
 // closed it.
 const WHAT_CLOSED_MEANS =
-  'A job closes here when its board no longer lists it, when its posting’s own end date has passed, or when you close one that you added. It closes too once no pasted link names its board, if this service reads that board for no other reason. The employer may then still take applications.'
+  'A job closes here when its board no longer lists it, or when you close one that you added. It closes too when its posting’s own end date has passed, or once no pasted link names its board, if this service reads that board for no other reason. The employer may then still take applications.'
 
 const ORDERS: Record<LeadSort, { name: string; note: string }> = {
   best: {

@@ -73,7 +73,7 @@ class LeadFilters(BaseModel):
     closed: bool = Field(
         default=False,
         description="Whether to give, in place of the open leads, the jobs that have closed on "
-        "every board that the person sees them from.",
+        "every board that the person sees them from, or that they added and then closed.",
     )
     sort: Sort = "best"
 
