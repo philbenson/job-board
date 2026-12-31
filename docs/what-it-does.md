@@ -229,6 +229,7 @@ A person can keep a note beside any job that they may act on. Nobody else sees i
 
 - Each part of it may be left empty: what they wrote, how well the job fits them from 1 to 5, why they are still weighing it, what they mean to ask for and what they asked, the pay they know of, the days in the office, whether it means moving, the agency, the technologies, how its people rate the workplace, what the application form asks, and links to other pages.
 - The service takes a whole note in the place of the one before, and an empty one removes it. As it saves, the page reads the note again and puts into it only what was changed here. So what the person wrote meanwhile in another tab stays, unless both changed the same part. The rating of the workplace is one part, and so are all the links.
+- Before it empties the note, the page reads it again, and asks the person under what it says then. If the note cannot be read, the page says so and asks nothing.
 - The form shows what they wrote, their own fit and why they are still weighing the job. The rest is folded away under one line until some of it is filled.
 - While words typed in it are not saved, the job stays where it is on the page, even when its list no longer has it, as after it is closed, removed or marked in another tab. The page then says that the job is not in this list any more.
 - It covers the job, as a [star](#stars) does, so it stays when the lead shown is another board's copy, and when the job is marked. Where two copies of a job each had a note before they became one, the note of the copy shown is the one that is read and changed.
@@ -243,7 +244,7 @@ A person can also keep documents beside a job, which they wrote or were given el
 
 - Each has its kind, a title and its text. It may also have a few words on what it is and how it stands, such as a draft that was not sent, and the day it was written.
 - The text is pasted. The page takes no file.
-- A change keeps what was saved meanwhile in another tab, as the save of a note does, unless both changed the same field. Words that are not saved keep the job on the page, as those of a note do.
+- A change keeps what was saved meanwhile in another tab, as the save of a note does, unless both changed the same field. Words that are not saved keep the job on the page, as those of a note do. Before one is removed, the documents are read again, as a note is before it is emptied.
 - The service would keep two documents of the same words. So when no answer comes to a new one, the page looks for it among those beside the job, and looks again before it sends anything more. A document that the service takes in just after such a look, and before the next save arrives, is still kept twice, and one of the two can be removed.
 - The leads and the applications say only that there are some. They are read when the person opens them, and a button copies the text of one and nothing else.
 - The text is shown as it was written. Nothing in it is run, and no address in it is made a link.

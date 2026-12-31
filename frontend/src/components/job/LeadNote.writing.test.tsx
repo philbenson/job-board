@@ -510,8 +510,10 @@ describe('emptying a note', () => {
   const empty = `Empty your note ${ON_HARBOUR}`
   const yes = `Empty it: your note ${ON_HARBOUR}`
 
-  async function ask(put: Reply[]) {
-    const fetchMock = service({ get: [reply(200, FULL_NOTE)], put })
+  const QUESTION = 'Empty this note? All of it goes, and cannot be brought back.'
+
+  async function ask(put: Reply[], ...later: Reply[]) {
+    const fetchMock = service({ get: [reply(200, FULL_NOTE), ...later], put })
     mount(true)
     await press(`Show your note ${ON_HARBOUR}`)
     await user.click(await screen.findByRole('button', { name: empty }))
@@ -521,9 +523,7 @@ describe('emptying a note', () => {
   it('asks first, and sends nothing when the note is to stay', async () => {
     const fetchMock = await ask([])
 
-    expect(
-      screen.getByText('Empty this note? All of it goes, and cannot be brought back.'),
-    ).toBeVisible()
+    expect(await screen.findByText(QUESTION)).toBeVisible()
     const keep = screen.getByRole('button', { name: `Keep it: your note ${ON_HARBOUR}` })
     expect(keep).toHaveFocus()
     await user.click(keep)
@@ -532,9 +532,33 @@ describe('emptying a note', () => {
     expect(sent(fetchMock)).toEqual([])
   })
 
+  it('asks under what another tab wrote since the note was shown', async () => {
+    await ask([], kept({ note: 'Written in another tab.' }))
+
+    expect(await screen.findByText(QUESTION)).toBeVisible()
+    expect(screen.getByText('Written in another tab.')).toBeVisible()
+    expect(screen.queryByText(FULL_NOTE.note ?? '')).toBeNull()
+  })
+
+  it('asks nothing when the note cannot be read, and says so', async () => {
+    await ask([], lost)
+
+    expect(await screen.findByText('Could not load your note. Try again.')).toBeVisible()
+    expect(screen.queryByText(QUESTION)).toBeNull()
+    expect(screen.getByRole('button', { name: empty })).toHaveFocus()
+  })
+
+  it('asks nothing when another tab has emptied it', async () => {
+    await ask([], kept(), kept())
+
+    expect(await screen.findByText('You keep nothing beside this job any more.')).toBeVisible()
+    expect(screen.queryByText(QUESTION)).toBeNull()
+    expect(screen.getByRole('button', { name: `Close your note ${ON_HARBOUR}` })).toHaveFocus()
+  })
+
   it('empties every part of it', async () => {
     const fetchMock = await ask([kept()])
-    await press(yes)
+    await user.click(await screen.findByRole('button', { name: yes }))
 
     expect(await screen.findByText('You keep nothing beside this job any more.')).toBeVisible()
     expect(sent(fetchMock)).toEqual([jobNoteWith()])
@@ -547,7 +571,7 @@ describe('emptying a note', () => {
 
   it('says beside the question what went wrong, and that it can be asked again', async () => {
     await ask([lost])
-    await press(yes)
+    await user.click(await screen.findByRole('button', { name: yes }))
 
     expect(
       await screen.findByText(

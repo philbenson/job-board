@@ -50,7 +50,7 @@ type Doing = { what: 'add' } | { what: 'change' | 'remove'; id: number }
  * added, changed and removed here. `listed` is the row of the list that says whether there are
  * any.
  *
- * They are read as a form opens. A change is read for once more as it is saved, and only the
+ * They are read as a form opens, and before one is removed. A change is read for once more as it is saved, and only the
  * fields that were changed here are then sent as typed, since the service takes a whole
  * document in the place of the one it has.
  *
@@ -98,8 +98,8 @@ export function LeadDocuments({
     )
   }
 
-  /** Opens a form, filled from what is kept now. */
-  const write = async (next: Doing): Promise<void> => {
+  /** Opens a form, or asks before one is removed, over what is kept now. */
+  const begin = async (next: Doing): Promise<void> => {
     const now = await beside.read()
     if (now === null) {
       return
@@ -117,6 +117,7 @@ export function LeadDocuments({
       () => {
         setDoing(next)
       },
+      // A question takes focus by itself.
       () => area.current?.querySelector<HTMLElement>('form select'),
     )
   }
@@ -259,7 +260,7 @@ export function LeadDocuments({
           } else if (listed.keeps_documents) {
             void beside.read()
           } else {
-            void write({ what: 'add' })
+            void begin({ what: 'add' })
           }
         }}
       >
@@ -283,7 +284,7 @@ export function LeadDocuments({
                   aria-label={`Add a document ${onJob}`}
                   onClick={() => {
                     if (!held) {
-                      void write({ what: 'add' })
+                      void begin({ what: 'add' })
                     }
                   }}
                 >
@@ -313,11 +314,7 @@ export function LeadDocuments({
                 onDo={
                   doing === null
                     ? (what) => {
-                        if (what === 'change') {
-                          void write({ what, id: one.id })
-                        } else {
-                          setDoing({ what, id: one.id })
-                        }
+                        void begin({ what, id: one.id })
                       }
                     : null
                 }

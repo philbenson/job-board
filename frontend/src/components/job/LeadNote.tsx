@@ -60,16 +60,21 @@ export function LeadNote({
   const about = `your note on ${spokenPosting(lead)}`
   const held = beside.open !== null && beside.open.doing !== ''
 
-  const write = async (): Promise<void> => {
-    if ((await beside.read()) !== null) {
-      changeThenFocus(
-        area.current,
-        () => {
-          setDoing('write')
-        },
-        () => area.current?.querySelector<HTMLElement>('form textarea'),
-      )
+  /** Opens the form, or asks before the note is emptied, over what is kept now. */
+  const begin = async (next: 'write' | 'empty'): Promise<void> => {
+    const now = await beside.read()
+    if (now === null) {
+      return
     }
+    const emptied = next === 'empty' && now.kept === null
+    changeThenFocus(
+      area.current,
+      () => {
+        setDoing(emptied ? null : next)
+      },
+      // A question takes focus by itself.
+      () => (emptied ? button.current : area.current?.querySelector<HTMLElement>('form textarea')),
+    )
   }
 
   const backTo = (place: () => HTMLElement | null | undefined, change: () => void): void => {
@@ -91,7 +96,7 @@ export function LeadNote({
     } else if (listed.noted) {
       void beside.read()
     } else {
-      void write()
+      void begin('write')
     }
   }
 
@@ -167,7 +172,7 @@ export function LeadNote({
         aria-label={`${kept === null ? 'Write' : 'Change'} ${about}`}
         onClick={() => {
           if (!held) {
-            void write()
+            void begin('write')
           }
         }}
       >
@@ -183,7 +188,7 @@ export function LeadNote({
             aria-label={`Empty ${about}`}
             onClick={() => {
               if (!held) {
-                setDoing('empty')
+                void begin('empty')
               }
             }}
           >

@@ -682,7 +682,7 @@ describe('removing a document', () => {
     const fetchMock = service({ GET: [kept(RESUME)] })
     await show()
     await press(`Remove ${TITLE}`)
-    expect(screen.getByText(QUESTION)).toBeVisible()
+    expect(await screen.findByText(QUESTION)).toBeVisible()
     expect(button(`Keep it: ${TITLE}`)).toHaveFocus()
 
     await press(`Keep it: ${TITLE}`)
@@ -691,11 +691,33 @@ describe('removing a document', () => {
     expect(sent(fetchMock)).toEqual([])
   })
 
+  it('asks under what another tab wrote since the documents were shown', async () => {
+    service({ GET: [kept(RESUME), kept({ ...RESUME, about: 'Sent on Monday.' })] })
+    await show()
+    await press(`Remove ${TITLE}`)
+
+    expect(await screen.findByText(QUESTION)).toBeVisible()
+    expect(screen.getByText('Sent on Monday.')).toBeVisible()
+  })
+
+  it.each<[string, Reply, string]>([
+    ['they cannot be read', lost, 'Could not load your documents. Try again.'],
+    ['it is gone', kept(documentWith()), 'That document is not there any more.'],
+  ])('asks nothing when %s, and says so', async (_when, read, says) => {
+    service({ GET: [kept(RESUME, documentWith()), read] })
+    await show()
+    await press(`Remove ${TITLE}`)
+
+    expect(await screen.findByText(says)).toBeVisible()
+    expect(screen.queryByText(QUESTION)).toBeNull()
+    expect(document.body).not.toHaveFocus()
+  })
+
   it('removes one and leaves the others', async () => {
     const fetchMock = service({ GET: [kept(RESUME, documentWith())], DELETE: [removed] })
     await show()
     await press(`Remove ${TITLE}`)
-    await press(`Remove it: ${TITLE}`)
+    await user.click(await screen.findByRole('button', { name: `Remove it: ${TITLE}` }))
 
     await waitFor(() => {
       expect(titles()).toEqual(['Letter to the harbour crew'])
@@ -712,7 +734,7 @@ describe('removing a document', () => {
     service({ GET: [kept(RESUME)], DELETE: [removed] })
     await show()
     await press(`Remove ${TITLE}`)
-    await press(`Remove it: ${TITLE}`)
+    await user.click(await screen.findByRole('button', { name: `Remove it: ${TITLE}` }))
 
     expect(await screen.findByText('You keep no document beside this job any more.')).toBeVisible()
     expect(button(`Add a document ${ON_HARBOUR}`)).toBeVisible()
@@ -726,7 +748,7 @@ describe('removing a document', () => {
     service({ GET: [kept(RESUME)], DELETE: [lost] })
     await show()
     await press(`Remove ${TITLE}`)
-    await press(`Remove it: ${TITLE}`)
+    await user.click(await screen.findByRole('button', { name: `Remove it: ${TITLE}` }))
 
     expect(
       await screen.findByText(
