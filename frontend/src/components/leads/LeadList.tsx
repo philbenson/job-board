@@ -68,6 +68,7 @@ export function LeadList({
     some.map((lead) => (
       <li key={lead.posting_id}>
         <LeadName lead={lead} level={level} />
+        {isOwnJob(lead) && <p>You added this job.</p>}
         {isGone(lead.posting_id) && <NoLongerListed />}
         <LeadRating lead={lead} />
         {lead.changed_since_rated && <p>{isOwnJob(lead) ? CHANGED_BY_THEM : CHANGED_SINCE}</p>}

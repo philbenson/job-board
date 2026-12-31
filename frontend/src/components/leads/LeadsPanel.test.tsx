@@ -242,6 +242,35 @@ describe('LeadsPanel', () => {
     expect(within(other).queryByRole('button', { name: /your (note|documents)/ })).toBeNull()
   })
 
+  it('says at each job that the person added that they did, rated or not, open or closed, in either list', async () => {
+    const own = { ...PLATFORM_LEAD, source: 'own', url: '' }
+    const shown = [
+      STAFF_ENGINEER,
+      own,
+      { ...own, ...NO_RATING, posting_id: 9, title: 'Harbour Engineer' },
+      { ...own, posting_id: 10, title: 'Lamp Engineer', closed_at: '2026-12-18T12:00:00Z' },
+    ]
+    service(
+      () => leads(...shown),
+      () => leads(...shown),
+    )
+    const user = userEvent.setup()
+    render(<LeadsPanel />)
+    const theirs = () =>
+      screen
+        .getAllByText('You added this job.')
+        .map((line) => within(line.closest('li')!).getByRole('heading').textContent)
+    const added = ['Platform Lead', 'Harbour Engineer', 'Lamp Engineer']
+    await shownLeads()
+    expect(theirs()).toEqual(added)
+
+    await user.click(screen.getByRole('checkbox', { name: 'Keep each company’s leads together' }))
+    await user.click(screen.getByRole('button', { name: 'Find leads' }))
+
+    await screen.findByRole('list', { name: 'Your leads by company, best first' })
+    expect(theirs()).toEqual(added)
+  })
+
   it('says of a job that the person added that they changed it, since no board did', async () => {
     service(() => leads({ ...PLATFORM_LEAD, source: 'own', url: '', changed_since_rated: true }))
 
