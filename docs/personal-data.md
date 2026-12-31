@@ -64,7 +64,7 @@ The libraries that send these requests read settings of their own from the envir
 
 ## What is never kept or logged
 
-- **An address that a person gives.** The service never opens one, never logs one, and never shows one to anybody else. The address of a pasted link is not stored or repeated either: the service reads it for the job it names, and drops it. Two may be stored, for the person alone: the address of a job that they added, and one that they put in their note on a job.
+- **An address that a person gives.** The service never opens one, never logs one, and never shows one to anybody else. The address of a pasted link is not stored or repeated either: the service reads it for the job it names, and drops it. Two may be stored, for the person alone: the address of a job that they added, and one that they put in their note on a job. A mark and an answer keep no copy of the job's, so it is gone once they take it away.
 - **What a person searches their leads for.** It goes in the body of the request, since servers on the way may log a request's address, and seldom its body.
 - **What follows the question mark in an address.** The service's access log writes the path alone. With a development instance of Clerk, a sign-in that left the page, as one with Google does, comes back with a credential in that part, as [Clerk's page on its instances](https://clerk.com/docs/guides/development/managing-environments) says (read on December 25, 2026).
 - **A key in the clear.** The service never shows a saved key again, only its last four characters.

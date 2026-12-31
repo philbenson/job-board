@@ -174,7 +174,7 @@ A star counts for the job, so it stays when the lead shown is another board's co
 A person says that they applied to a lead, or passes on it, with or without a reason.
 
 - The job leaves their leads at once and is not scored for them again, on that board or on another that writes its company, title and place alike. A second opening written exactly alike leaves with it, and a copy that one board [rewords later](#scoring) comes back.
-- What they marked is kept with its lead as it stood, so the list still reads well when the posting closes. It never picks up a later correction to the posting.
+- What they marked is kept with its lead as it stood, so the list still reads well when the posting closes. It never picks up a later correction to the posting, but for the web address of a job that they added.
 - Undoing a mark makes a job that is still open a lead again. The page says which mark it showed. If another has replaced that one since, as from another tab, the service undoes nothing, and the page shows the mark there is now.
 
 A reason for passing changes no score. The interviewer reads it, at the start of an interview.

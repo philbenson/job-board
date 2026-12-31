@@ -8,6 +8,7 @@ from typing import Any
 
 import httpx
 import pytest
+import table_rows
 from marked_leads import KEPT_LEAD, mark, marks, undo
 from planted_leads import LATER, START, Planted, Reader, client_for
 from sqlalchemy import make_url, text
@@ -101,7 +102,8 @@ async def test_the_lead_is_kept_as_it_stood_after_its_posting_changes_and_closes
 
     async with client_for(planted.database_url) as client:
         made = (await mark(client, reader, posting, APPLIED)).json()
-        planted.change(posting, title="Another Title", closed_at=LATER)
+        elsewhere = "https://boards.example.com/jobs/2"
+        planted.change(posting, title="Another Title", url=elsewhere, closed_at=LATER)
         [kept] = (await marks(client, reader, "applied"))["marks"]
 
     assert kept["lead"]["title"] == "Harbour Engineer"
@@ -214,6 +216,32 @@ async def test_a_job_the_person_added_is_kept_with_its_mark_though_it_has_no_rat
     assert kept == made.json()
     said = {name: kept["lead"][name] for name in ("title", "score", "reason", "scored_at")}
     assert said == {"title": "Staff Engineer", "score": None, "reason": None, "scored_at": None}
+
+
+@pytest.mark.parametrize("today", [None, "https://jobs.example.com/right"], ids=["none", "another"])
+async def test_a_mark_has_the_address_that_a_job_of_the_persons_own_has_today(
+    planted: Planted, today: str | None
+) -> None:
+    reader = planted.person()
+    first = "https://jobs.example.com/1?sent-to=somebody"
+    own = planted.posting(owner=reader, url=first)
+
+    async with client_for(planted.database_url) as client:
+        made = (await mark(client, reader, own, APPLIED)).json()
+        corrected = await client.patch(
+            f"/own-jobs/{own}", json={"url": today}, headers=reader.headers
+        )
+        assert corrected.status_code == 200
+        [listed] = (await marks(client, reader, "applied"))["marks"]
+
+    assert made["lead"]["url"] == first
+    assert listed == {**made, "lead": {**made["lead"], "url": today or ""}}
+    [kept] = table_rows.run(
+        planted.database_url,
+        "SELECT lead ->> 'url' FROM lead_marks WHERE posting_id = :own",
+        own=own,
+    )
+    assert kept == ("",)
 
 
 async def test_the_place_and_the_company_of_a_job_that_is_not_theirs_are_not_even_read(
