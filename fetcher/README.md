@@ -6,7 +6,7 @@ For each board it is given, it asks that source's public API once for every post
 
 - a posting it has not seen before is added;
 - a posting it has seen is brought up to date, and marked as seen;
-- a posting that the board no longer lists is closed, and reopened if it comes back. [Jobicy's feed](#jobicys-feed) lists only its newest jobs, so the fetcher asks Jobicy about a job missing from it before it closes the posting.
+- a posting that the board no longer lists is closed, and reopened if it comes back. [Jobicy's feed](#jobicys-feed) lists only its newest jobs, so a posting missing from it is closed only when its expiry has passed, or when Jobicy, asked about it, says that it is closed or keeps answering that it does not know it.
 
 A board is stored whole or not at all: if the request fails, the answer is not a list of postings in the source's own form, or any one posting fails a check, nothing on that board changes. Every attempt, successful or not, is recorded in the `fetch_runs` table with what it counted, or a short code saying what failed.
 
@@ -105,7 +105,7 @@ In the web app a person can paste the address of a job. The backend keeps which 
 
 **A board dropped from the settings** is not closed for that, since it may be a mistake. It keeps its postings, and its row in `settings_boards` until a live link names it.
 
-The fetcher keeps no record of when the settings named a board. So when the last link to a board has gone, it looks in `fetch_runs` at the earlier readings of that board, to tell whether the settings named it too. A reading that did not fail, and started more than a day after the last link went, means that they did. The board then stays open, however long ago its links went. This gets one case wrong: a board that the settings lose before there is such a reading, as within a day of its last link's going, has its postings closed. When that link went with a person's data, the day counts from the midnight, in UTC, that followed, the only time the backend keeps, so it is between one day and two. Putting the board's name back opens its postings again at the next run, with their ratings kept.
+The fetcher keeps no record of when the settings named a board. So when the last link to a board has gone, it looks in `fetch_runs` for a reading of that board made since, to tell whether the settings named it too. A reading that did not fail, and started more than a day after the last link went, means that they did. The board then stays open, however long ago its links went. This gets one case wrong: a board that the settings lose before there is such a reading, as within a day of its last link's going, has its postings closed. When that link went with a person's data, the day counts from the midnight, in UTC, that followed, the only time the backend keeps, so it is between one day and two. Putting the board's name back opens its postings again at the next run, with their ratings kept.
 
 **What fails the run.** A linked board that fails, or that another run holds, does not: it is recorded, and logged as a warning. Anyone can paste a link to a board that will never answer, and whoever runs the fetcher cannot take that link away. A line of the log counts the linked boards read, failed and skipped. These do fail the run:
 
@@ -123,7 +123,7 @@ A form is stored as two counts in `posting_forms`, one row a posting, and no que
 - **Written answers**: the required questions that a person has to write the answer to, in a box or in a file. One that also takes a choice does not count, and neither does one that asks for a name, a contact detail, an address, a link, a resume or a cover letter.
 - **Long answers**: those of them that have a box of several lines, or that take a file, such as a writing sample or a case study.
 
-The counts err high. The fetcher has a list of the English words that ask for a contact detail, a link, a resume or a cover letter. It passes over a question as one of these only when every word of it is in the list, so one in another language counts as a written answer. Two things can still make a count too low:
+The counts err high. The fetcher has a list of the English words that questions for a contact detail, a link, a resume or a cover letter are made of, small ones such as `your` among them. It passes over a question as one of these only when every word of it is in the list, so one in another language counts as a written answer. Two things can still make a count too low:
 
 - a question made of words of that list alone that asks for writing all the same;
 - an employer that takes applications on its own site, and asks for more there than its board's form does, which nothing here can see.

@@ -1,6 +1,6 @@
 # job-board
 
-The commands and the rules for working in this repository. Each part has a page with the details: [backend](backend/README.md), [frontend](frontend/README.md), [fetcher](fetcher/README.md), [infra](infra/README.md), [tools](tools/README.md). [How the parts fit together](docs/architecture.md) comes first if the project is new to you, and [the glossary](docs/glossary.md) explains its own words. [Changing the code](docs/changing-the-code.md) has the rules of each package, and every place to touch when you add something.
+The commands and the rules for working in this repository. Each part has a page with the details: [backend](backend/README.md), [frontend](frontend/README.md), [fetcher](fetcher/README.md), [infra](infra/README.md), [tools](tools/README.md). [How the parts fit together](docs/architecture.md) comes first if the project is new to you, and [the glossary](docs/glossary.md) explains the words that mean something of their own here. [Changing the code](docs/changing-the-code.md) has the rules of each package, and every place to touch when you add something.
 
 ## Never
 
@@ -11,7 +11,7 @@ The commands and the rules for working in this repository. Each part has a page 
 - Give a model what a posting says, for a person's question about their leads, other than through `found_block`, or `job_block` for the job they ask about, in `questions/prompt.py`. They set the words apart as data: a posting may hold instructions meant for the model.
 - Open an address that a person gave, log it, or show it to anybody else.
 - Store the address of a pasted link, or answer it back: only the source, the board and the job that it names are kept.
-- Store any other address that a person gave, except in the row of a job that they added and in their note on a job. Never copy it from there into a mark, the answer to a question about leads, a brief or a tailored resume. Words of theirs that are kept may hold an address: never take it out to store it apart.
+- Store any other address that a person gave, except in the row of a job that they added and in their note on a job. Never copy it from there into a mark, the answer to a question about leads, or anything that a model writes about a job, such as a brief or a tailored resume. Words of theirs that are kept may hold an address: never take it out to store it apart.
 - Give any model the address of a job of their own, or one from a note; or give the model that answers a question an address from a reason for passing or an update. `questions/given_note.py` says which addresses it can tell in their words.
 - Create or alter a table from the fetcher: a schema change is a backend Alembic revision.
 - Put a secret in Terraform, or let a file there create or read a Systems Manager parameter. The lists of the boards that the fetcher reads do pass through Terraform: they open nothing, and are GitHub secrets only to stay out of the public log.

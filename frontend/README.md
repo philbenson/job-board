@@ -32,7 +32,7 @@ Open the dev server at `http://localhost:5173`: the backend accepts session toke
 
 ## Where a component goes
 
-The web app is one page of panels, such as the leads and the resume. The code of a panel is in a folder of `src/components/`, named like its client in `src/api/`, which asks the service for it, since the two are read together. A panel about another one's subject stands in that one's folder: how the leads are ranked is in `leads`, and what the key was used for in `modelKey`. The brief and the tailored resume are in `writings`, since both the leads and the jobs applied to show them. `account` puts the panels on the page, and holds what stands around them, and what is about the account itself, such as deleting the person's data.
+The web app is one page of panels, such as the leads and the resume. The code of a panel is in a folder of `src/components/`, named like its client in `src/api/`, the module that asks the service for what the panel shows, since the two are read together. A panel about another one's subject stands in that one's folder: how the leads are ranked is in `leads`, and what the key was used for in `modelKey`. The brief and the tailored resume are in `writings`, since both the leads and the jobs applied to show them. `account` puts the panels on the page, and holds what stands around them, and what is about the account itself, such as deleting the person's data.
 
 What several folders use is in four shared ones, and each of these imports only those before it:
 
@@ -41,7 +41,7 @@ What several folders use is in four shared ones, and each of these imports only 
 3. `panel`: a panel's heading, its list, its place on the page, what shows when it breaks, and when it asks the service again
 4. `job`: one job, as every list shows and changes it
 
-A panel's folder imports any of the four, and another panel's only where `PANELS` in `src/components/folders.test.ts` ties the two. Such a tie goes to a folder above it in `PANELS`, so no two rest on each other, and you can change a panel knowing only the few folders that it rests on. A new panel's folder is added there too, with an empty list. `account` alone imports them all, and `src/App.tsx` imports `account` and the shared ones. A test may import anything, and stands in the folder of what it tests.
+A panel's folder imports any of the four, and another panel's only where `PANELS` in `src/components/folders.test.ts` ties the two. The folder imported from stands above the other in `PANELS`, so no two rest on each other, and you can change a panel knowing only the few folders that it rests on. A new panel's folder is added there too, with an empty list. `account` alone imports them all, and `src/App.tsx` imports `account` and the shared ones. A test may import anything, and stands in the folder of what it tests.
 
 `folders.test.ts` holds this rule. When it fails, its message says what is wrong and what to do. Move the code before you think of adding a tie to `PANELS`.
 
@@ -61,7 +61,7 @@ It does not ask about two things typed in a list: a reason for passing on a lead
 
 While words typed in a list are not saved, their job stays on the page as the list is read again: [Notes on jobs](../docs/what-it-does.md#notes-on-jobs) says what a person sees. That holds for those two, for a correction of a job that the person added, and for a note or a document beside a job. `rows` and `isGone` of `src/components/panel/useListPages.ts` do it. When other jobs have moved the job further down, the page reads on to it. When the list no longer has it, it keeps its place and is not counted. If the job itself was removed, as one that a person added can be, the save is refused, and the words are there to copy. A job whose note or documents only stand open is looked for too, and goes when the list no longer has it.
 
-While words in a note or a document are not saved, the page refuses to mark that job, to undo its mark or to search the leads. The code is in `src/components/job/useWritingBeside.ts`, and the rule in [Notes on jobs](../docs/what-it-does.md#notes-on-jobs). A search is not refused for a typed reason for passing, which goes when the search does not show its job.
+What the page refuses while words in a note or a document are not saved is said in [Notes on jobs](../docs/what-it-does.md#notes-on-jobs), and the code is in `src/components/job/useWritingBeside.ts`. A search is not refused for a typed reason for passing, which goes when the search does not show its job.
 
 ## The steps for getting a key
 
@@ -71,9 +71,9 @@ Nothing in the web app's code holds the price of a model. The names, the address
 
 ## Asking the service
 
-Every request goes through `request` in `src/api/request.ts`, whose comment shows how to write a new client. It adds the sign-in, stops waiting at a limit, and tells apart six ways to have no answer: the service refused, with a sentence that says why; the sign-in has ended; a read came back in a form that the open web page cannot read; a change was never sent, or a read got no answer; a change was sent and may have been made; and the page itself gave the request up.
+Every request goes through `request` in `src/api/request.ts`, whose comment shows how to write a new client. It adds the sign-in, stops waiting at a limit, and tells apart six ways to have no answer: the service refused, with a sentence that says why; the sign-in has ended; a read succeeded, but in a form that the open web page cannot read; a change was never sent, or a read got no other answer that the page understands; a change was sent, got no answer that the page understands, and may have been made; and the page itself gave the request up.
 
-A page that stays open while the service is deployed can be older than the service. An answer it cannot read then stays so until the page is loaded again, and the panel says that. A panel that by itself reads the interview, a question, a brief, a tailored resume or the key again stops at such an answer, and at a sign-in that has ended, until the page comes back into view.
+A page that stays open while the service is deployed can be older than the service. An answer it cannot read then stays so until the page is loaded again, and the panel says that. A panel that by itself reads the interview, a question, what a model writes about a job or the key again stops at such an answer, and at a sign-in that has ended, until the page comes back into view.
 
 After a change that may have been made, a panel reads once how things stand, and takes that reading as the answer. A change that lands after it shows at the next reading. Where the service can still be at work for many seconds, checking a key or taking in a resume, the panel says "not yet" of a change that the reading does not hold. It says that it cannot tell when the reading fails or does not settle it, as when an added job is not in the list. An answer in the interview counts as sent only once the conversation holds it. The save of a note, and the change or the removal of a document, read nothing after them, and say that they are safe to send twice. A new document is not, so the page looks for it, and once more before it sends it again (`src/components/job/addOnce.ts`). The deletion of a person's data has nothing to read, since a request would make their row anew: from the first try without an answer, the panel says that the data may be gone.
 

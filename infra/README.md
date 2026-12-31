@@ -45,9 +45,9 @@ There are two Terraform folders, because the deployment needs some things to exi
 | A deploy role | What the workflow becomes inside AWS. GitHub signs a token for each run and AWS checks it, so there is no AWS key to store or leak. Only this repository, on `main`, in the `aws` environment, is trusted. |
 | A limit on roles | The most that any role the workflow creates can do, whatever the workflow asks for. |
 
-**`app/`** is applied by the workflow: the three functions, their two schedules, the queue and its dead-letter queue, seven alarms, the functions' logs (kept for 30 days), and one role for each function and schedule. Each role can do only its own work, and only the scoring function can read the key that opens people's [model keys](../docs/what-it-does.md#the-model-key), which are their own API keys, kept encrypted.
+**`app/`** is applied by the workflow: the three functions, their two schedules, the queue and its dead-letter queue, seven alarms, the functions' logs (kept for 30 days), and one role for each function and schedule. Each role can do only its own work, and only the scoring function can read the key that opens people's [model keys](../docs/what-it-does.md#the-model-key).
 
-**Nothing in either folder holds a secret.** The two secrets are stored in AWS by you, with a command each. Terraform knows their names and never their values. The lists of boards to read open nothing. They are secrets on GitHub only so that [the public workflow log does not show which companies you follow](#5-github), and they do reach Terraform.
+**Nothing in either folder holds a secret.** The two secrets are stored in AWS by you, with a command each. Terraform knows their names and never their values. The lists of boards to read do reach Terraform. They open nothing, and [are secrets on GitHub for another reason](#5-github).
 
 **No failed schedule is retried.** The next start is the retry. Scoring is tried three times by its queue, and then set aside.
 
@@ -580,7 +580,7 @@ tflint --init
 tflint --recursive --config "$PWD/.tflint.hcl"
 ```
 
-The last two need [tflint](https://github.com/terraform-linters/tflint); the workflow runs version 0.66.0.
+The last two need [tflint](https://github.com/terraform-linters/tflint); the workflow that checks these files runs version 0.66.0.
 
 The stand-in accepts anything that is well formed. It cannot tell that AWS would refuse a permission, a quota or an image, so the first deployment of a change is what proves it.
 
