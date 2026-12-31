@@ -65,7 +65,8 @@ function Kept({ kept }: { kept: JobNote | null }) {
       />
       <p>
         When you ask a question about your leads, the company whose model key you use can be sent
-        this note, without its web addresses. Nothing else sends it to a model.
+        this note. The web addresses in it that begin with https:// or www. are left out. The note
+        is sent to a model for nothing else.
       </p>
     </>
   )

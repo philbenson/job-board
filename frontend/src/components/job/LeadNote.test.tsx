@@ -82,7 +82,7 @@ describe('LeadNote', () => {
 
   it('says when a note goes to a model and whose, and says it of nothing that is not kept', async () => {
     const sent =
-      'When you ask a question about your leads, the company whose model key you use can be sent this note, without its web addresses. Nothing else sends it to a model.'
+      'When you ask a question about your leads, the company whose model key you use can be sent this note. The web addresses in it that begin with https:// or www. are left out. The note is sent to a model for nothing else.'
     await open(jobNoteWith({ note: 'Met the crew.' }))
     expect(screen.getByText(sent)).toBeVisible()
 

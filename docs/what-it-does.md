@@ -231,7 +231,7 @@ A person can keep a note beside any job that they may act on. Nobody else sees i
 - A note is written whole. The last one to be saved replaces the one before, and an empty one removes it.
 - It covers the job, as a [star](#stars) does, so it stays when the lead shown is another board's copy, and when the job is marked. Where two copies of a job each had a note before they became one, the note of the copy shown is the one that is read and changed.
 - The leads and the applications show the person's own fit and why they are still weighing the job. The rest is read when they open the note.
-- An address in it is a link for the person alone. The service never opens it, and gives it to no model.
+- The addresses in it are for the person alone, and the service never opens one. When a model reads the note, the web addresses that begin with `https://` or `www.` are left out.
 
 What a person writes here changes no score. Their own fit, the pay and the days in the office can move a job [in the order of the leads](#the-leads-and-their-order).
 

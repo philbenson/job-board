@@ -53,11 +53,13 @@ Each request goes to the company whose key the person saved, Anthropic, OpenAI o
 | Trying a key | the key, and the name of the model it is to be used with |
 | The interview | the resume's checked text, the profile, their answers, and the title, company and reason of up to twenty of the latest jobs they passed on with a reason |
 | Scoring | the profile, and each posting it rates; of a job that the person added, its text and what they said of it, but for its address and its days |
-| A question about leads | the question, and whatever the model looks up to answer it: their leads, the postings, their notes beside jobs without the web addresses, their profile, and the jobs they marked, with their reasons, and their updates with what they noted on each |
+| A question about leads | the question, and whatever the model looks up to answer it: their leads, the postings, their notes beside jobs, without the web addresses that begin with `https://` or `www.`, their profile, and the jobs they marked, with their reasons, and their updates with what they noted on each |
 | A brief | the posting, the profile, and the resume's checked text |
 | A tailored resume | the posting and the resume's checked text |
 
-**A note beside a job is sent for one purpose: to answer a question about leads.** The company whose key the person uses is sent the whole note on each job that the model reads in full. For a job in a list, it is sent the person's own fit and why they are still weighing it. Web addresses are left out: a link goes by its name alone, and an address in the words is taken out if it begins with something like `https://` or `www.`. One written without that stays. No other request holds anything of a note.
+**A note beside a job is sent for one purpose: to answer a question about leads.** The company whose key the person uses is sent the whole note on each job that the model reads in full. For a job in a list, it is sent the person's own fit and why they are still weighing it. The web addresses that begin with `https://` or `www.` are left out, and a link goes by its name alone. An address written with neither, such as `example.com/jobs`, stays. So does the rest of an address from its first letter that is not a plain English one, which a browser copies as `%` and digits instead. No other request holds anything of a note.
+
+**An address anywhere else in a person's own words is sent as they wrote it**: in a question, in a reason for passing on a job, in an update, or in the text of a job that they added.
 
 **A document beside a job is never sent to a model.**
 
