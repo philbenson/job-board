@@ -46,7 +46,7 @@ HOLD_A_JOB_BACK: tuple[type[LeadMark | LeadStar | LeadWriting], ...] = (
     LeadWriting,
 )
 # The columns that a model is sent when it rates a job.
-_WHAT_A_RATING_READS = frozenset(
+WHAT_A_RATING_READS = frozenset(
     {"title", "company_name", "location", "workplace", "pay_summary", "content_html"}
 )
 
@@ -178,7 +178,7 @@ async def correct(
         return None
     now = datetime.now(UTC)
     kept = _as_kept(correction, now)
-    if any(getattr(job, name) != kept[name] for name in kept.keys() & _WHAT_A_RATING_READS):
+    if any(getattr(job, name) != kept[name] for name in kept.keys() & WHAT_A_RATING_READS):
         kept["source_updated_at"] = now  # so that the list says the rating is of other words
     async with session.begin_nested():
         for name, value in kept.items():

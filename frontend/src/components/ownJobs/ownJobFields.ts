@@ -35,7 +35,7 @@ export const NOTHING_TYPED: TypedJob = {
   found_on: '',
 }
 
-/** The fields that a rating reads: `_WHAT_A_RATING_READS` in the backend's postings/own.py. */
+/** The fields that a rating reads: `WHAT_A_RATING_READS` in the backend's postings/own.py. */
 export const READ_BY_A_RATING: ReadonlySet<JobField> = new Set([
   'title',
   'company',
