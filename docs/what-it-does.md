@@ -2,9 +2,11 @@
 
 This page gives each feature's exact rules, in the order a person meets them, and what each one cannot see. It is for someone who wants to know what will happen in a given case; the [limits](#limits) are in one table at the end. [The glossary](glossary.md) explains the words that mean something of their own here.
 
-Before the leads: [signing in](#signing-in), [the model key](#the-model-key), [the resume](#the-resume), [the interview](#the-interview), [the profile](#the-profile), [searches](#searches), [title filters](#title-filters), [scoring](#scoring).
+Up to the first leads: [signing in](#signing-in), [the model key](#the-model-key), [the resume](#the-resume), [the interview](#the-interview), [the profile](#the-profile), [searches](#searches), [title filters](#title-filters), [scoring](#scoring), [links](#links), [jobs that a person adds](#jobs-that-a-person-adds).
 
-With the leads: [the leads and their order](#the-leads-and-their-order), [stars](#stars), [marks](#marks), [updates on an application](#updates-on-an-application), [links](#links), [questions](#questions-about-leads), [briefs](#briefs), [tailored resumes](#tailored-resumes), [usage](#usage), [deleting](#deleting).
+With the leads: [the leads and their order](#the-leads-and-their-order), [stars](#stars), [notes on jobs](#notes-on-jobs), [documents beside jobs](#documents-beside-jobs), [marks](#marks), [updates on an application](#updates-on-an-application), [questions](#questions-about-leads), [briefs](#briefs), [tailored resumes](#tailored-resumes).
+
+The account and its limits: [usage](#usage), [deleting](#deleting), [limits](#limits).
 
 The service describes its own routes, with what each takes and answers. A copy you run on port 8000, as [getting started](getting-started.md) shows, has them on a page at `/docs`. The deployed site has the description alone, at `/api/openapi.json`: the page loads a script from another company's network, and any script there could act as the person signed in.
 
@@ -140,54 +142,6 @@ A rating, like the answer to a question, reads the beginning and the end of a ve
 
 **An employer can reword a posting later.** The lead then shows the new title and place, but the job is not scored again: its score and its reason stay as they were made, from the old words. Greenhouse dates the last change of a posting, so the list says beside such a lead that its posting was changed after it was scored, though not whether anything a reader would notice is different. The other sources give no such date, and nothing is said of a posting that was listed after the job was scored, from its posting on another board. If the job is on several boards and only one rewords it, the two postings stop being one job. A copy of a job that the person [marked](#marks) is then a lead again, or is scored again, and a copy of one that they [starred](#stars) has no star.
 
-## The leads and their order
-
-A lead is an open posting that was scored for the person and that they have not marked, on a board whose jobs [can reach them](#links) or added by them. [A job that they added](#jobs-that-a-person-adds) is a lead before it is scored too, and says that it has no rating. The list shows each with its score, its fit, its overall number out of 100, the reason, the matches and gaps, the posted pay, what to ask for, and a link to the posting. If the person keeps [a note](#notes-on-jobs) on the job, the lead shows their own fit, why they are still weighing it, and the rest once they open it. A job from Jobicy also names Jobicy, with a link to it there.
-
-**The order.** The overall number adds four parts, and the person sets how much each counts, from 0 to 100:
-
-| Part | How it is judged | Weight at first |
-| --- | --- | --- |
-| Fit | the rating's fit out of 100 | 35 |
-| Newness | halves every 14 days from the day the job was posted | 25 |
-| Pay | the top of the posted range, against the least the person would take and what they ask for | 15 |
-| Place | remote, or an office in or around a city they named, with few days in it | 15 |
-
-Near a city means in its area, by the same list of cities that the search uses. A suburb on the list counts as the city does, and a smaller town that is not on it does not count as near.
-
-A part that a posting does not state gets a middle mark, so a posting that says little can still be compared. A job rated 1 comes last, since 1 is what a deal-breaker scores. Changing the weights, the pay or the places puts the list in another order and asks no model.
-
-**What a person [noted beside a job](#notes-on-jobs) counts where no rating says it.** Their own fit, from 1 to 5, then stands for the score, so a 1 puts the job last. The pay and the days in the office that they noted stand for those of the posting. A job with neither a score nor a fit of theirs counts as a 3. Once the job is rated, what the rating says goes first. The list goes on showing their fit, and shows the pay that they noted only in the note.
-
-**Finding leads.** A person can ask for a company, a place, one or more kinds of workplace, how lately a job was published, and only the jobs that they are still weighing, which the page offers while there is one. They can put the newest or the highest paid first, and keep each company's leads together. A posting that gives no date or no workplace is left out when one is asked for, and so is a job that the person added without one. One that gives no date or no pay goes last when the order goes by it, unless it is starred.
-
-**Closed jobs.** A lead leaves the list once no board that the person sees it from lists the job, or once they close a job that they added. They can ask for those jobs in place of the open ones, by the same form and in the same orders. Each is there once, with the day it closed, and can be starred, marked, asked about and written about like any other. The day is the one on which the service read the board and missed the job. A job that another board still lists is not among them, even while that board's posting waits to be rated.
-
-**Quick to apply to.** A lead has this tag when its application form asks for at most one written answer, and that one a short one. Greenhouse alone publishes its forms, so no other job has the tag. An employer that takes applications on its own site may ask for more than the form shows.
-
-## Stars
-
-A starred lead stands above the others in every order, and first under its company when the leads are grouped. It keeps its star until the person takes it away. What they search for still applies to a starred lead, and a star changes no score.
-
-A star counts for the job, so it stays when the lead shown is another board's copy. Marking a job leaves the star where it is, so undoing the mark brings the lead back starred.
-
-## Marks
-
-A person says that they applied to a lead, or passes on it, with or without a reason.
-
-- The job leaves their leads at once and is not scored for them again, on that board or on another that writes its company, title and place alike. A second opening written exactly alike leaves with it, and a copy that one board [rewords later](#scoring) comes back.
-- What they marked is kept with its lead as it stood, so the list still reads well when the posting closes. It never picks up a later correction to the posting, but for the web address of a job that they added.
-- A mark can keep the day they applied or passed, for a job they mark some days later. The list then shows that day and puts the job in its place by it, where any other job goes by the day it was marked. The page has no field for the day: a request to the service gives it, and another request can correct it. A day that has not begun anywhere is refused, since the service does not know where a person is.
-- Undoing a mark makes a job that is still open a lead again, and puts one that has closed among [the closed jobs](#the-leads-and-their-order). The page says which mark it showed. If another has replaced that one since, as from another tab, the service undoes nothing, and the page shows the mark there is now.
-
-A reason for passing changes no score. The interviewer reads it, at the start of an interview.
-
-## Updates on an application
-
-A job that a person applied to keeps what has happened since. Each update has its day, its stage, and a note if they write one, and they can correct it or remove it.
-
-Undoing the mark removes the updates too. So the service refuses an undo that would remove more of them than the person was told of.
-
 ## Links
 
 A person pastes the address of a job on Greenhouse, Lever or Ashby. The service keeps which source, board and posting it names. It never keeps the address, and never opens it.
@@ -223,6 +177,37 @@ A person can add a job that no board here lists, such as one that a recruiter wr
 
 **Only the words tie the two.** If the board writes the company, the title or the place in another way, names a place where the person gave none, or rewords its posting later, they are two jobs. One that the person applied to can then come up as new, and be rated again. Correcting the job to the board's words makes them one.
 
+## The leads and their order
+
+A lead is an open posting that was scored for the person and that they have not marked, on a board whose jobs [can reach them](#links) or added by them. [A job that they added](#jobs-that-a-person-adds) is a lead before it is scored too, and says that it has no rating. The list shows each with its score, its fit, its overall number out of 100, the reason, the matches and gaps, the posted pay, what to ask for, and a link to the posting. If the person keeps [a note](#notes-on-jobs) on the job, the lead shows their own fit, why they are still weighing it, and the rest once they open it. A job from Jobicy also names Jobicy, with a link to it there.
+
+**The order.** The overall number adds four parts, and the person sets how much each counts, from 0 to 100:
+
+| Part | How it is judged | Weight at first |
+| --- | --- | --- |
+| Fit | the rating's fit out of 100 | 35 |
+| Newness | halves every 14 days from the day the job was posted | 25 |
+| Pay | the top of the posted range, against the least the person would take and what they ask for | 15 |
+| Place | remote, or an office in or around a city they named, with few days in it | 15 |
+
+Near a city means in its area, by the same list of cities that the search uses. A suburb on the list counts as the city does, and a smaller town that is not on it does not count as near.
+
+A part that a posting does not state gets a middle mark, so a posting that says little can still be compared. A job rated 1 comes last, since 1 is what a deal-breaker scores. Changing the weights, the pay or the places puts the list in another order and asks no model.
+
+**What a person [noted beside a job](#notes-on-jobs) counts where no rating says it.** Their own fit, from 1 to 5, then stands for the score, so a 1 puts the job last. The pay and the days in the office that they noted stand for those of the posting. A job with neither a score nor a fit of theirs counts as a 3. Once the job is rated, what the rating says goes first. The list goes on showing their fit, and shows the pay that they noted only in the note.
+
+**Finding leads.** A person can ask for a company, a place, one or more kinds of workplace, how lately a job was published, and only the jobs that they are still weighing, which the page offers while there is one. They can put the newest or the highest paid first, and keep each company's leads together. A posting that gives no date or no workplace is left out when one is asked for, and so is a job that the person added without one. One that gives no date or no pay goes last when the order goes by it, unless it is starred.
+
+**Closed jobs.** A lead leaves the list once no board that the person sees it from lists the job, or once they close a job that they added. They can ask for those jobs in place of the open ones, by the same form and in the same orders. Each is there once, with the day it closed, and can be starred, marked, asked about and written about like any other. The day is the one on which the service read the board and missed the job. A job that another board still lists is not among them, even while that board's posting waits to be rated.
+
+**Quick to apply to.** A lead has this tag when its application form asks for at most one written answer, and that one a short one. Greenhouse alone publishes its forms, so no other job has the tag. An employer that takes applications on its own site may ask for more than the form shows.
+
+## Stars
+
+A starred lead stands above the others in every order, and first under its company when the leads are grouped. It keeps its star until the person takes it away. What they search for still applies to a starred lead, and a star changes no score.
+
+A star counts for the job, so it stays when the lead shown is another board's copy. Marking a job leaves the star where it is, so undoing the mark brings the lead back starred.
+
 ## Notes on jobs
 
 A person can keep a note beside any job that they may act on. Nobody else sees it. A model reads it for one thing, to answer [a question about their leads](#questions-about-leads). They write it, change it and empty it on the job's row, among their leads, their closed jobs and the jobs they marked.
@@ -250,6 +235,23 @@ A person can also keep documents beside a job, which they wrote or were given el
 - The text is shown as it was written. Nothing in it is run, and no address in it is made a link.
 - They stand apart from the [brief](#briefs) and the [tailored resume](#tailored-resumes), which the service writes, and the page says so. Writing one of those changes no document.
 - They cover the job, as a [star](#stars) does. Where two copies of a job each had some before they became one, all of them are there.
+
+## Marks
+
+A person says that they applied to a lead, or passes on it, with or without a reason.
+
+- The job leaves their leads at once and is not scored for them again, on that board or on another that writes its company, title and place alike. A second opening written exactly alike leaves with it, and a copy that one board [rewords later](#scoring) comes back.
+- What they marked is kept with its lead as it stood, so the list still reads well when the posting closes. It never picks up a later correction to the posting, but for the web address of a job that they added.
+- A mark can keep the day they applied or passed, for a job they mark some days later. The list then shows that day and puts the job in its place by it, where any other job goes by the day it was marked. The page has no field for the day: a request to the service gives it, and another request can correct it. A day that has not begun anywhere is refused, since the service does not know where a person is.
+- Undoing a mark makes a job that is still open a lead again, and puts one that has closed among [the closed jobs](#the-leads-and-their-order). The page says which mark it showed. If another has replaced that one since, as from another tab, the service undoes nothing, and the page shows the mark there is now.
+
+A reason for passing changes no score. The interviewer reads it, at the start of an interview.
+
+## Updates on an application
+
+A job that a person applied to keeps what has happened since. Each update has its day, its stage, and a note if they write one, and they can correct it or remove it.
+
+Undoing the mark removes the updates too. So the service refuses an undo that would remove more of them than the person was told of.
 
 ## Questions about leads
 
