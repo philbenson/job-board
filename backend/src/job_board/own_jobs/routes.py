@@ -89,7 +89,9 @@ async def add_own_job(
     person: Annotated[Person, Depends(current_person)],
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> OwnJob | JSONResponse:
-    """Add a job that nobody else sees. It is rated, as the others are, once it has a text."""
+    """Add a job, which no other person who uses the service sees. Once it has a text, it is
+    rated as the others are.
+    """
     try:
         return await add_job(session, person.id, job)
     except SameWords as same:

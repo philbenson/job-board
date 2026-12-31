@@ -1,6 +1,6 @@
 """What a question's model is given of the note that a person keeps beside a job.
 
-An address that a person gave is for them alone. The fields that hold one are left out by name,
+The addresses in a note are not for the model. The fields that hold one are left out by name,
 and one written in the words, whichever field they stand in, is taken out where its beginning
 tells it from the words.
 """

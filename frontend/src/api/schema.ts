@@ -492,7 +492,8 @@ export interface paths {
         put?: never;
         /**
          * Add Own Job
-         * @description Add a job that nobody else sees. It is rated, as the others are, once it has a text.
+         * @description Add a job, which no other person who uses the service sees. Once it has a text, it is
+         *     rated as the others are.
          */
         post: operations["add_own_job_own_jobs_post"];
         delete?: never;

@@ -163,7 +163,7 @@ These are refused, and the page says why:
 
 ## Jobs that a person adds
 
-A person can add a job that no board here lists, such as one that a recruiter wrote to them about. Nobody else ever sees it, but the company whose model key they use can be sent it, [without its address](personal-data.md#what-is-sent-to-a-model). The page lists these jobs under *Jobs you added*, the newest found first, and has the forms to add one, correct it, close it and remove it. Each says whether it is rated, and if not, why.
+A person can add a job that no board here lists, such as one that a recruiter wrote to them about. No other person who uses the service sees it. The company whose model key they use can be sent it, [without its address](personal-data.md#what-is-sent-to-a-model). The page lists these jobs under *Jobs you added*, the newest found first, and has the forms to add one, correct it, close it and remove it. Each says whether it is rated, and if not, why.
 
 - A title and a company are all that it needs. It may also have a place, the kind of workplace, a web address, the text of the posting, the pay in the posting's own words, and the days it was found, published and closed. The service never opens the address.
 - It is among their leads at once, whatever they search for, and [stands there](#the-leads-and-their-order) by their own fit until it is rated.
@@ -171,7 +171,7 @@ A person can add a job that no board here lists, such as one that a recruiter wr
 - A second job with the same company, title and place is refused, and the answer names the first. The three are compared as they are [between boards](#scoring).
 - What the person has on the job stays on it when they correct it, whatever its new words are. A job that was rated is not rated again: the lead says that it was changed since.
 - They close it with the day it closed. It then goes to [the closed jobs](#the-leads-and-their-order), as a posting does that is gone from its board, and comes back if they open it again.
-- Removing it takes all that is on it: the rating, the star, the mark with its updates, the note, the documents, the brief and the tailored resume. The service refuses to take more updates than the person was told of. What they have on a board's posting of the job stays.
+- Removing it takes all that is on it: the rating, the star, the mark with its updates, the note, the documents, the brief and the tailored resume. The service refuses to take more updates than the person was told of. What they have on a board's posting of the job stays. The last answer to a question can still name the job, until they ask another, and so can the interview, until they delete it.
 
 **When a board lists the job too**, the two are one lead, and the board's posting is the one shown. A rating, a mark, a star, a note, a document or a writing on either counts for both. That holds if the board's jobs [reach the person](#links) and the posting was open on the day they found the job, or later. The board's posting stays a lead when they close their own. Where the board lists the job twice, the newer posting alone is shown until they are rated.
 
@@ -210,7 +210,7 @@ A star counts for the job, so it stays when the lead shown is another board's co
 
 ## Notes on jobs
 
-A person can keep a note beside any job that they may act on. Nobody else sees it. A model reads it for one thing, to answer [a question about their leads](#questions-about-leads). They write it, change it and empty it on the job's row, among their leads, their closed jobs and the jobs they marked.
+A person can keep a note beside any job that they may act on. No other person who uses the service sees it, and [personal data](personal-data.md#what-is-kept-and-where) says who else can. A model reads it for one thing, to answer [a question about their leads](#questions-about-leads). They write it, change it and empty it on the job's row, among their leads, their closed jobs and the jobs they marked.
 
 - Each part of it may be left empty: what they wrote, how well the job fits them from 1 to 5, why they are still weighing it, what they mean to ask for and what they asked, the pay they know of, the days in the office, whether it means moving, the agency, the technologies, how its people rate the workplace, what the application form asks, and links to other pages.
 - The service takes a whole note in the place of the one before, and an empty one removes it. As it saves, the page reads the note again and puts into it only what was changed here. So what the person wrote meanwhile in another tab stays, unless both changed the same part. The rating of the workplace is one part, and so are all the links.
@@ -219,13 +219,13 @@ A person can keep a note beside any job that they may act on. Nobody else sees i
 - While words typed in it are not saved, the job stays where it is on the page, even when its list no longer has it, as after it is closed, removed or marked in another tab. The page then says that the job is not in this list any more.
 - It covers the job, as a [star](#stars) does, so it stays when the lead shown is another board's copy, and when the job is marked. Where two copies of a job each had a note before they became one, the note of the copy shown is the one that is read and changed.
 - The leads and the applications show the person's own fit and why they are still weighing the job. The rest is read when they open the note.
-- The addresses in it are for the person alone, and the service never opens one. When a model reads the note, the web addresses that begin with `https://` or `www.` are left out.
+- The service never opens an address in it. When a model reads the note, the web addresses that begin with `https://` or `www.` are left out.
 
 What a person writes here changes no score. Their own fit, the pay and the days in the office can move a job [in the order of the leads](#the-leads-and-their-order).
 
 ## Documents beside jobs
 
-A person can also keep documents beside a job, which they wrote or were given elsewhere: a resume, a cover letter, an interview guide, notes or a briefing. Nobody else sees them, and none goes to a model. They add one, change it and remove it on the job's row, in the same lists as [a note](#notes-on-jobs).
+A person can also keep documents beside a job, which they wrote or were given elsewhere: a resume, a cover letter, an interview guide, notes or a briefing. No other person who uses the service sees them, and none goes to a model. They add one, change it and remove it on the job's row, in the same lists as [a note](#notes-on-jobs).
 
 - Each has its kind, a title and its text. It may also have a few words on what it is and how it stands, such as a draft that was not sent, and the day it was written.
 - The text is pasted. The page takes no file.

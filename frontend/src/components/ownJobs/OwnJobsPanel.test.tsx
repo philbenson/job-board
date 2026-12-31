@@ -79,9 +79,12 @@ describe('the jobs a person added', () => {
     render(<OwnJobsPanel />)
 
     expect(screen.getByRole('region', { name: 'Jobs you added' })).toHaveTextContent(
-      'For a job from any site, a recruiter or a friend. Nobody else sees what you add here, but the company whose model key you use can be sent such a job, without its address, to rate it, to answer your question or to write about it. For',
+      'For a job from any site, a recruiter or a friend. No other person who uses this service sees what you add here. The company whose model key you use can be sent such a job, without its address, to rate it, to answer your question or to write about it. For',
     )
     expect(screen.getByRole('link', { name: 'its link' })).toHaveAttribute('href', '#links')
+    expect(screen.getByLabelText('Address of the posting')).toHaveAccessibleDescription(
+      'No other person who uses this service sees it, and the service never opens it. Give the posting’s public address, not a private link from an email or from an application of yours.',
+    )
     expect(screen.getByText('Loading the jobs you added…')).toBeVisible()
   })
 
