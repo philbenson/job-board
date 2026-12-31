@@ -382,9 +382,18 @@ async def test_a_last_write_that_hangs_is_given_up_and_fails_only_what_was_not_k
     monkeypatch.setattr(one_run, "KEPT_WITHIN_SECONDS", 1)
 
     async def hang(*asked: Any, **answer: Any) -> None:
-        if was_kept:
-            await end_question(*asked, **answer)
-        await asyncio.Event().wait()
+        async def write() -> None:
+            if was_kept:
+                await end_question(*asked, **answer)
+
+        # The second runs while the real write is made, which a slow computer may not end in
+        # it. So the write always ends, and only what comes after it is given up.
+        written = asyncio.create_task(write())
+        try:
+            await asyncio.shield(written)
+            await asyncio.Event().wait()
+        finally:
+            await written
 
     monkeypatch.setattr(runs, "end_question", hang)
 
