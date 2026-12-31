@@ -1,5 +1,6 @@
 import json
 import threading
+import time
 from collections.abc import AsyncIterator, Iterator
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
@@ -20,6 +21,7 @@ from job_board.database import make_engine, make_sessionmaker
 from job_board.job_notes.note import MAX_NOTE_LENGTH, MAX_QUESTIONS
 from job_board.postings.posting_text import MAX_DESCRIPTION_CHARACTERS
 from job_board.questions import tools
+from job_board.questions.given_note import given_words
 from job_board.questions.limits import MAX_TEXT_READ
 from job_board.questions.prompt import found_block
 from job_board.questions.tools import NO_MORE, NO_SUCH_LEAD, TOOLS, RunReading, reading
@@ -375,7 +377,16 @@ LINES = {
     "Read https://harbour.example.com/plan?a=b#c first.": "Read (web address left out) first.",
     "HTTPS://HARBOUR.EXAMPLE.COM": "(web address left out)",
     "https:harbour.example.com": "(web address left out)",
-    "The plan (www.harbour.example.com/plan)": "The plan ((web address left out)",
+    # What stands straight after one is the sentence's.
+    "The plan (www.harbour.example.com/plan).": "The plan ((web address left out)).",
+    'Is it "https://harbour.example.com/plan?a=b="?': 'Is it "(web address left out)"?',
+    "[plan](https://harbour.example.com/plan), then call!": (
+        "[plan]((web address left out)), then call!"
+    ),
+    "_www.harbour.example.com/plan": "_(web address left out)",
+    # With no space before it or after it.
+    "请看www.harbour.example.com/plan": "请看(web address left out)",
+    "投递https://harbour.example.com/plan。谢谢。": "投递(web address left out)。谢谢。",
     "ftp://harbour.example.com and http://harbour.example.com": (
         "(web address left out) and (web address left out)"
     ),
@@ -385,7 +396,10 @@ LINES = {
         "Pays 90,000/year. Ask at 9:30 about C++/Go: the tide."
     ),
     "They know http, https: and www.": "They know http, https: and www.",
-    "Node.js / ASP.NET, and/or Go": "Node.js / ASP.NET, and/or Go",
+    "Node.js/React and ASP.NET, 4.5/5. Awww.": "Node.js/React and ASP.NET, 4.5/5. Awww.",
+    "Awww.yes, https:...": "Awww.yes, https:...",
+    # One with neither sign stays.
+    "harbour.example.net/plan?a=b": "harbour.example.net/plan?a=b",
 }
 
 
@@ -410,6 +424,17 @@ async def test_no_web_address_in_the_words_of_a_note_is_given(
 
     assert lead["their_note"]["note"].split("\n") == list(LINES.values())
     assert "harbour.example.com" not in json.dumps(lead).lower()
+
+
+@pytest.mark.parametrize(
+    ("before", "repeated", "after"), [("", "a", ""), ("https:", ".", ""), ("https:", ".", "a")]
+)
+def test_a_long_run_that_is_almost_an_address_is_read_in_no_time(
+    before: str, repeated: str, after: str
+) -> None:
+    started = time.monotonic()
+    given_words(before + repeated * 5 * MAX_NOTE_LENGTH + after)
+    assert time.monotonic() - started < 1  # far less, or else many seconds
 
 
 async def test_what_a_note_quotes_is_given_as_the_person_sees_it_and_stays_in_its_block(
