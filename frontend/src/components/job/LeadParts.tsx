@@ -1,21 +1,15 @@
-import { useId } from 'react'
 import { type Lead, WORKPLACE_NAMES } from '../../api/leads.ts'
 import { HIGHEST_RANK } from '../../api/serviceLimits.ts'
 import { Facts } from '../panel/Facts.tsx'
 import { dayOfMoment } from '../wording/dayText.ts'
-import { grouped } from '../wording/textAndNumbers.ts'
+import { NamedLines } from './NamedLines.tsx'
+import { dollars, postedPayWords } from './payText.ts'
 import { fitFacts } from './scoreText.ts'
 import { SourceCredit } from './SourceCredit.tsx'
-import { isWebAddress } from './webAddress.ts'
+import { WebLink } from './WebLink.tsx'
 
 export function LeadLink({ lead }: { lead: { title: string; url: string } }) {
-  return isWebAddress(lead.url) ? (
-    <a href={lead.url} target="_blank" rel="noopener noreferrer">
-      {lead.title}
-    </a>
-  ) : (
-    lead.title
-  )
+  return <WebLink to={lead.url}>{lead.title}</WebLink>
 }
 
 /** The title can be given focus, by `jobHeading`. */
@@ -69,42 +63,4 @@ export function LeadRating({ lead }: { lead: Lead }) {
       />
     </>
   )
-}
-
-/**
- * A list whose name is shown and is the list's own too, so a screen reader tells a
- * lead's matches from its gaps.
- */
-function NamedLines({ name, lines }: { name: string; lines: string[] | null }) {
-  const nameId = useId()
-  if (lines === null || lines.length === 0) {
-    return null
-  }
-  return (
-    <>
-      <p id={nameId}>{name}</p>
-      <ul aria-labelledby={nameId}>
-        {/* Keyed by place: the contract does not promise lines that differ. */}
-        {lines.map((line, place) => (
-          <li key={place}>{line}</li>
-        ))}
-      </ul>
-    </>
-  )
-}
-
-function postedPayWords(low: number | null, high: number | null): string | false {
-  if (low !== null && high !== null) {
-    return low === high
-      ? `Posted pay ${dollars(low)} a year`
-      : `Posted pay ${dollars(low)} to ${dollars(high)} a year`
-  }
-  if (low !== null) {
-    return `Posted pay from ${dollars(low)} a year`
-  }
-  return high !== null && `Posted pay up to ${dollars(high)} a year`
-}
-
-function dollars(amount: number): string {
-  return `$${grouped(amount)}`
 }

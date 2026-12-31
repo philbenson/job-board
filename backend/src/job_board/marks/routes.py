@@ -16,10 +16,9 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from fastapi.responses import JSONResponse
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
+from pydantic import AfterValidator, AwareDatetime, BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from job_board.marks.days import day_gone_by
 from job_board.marks.reading import Mark, Marks, as_marks_has_it, marks_of
 from job_board.marks.saving import (
     MarkedOtherwise,
@@ -30,6 +29,7 @@ from job_board.marks.saving import (
 )
 from job_board.models import LARGEST_BIGINT, Person
 from job_board.table_codes import MarkKind
+from job_board.text.days import day_up_to_today
 from job_board.text.length_limits import text_up_to
 from job_board.text.number_with_noun import with_noun
 from job_board.web.posting_id import PostingId
@@ -52,7 +52,7 @@ NEWER_MARK: dict[MarkKind, str] = {
 }
 
 Reason = Annotated[str, text_up_to("a reason", MAX_REASON_LENGTH)]
-HappenedOn = Annotated[date, day_gone_by("give the day it happened")]
+HappenedOn = Annotated[date, AfterValidator(day_up_to_today(": give the day it happened"))]
 
 router = APIRouter()
 
@@ -138,9 +138,10 @@ async def mark(
     except MarkedOtherwise as other:
         body = MarkRefused(detail=OTHER_MARK[other.kind], marked=other.kind)
         return JSONResponse(status_code=status.HTTP_409_CONFLICT, content=body.model_dump())
-    if made is None:
+    shown = None if made is None else await as_marks_has_it(session, made)
+    if shown is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=NO_SUCH_LEAD)
-    return await as_marks_has_it(session, made)
+    return shown
 
 
 @router.delete(

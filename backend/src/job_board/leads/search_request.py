@@ -30,8 +30,8 @@ from sqlalchemy.dialects.postgresql import ARRAY
 
 from job_board.job_search.place_names import folded
 from job_board.job_search.places import FoundPlaces
-from job_board.leads.rank import TOP_PAY, WORKPLACE
-from job_board.models import LARGEST_BIGINT, Posting, Score
+from job_board.leads.rank import SCORE_OR_OWN_FIT, TOP_PAY, WORKPLACE
+from job_board.models import LARGEST_BIGINT, JobNotes, Posting
 from job_board.table_codes import Workplace
 from job_board.text.length_limits import text_up_to
 
@@ -67,6 +67,9 @@ class LeadFilters(BaseModel):
         description="Any part of the company's name, with or without its accents and apostrophes.",
     )
     published_within_days: int | None = Field(default=None, ge=1, le=MAX_DAYS)
+    still_weighing: bool = Field(
+        default=False, description="Whether to give only the jobs they are still weighing."
+    )
     sort: Sort = "best"
 
 
@@ -92,7 +95,7 @@ def companies_named(typed: str, companies: Iterable[str]) -> list[str]:
 def conditions(
     search: LeadFilters, places: FoundPlaces | None, companies: list[str] | None, now: datetime
 ) -> list[ColumnElement[bool]]:
-    """What a lead must be, over ``postings`` joined to ``scores``.
+    """What a lead must be, over the rows that ``job_board.leads.rank`` reads.
 
     ``places`` is what ``found_for`` in ``job_board.job_search.places`` finds for the
     place searched for, and ``companies`` what ``companies_named`` finds. Each is None
@@ -113,6 +116,8 @@ def conditions(
     if search.published_within_days is not None:
         since = now - timedelta(days=search.published_within_days)
         asked.append(Posting.first_published_at >= since)
+    if search.still_weighing:
+        asked.append(JobNotes.still_weighing.is_not(None))
     return asked
 
 
@@ -126,6 +131,7 @@ def order(
 ) -> tuple[UnaryExpression[Any], ...]:
     """The starred leads, then the rest, each in the order asked for.
 
+    A job with neither a score nor an own fit comes after those of its rank that have one.
     The last key is the posting's id, so no two are level. Starred goes ahead of every
     other key, so a company with a starred lead goes ahead too.
     """
@@ -136,7 +142,7 @@ def order(
     )
     if sort == "newest":
         return (starred.desc(), *newest)
-    best = (rank.desc(), Score.score.desc(), *newest)
+    best = (rank.desc(), SCORE_OR_OWN_FIT.desc().nulls_last(), *newest)
     if sort == "pay":
         return (starred.desc(), TOP_PAY.desc().nulls_last(), *best)
     return (starred.desc(), *best)

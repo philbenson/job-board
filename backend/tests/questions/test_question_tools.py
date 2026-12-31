@@ -69,6 +69,7 @@ def test_each_tool_says_all_it_takes_and_none_takes_a_person_or_a_query() -> Non
             "place",
             "company",
             "published_within_days",
+            "still_weighing",
             "sort",
             "pay_at_least",
             "starred",
@@ -182,6 +183,23 @@ async def test_leads_are_found_by_their_pay_with_how_many_state_none(
     assert "state_no_pay" not in await given(run, "find_leads")
 
 
+async def test_a_job_nobody_rated_states_no_pay_whatever_the_person_noted_of_it(
+    planted: Planted, sessions: Sessions
+) -> None:
+    reader = planted.person()
+    rated = planted.posting(title="Tide Engineer")
+    planted.score(reader, rated, posted_pay_low=80_000, posted_pay_high=80_000)
+    own = planted.posting(owner=reader, title="Harbour Engineer")
+    planted.note(reader, own, posted_pay_low=123_456)
+    run = RunReading(sessions, reader.id)
+
+    paid = await given(run, "find_leads", pay_at_least=70_000)
+
+    assert ([lead["id"] for lead in paid["leads"]], paid["state_no_pay"]) == ([rated], 1)
+    assert await ids(run, sort="pay") == [own, rated]
+    assert "123456" not in await asked(run, "find_leads")
+
+
 async def test_leads_are_found_by_star_and_by_how_quick_they_are_to_apply_to(
     planted: Planted, sessions: Sessions
 ) -> None:
@@ -200,6 +218,26 @@ async def test_leads_are_found_by_star_and_by_how_quick_they_are_to_apply_to(
     assert await ids(run, quick_apply=True) == [quick]
     assert await ids(run, quick_apply=False) == [slow]
     assert await ids(run) == [slow, unread, quick]
+
+
+async def test_leads_are_found_by_whether_they_are_still_weighed_and_never_why(
+    planted: Planted, sessions: Sessions
+) -> None:
+    reader = planted.person()
+    weighed, own, _ = (
+        planted.posting(title="Tide Engineer"),
+        planted.posting(owner=reader, title="Harbour Engineer"),
+        planted.posting(owner=reader, title="Lamp Engineer"),
+    )
+    planted.score(reader, weighed)
+    for posting in (weighed, own):
+        planted.note(reader, posting, still_weighing="PRIVATE")
+    run = RunReading(sessions, reader.id)
+
+    found = await given(run, "find_leads", still_weighing=True)
+
+    assert [(lead["id"], lead["score"]) for lead in found["leads"]] == [(weighed, 3), (own, None)]
+    assert "PRIVATE" not in json.dumps(found)
 
 
 async def test_leads_come_twenty_five_at_a_time_with_the_count_of_all(
@@ -252,19 +290,27 @@ async def test_a_job_the_person_added_is_read_with_nothing_of_a_rating_it_lacks(
     assert "Build the platform." in lead["posting"]
     of_a_rating = ("score", "fit", "rating_reason", "matches", "gaps", "pay_to_ask_for")
     assert {name: lead[name] for name in of_a_rating} == dict.fromkeys(of_a_rating)
-    assert "their_own_fit" not in lead
 
 
-async def test_the_fit_a_person_gave_a_job_is_told_apart_from_the_services(
+async def test_nothing_that_a_person_keeps_beside_a_job_is_given(
     planted: Planted, sessions: Sessions
 ) -> None:
     reader = planted.person()
-    unrated = {"score": None, "reason": None, "scored_at": None}
-    planted.keep(reader, planted.posting(), {**KEPT_LEAD, **unrated, "own_fit": 4})
+    lead, marked = planted.posting(), planted.posting(title="Tide Engineer")
+    for posting in (lead, marked):
+        planted.score(reader, posting)
+        planted.note(reader, posting, note="PRIVATE", still_weighing="PRIVATE", own_fit=4)
+    planted.keep(reader, marked, {**KEPT_LEAD, "own_fit": 4})
+    run = RunReading(sessions, reader.id)
 
-    [job] = (await given(RunReading(sessions, reader.id), "find_marked", kind="applied"))["jobs"]
+    told = [
+        await asked(run, "find_leads"),
+        await asked(run, "find_marked", kind="applied"),
+        *[await asked(run, "read_lead", lead_id=posting) for posting in (lead, marked)],
+    ]
 
-    assert (job["their_own_fit"], job["score"], job["fit"]) == (4, None, None)
+    assert all('"title"' in answer for answer in told)
+    assert not [answer for answer in told if "PRIVATE" in answer or "own_fit" in answer]
 
 
 async def test_another_persons_lead_answers_as_one_that_is_not_there(

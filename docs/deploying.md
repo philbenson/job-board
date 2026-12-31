@@ -124,6 +124,8 @@ git diff --name-only <the good commit> <the bad commit> -- backend/migrations/ve
 
 **If one came**, do not roll back: the rollback would fail, and the bad version would stay live. The older version runs `alembic upgrade head` again before it starts, and does not know the newer migration, so its log says `Can't locate revision identified by`. Push a commit to `main` instead that takes the change back, but keeps the migration's file and what `models.py` says of the tables.
 
+**Go back no further than the migration `e83d5a16c7b4`** once anybody has added a job of their own, neither with the web service nor with the scheduled functions. A version from before it does not know that such a job belongs to one person, and would answer another person about it by its number.
+
 **If a setting was wrong**, correct it on the service's Environment page before the next deploy. A rollback runs with the settings its version had when it was deployed, but does not change the saved ones, and the next deploy uses those.
 
 **After any rollback, turn automatic deploys on again.** A rollback turns them off, even one that failed. Once the fix is on `main` and its checks have passed, set Auto-Deploy to After CI Checks Pass in the service's Settings. If the fix does not start, choose Manual Deploy on the Deploys page, then Deploy latest commit.

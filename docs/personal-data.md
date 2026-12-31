@@ -16,8 +16,10 @@ Everything in this table is in the database. What the service holds elsewhere, s
 | Scores | each rating with its reasons, and each posting their title filters dropped, with the word that did it | until they delete their data, or for a drop, until the filters let the posting back |
 | Requests for a score that brought none and may have been billed | which posting, why and when | until the first run of scoring for them once it is a day old |
 | Marks, updates and stars | the lead as it stood, their reason for passing, the day they applied or passed if they gave one, their updates with their notes, their stars, and when each of these was made, though no page shows when a star was | until they take it back |
+| Notes on jobs | what the person wrote beside a job: their note and their own fit, why they are still weighing it, what they mean to ask for or asked, what they know of its pay, its days in the office, whether it means moving, the agency it came through and the technologies it names, how its people rate the workplace, what its application form asks, and the addresses of other pages about it | until they empty the note, or remove the job if they added it |
 | Order and filter words | how much each part of the order weighs, and the words they filter titles by | until they change them |
 | Links | the site the job is on, the employer's board there and the job; never the address they pasted | until they delete their data, a removed link too |
+| Jobs that they added | what they gave of each: title, company, place, kind of workplace, web address, text, pay, and the days it was found, published and closed | until they remove the job, with all that they have on it |
 | Questions | the last question with its answer; of an earlier one, when it was asked and how it ended | until the next question; the rest goes when they next ask, once it is a day old |
 | Briefs and tailored resumes | the last of each for each job, a brief with the words it quotes from the resume, and a tailored resume with every line of the resume it was made from; of every other one they asked for, which job it was about, when they asked and how it ended | until they throw it away or have the next one about that job written; the rest goes when they next ask for one of its kind, once it is a day old |
 | Usage | how many requests and tokens a day, by purpose and model; not which posting, nor what was said | until they delete their data |
@@ -26,7 +28,7 @@ Everything in this table is in the database. What the service holds elsewhere, s
 
 **The model key is sealed** with AES-256-GCM, under a key that only the service's settings hold. The seal is bound to the person and the company, so a sealed key copied to another person's row does not open. Someone with the database alone cannot read a key; someone with the database and the service's settings can.
 
-Postings, application forms, the boards the fetcher's settings name and its record of its runs are shared by everyone, and say nothing of any person.
+The postings that the fetcher reads, their application forms, the boards its settings name and its record of its runs are shared by everyone, and say nothing of any person. A job that a person added stands in the same table as those postings, with their number, and goes with them.
 
 ### Copies of the resume's text
 
@@ -49,10 +51,12 @@ Each request goes to the company whose key the person saved, Anthropic, OpenAI o
 | --- | --- |
 | Trying a key | the key, and the name of the model it is to be used with |
 | The interview | the resume's checked text, the profile, their answers, and the title, company and reason of up to twenty of the latest jobs they passed on with a reason |
-| Scoring | the profile, and each posting it rates |
-| A question about leads | the question, and whatever the model looks up to answer it: their leads, the postings, their profile, and the jobs they marked, with their reasons and notes |
+| Scoring | the profile, and each posting it rates; of a job that the person added, its text and what they said of it, but for its address and its days |
+| A question about leads | the question, and whatever the model looks up to answer it: their leads, the postings, their profile, and the jobs they marked, with their reasons, and their updates with what they noted on each |
 | A brief | the posting, the profile, and the resume's checked text |
 | A tailored resume | the posting and the resume's checked text |
+
+**What a person writes in a note beside a job goes to no model**, and nobody else sees it. Two things that follow from it do reach the model that answers a question about their leads. The leads come to it in the order of the list, in which the fit, the pay and the days in the office that they noted [can count](what-it-does.md#the-leads-and-their-order). And it can ask which jobs they are still weighing, though it is not told why.
 
 Only text that the person has checked and saved is sent as their resume; the PDF never is. The service asks OpenAI not to store its requests. What each company does with what it is sent is in that company's own terms, which the service cannot answer for.
 
@@ -60,7 +64,7 @@ The libraries that send these requests read settings of their own from the envir
 
 ## What is never kept or logged
 
-- **The address of a pasted link.** The service reads it for the job it names and drops it. It never asks for the page, and never stores, logs or repeats the address.
+- **An address that a person gives.** The service never opens one, never logs one, and never shows one to anybody else. The address of a pasted link is not stored or repeated either: the service reads it for the job it names, and drops it. Two may be stored, for the person alone: the address of a job that they added, and one that they put in their note on a job.
 - **What a person searches their leads for.** It goes in the body of the request, since servers on the way may log a request's address, and seldom its body.
 - **What follows the question mark in an address.** The service's access log writes the path alone. With a development instance of Clerk, a sign-in that left the page, as one with Google does, comes back with a credential in that part, as [Clerk's page on its instances](https://clerk.com/docs/guides/development/managing-environments) says (read on December 25, 2026).
 - **A key in the clear.** The service never shows a saved key again, only its last four characters.

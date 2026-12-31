@@ -24,13 +24,16 @@ const SORT_CHOICES: readonly Choice<LeadSort>[] = [
  * while it is being filled in. Neither Find nor Clear is held while leads are read,
  * since each takes the place of the search before it. `shown` is what the list on show
  * was asked with, to start from: the form leaves the page while there are no leads, and
- * comes back with the order that the person chose.
+ * comes back with the order that the person chose. `weighing` is whether they are still
+ * weighing any job: nobody else is offered to find those alone.
  */
 export function LeadFilter({
   shown,
+  weighing,
   onFind,
 }: {
   shown: LeadQuery
+  weighing: boolean
   onFind: (query: LeadQuery) => void
 }) {
   const [typed, setTyped] = useState(shown)
@@ -88,6 +91,18 @@ export function LeadFilter({
           edit({ published_within_days: days === '' ? null : Number(days) })
         }}
       />
+      {(weighing || shown.still_weighing) && (
+        <p>
+          <YesNoField
+            label="Only jobs you are still weighing"
+            checked={typed.still_weighing}
+            held={false}
+            onChange={(still_weighing) => {
+              edit({ still_weighing })
+            }}
+          />
+        </p>
+      )}
       <ChoiceField
         label="Order"
         options={SORT_CHOICES}

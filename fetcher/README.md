@@ -167,12 +167,13 @@ A run reads in this order: the Greenhouse boards, Lever's, Ashby's, each list as
 time=2026-11-07T12:17:00.000-05:00 level=INFO msg="board fetched" source=greenhouse board=<token> outcome=succeeded seen=42 new=42 closed=0
 ```
 
-Run it again while the board is unchanged and `new` is 0: nothing changes but when each posting was last seen. To see a run row for each attempt and the ten newest open postings, newest published first, from the repository root:
+Run it again while the board is unchanged and `new` is 0: nothing changes but when each posting was last seen. To see a run row for each attempt and the ten newest open postings, newest published first, from the repository root (`person_id` is set on a job that somebody added themselves, which is theirs alone to see):
 
 ```sh
 docker compose exec db psql -U job_board -d job_board \
   -c "SELECT source, board, outcome, failure, postings_seen, postings_new, postings_closed FROM fetch_runs ORDER BY id" \
-  -c "SELECT source, board, title, first_published_at FROM postings WHERE closed_at IS NULL
+  -c "SELECT source, board, title, first_published_at FROM postings
+      WHERE closed_at IS NULL AND person_id IS NULL
       ORDER BY first_published_at DESC NULLS LAST, first_seen_at DESC, id DESC LIMIT 10"
 ```
 

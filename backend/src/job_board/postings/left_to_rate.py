@@ -9,20 +9,13 @@ from sqlalchemy.orm import aliased
 
 from job_board.models import Posting, Score
 from job_board.postings.duplicates import (
+    NEWEST_FIRST,
     asked_for_first,
     first_of_each_job,
     still_to_be_rated,
 )
 from job_board.postings.head import PostingHead
 from job_board.postings.pasted import pasted_postings
-
-# Postings with no date of publishing come last. The order is total, so that a batch
-# never depends on chance.
-NEWEST_FIRST = (
-    Posting.first_published_at.desc().nulls_last(),
-    Posting.first_seen_at.desc(),
-    Posting.id.desc(),
-)
 
 
 @dataclass(frozen=True)

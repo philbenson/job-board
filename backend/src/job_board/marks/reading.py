@@ -8,8 +8,8 @@ from sqlalchemy import RowMapping, Select, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.leads.listed_writings import has_each_writing
-from job_board.leads.listing import Lead
-from job_board.marks.days import LATEST_MARK_FIRST
+from job_board.leads.listing import OF_A_NOTE, Lead, beside_the_notes
+from job_board.marks.order import LATEST_MARK_FIRST
 from job_board.marks.updates import Update, updates_on
 from job_board.models import LeadMark, Posting
 from job_board.table_codes import MarkKind
@@ -26,13 +26,27 @@ class Mark(BaseModel):
         description="The day they applied or passed, if they gave one: a day, with no time and no "
         "time zone. The mark is listed by it, and otherwise by ``marked_at``."
     )
-    still_open: bool = Field(description="Whether the posting is still open on its board today.")
+    still_open: bool = Field(
+        description="Whether the posting is still open on its board today. Of a job that the "
+        "person added, whether they have not closed it."
+    )
     has_brief: bool = Field(
         description="Whether the person has a brief about this job, or one is being written."
     )
     has_resume: bool = Field(
         description="Whether the person has a resume tailored for it, or one is being written."
     )
+    own_fit: int | None = Field(
+        ge=1,
+        le=5,
+        description="How well the person says the job fits them, as they say it now. The lead has "
+        "what they said on the day of the mark.",
+    )
+    still_weighing: str | None = Field(
+        description="Why the person is still weighing the job, in their words. Null when they are "
+        "not."
+    )
+    noted: bool = Field(description="Whether the person keeps a note beside this job.")
     lead: Lead
     updates: list[Update] = Field(
         description="What has happened since they applied, latest first; none for a pass."
@@ -66,14 +80,22 @@ def _answer(mark: LeadMark, updates: list[Update], today: RowMapping) -> Mark:
 
 def _of_today(person_id: int) -> Select[*tuple[Any, ...]]:
     """What no kept lead says of a posting."""
-    return select(Posting.closed_at.is_(None).label("still_open"), *has_each_writing(person_id))
+    today = select(
+        Posting.closed_at.is_(None).label("still_open"),
+        *has_each_writing(person_id),
+        *OF_A_NOTE,
+    )
+    return beside_the_notes(today.select_from(Posting), person_id)
 
 
-async def as_marks_has_it(session: AsyncSession, mark: LeadMark) -> Mark:
-    """One mark, as ``marks_of`` lists it."""
+async def as_marks_has_it(session: AsyncSession, mark: LeadMark) -> Mark | None:
+    """One mark, as ``marks_of`` lists it. None when the person has just removed the job, which
+    was their own, and the mark with it.
+    """
     updates = await updates_on(session, [mark])
     found = await session.execute(_of_today(mark.person_id).where(Posting.id == mark.posting_id))
-    return _answer(mark, updates[mark.id], found.mappings().one())
+    today = found.mappings().one_or_none()
+    return None if today is None else _answer(mark, updates[mark.id], today)
 
 
 async def marks_of(

@@ -21,7 +21,7 @@ import {
   stubInterviewService,
 } from '../../test/interviewAnswers.ts'
 import { linksAnswer, openLink } from '../../test/linkAnswers.ts'
-import { listedLeadWith } from '../../test/listedLeads.ts'
+import { leadsBody, listedLeadWith } from '../../test/listedLeads.ts'
 import {
   marksAnswer,
   markWith,
@@ -235,7 +235,7 @@ function stubFullPage(status: 'finished' | 'running' = 'finished') {
         case '/api/lead-weights':
           return json(200, { weights, defaults: weights })
         case '/api/leads/search':
-          return json(200, { leads: [lead(1, 'Platform Lead'), lead(2, 'Staff Engineer')], total: 2 })
+          return json(200, leadsBody([lead(1, 'Platform Lead'), lead(2, 'Staff Engineer')]))
         case '/api/marks?kind=applied&offset=0':
           return marksAnswer(200, { marks: [markWith({ posting_id: 3 })], total: 101 })
         case '/api/marks?kind=passed&offset=0':
@@ -587,7 +587,7 @@ describe('Account', () => {
           usageReads += 1
           return json(200, usageReads === 1 ? NOTHING_USED : ONE_BRIEF_USED)
         },
-        'POST /api/leads/search': () => json(200, { leads: [lead(7, 'Tide Clerk')], total: 1 }),
+        'POST /api/leads/search': () => json(200, leadsBody([lead(7, 'Tide Clerk')])),
         'GET /api/marks?kind=applied&offset=0': () =>
           marksAnswer(200, { marks: [markWith({ posting_id: 7 })], total: 1 }),
         'GET /api/leads/7/brief': () => briefAnswer(200, reads.shift() ?? ended),
@@ -624,7 +624,7 @@ describe('Account', () => {
           usageReads += 1
           return json(200, usageReads === 1 ? NOTHING_USED : ONE_RESUME_USED)
         },
-        'POST /api/leads/search': () => json(200, { leads: [lead(7, 'Tide Clerk')], total: 1 }),
+        'POST /api/leads/search': () => json(200, leadsBody([lead(7, 'Tide Clerk')])),
         'GET /api/marks?kind=applied&offset=0': () =>
           marksAnswer(200, { marks: [markWith({ posting_id: 7 })], total: 1 }),
         'GET /api/leads/7/resume': () => resumeAnswer(200, reads.shift() ?? ended),
@@ -687,7 +687,7 @@ describe('Account', () => {
           const now = over ? held : KEY
           return now === null ? Promise.resolve(NO_KEY.clone()) : json(200, now)
         },
-        'POST /api/leads/search': () => json(200, { leads: [lead(7, 'Tide Clerk')], total: 1 }),
+        'POST /api/leads/search': () => json(200, leadsBody([lead(7, 'Tide Clerk')])),
         ...run.routes(failure, ends),
       }
       stubInterviewService(
@@ -961,7 +961,7 @@ describe('Account', () => {
             return json(200, keyReads === 1 ? KEY : keyMarked('no-credit'))
           },
           'GET /api/usage': () => json(200, NOTHING_USED),
-          'POST /api/leads/search': () => json(200, { leads: [lead(7, 'Tide Clerk')], total: 1 }),
+          'POST /api/leads/search': () => json(200, leadsBody([lead(7, 'Tide Clerk')])),
           'GET /api/marks?kind=applied&offset=0': () =>
             marksAnswer(200, { marks: [markWith()], total: 1 }),
           ...one.routes,
@@ -1015,7 +1015,7 @@ describe('Account', () => {
     clerk.signedIn = true
     clerk.getToken.mockResolvedValue('header.payload.signature')
     stubPage('working-key', {
-      'POST /api/leads/search': () => json(200, { leads: [lead(7, 'Tide Clerk')], total: 1 }),
+      'POST /api/leads/search': () => json(200, leadsBody([lead(7, 'Tide Clerk')])),
       'GET /api/marks?kind=applied&offset=0': () =>
         marksAnswer(200, { marks: [markWith({ posting_id: 7 })], total: 1 }),
       'GET /api/leads/7/resume': () =>
@@ -1048,7 +1048,7 @@ describe('Account', () => {
     let leads = [lead(7, 'Tide Clerk')]
     let marks = [markWith({ posting_id: 7 })]
     stubPage('working-key', {
-      'POST /api/leads/search': () => json(200, { leads, total: leads.length }),
+      'POST /api/leads/search': () => json(200, leadsBody(leads)),
       'GET /api/marks?kind=applied&offset=0': () =>
         marksAnswer(200, { marks, total: marks.length }),
       'GET /api/leads/7/resume': () =>
@@ -1098,7 +1098,7 @@ describe('Account', () => {
       const holding = new Set<string>()
       const answers: Record<string, () => Promise<Response>> = {
         [LEADS]: () =>
-          json(200, isLead ? { leads: [lead(7, 'Tide Clerk')], total: 1 } : { leads: [], total: 0 }),
+          json(200, isLead ? leadsBody([lead(7, 'Tide Clerk')]) : leadsBody([])),
         [APPLIED]: () =>
           marksAnswer(200, isLead ? { marks: [], total: 0 } : { marks: [mark], total: 1 }),
       }
@@ -1281,7 +1281,7 @@ describe('Account', () => {
       'POST /api/leads/search': () => {
         leadsReads += 1
         const shown = [lead(1, 'Platform Lead'), lead(2, 'Staff Engineer')]
-        return json(200, { leads: leadsReads === 1 ? shown : shown.toReversed(), total: 2 })
+        return json(200, leadsBody(leadsReads === 1 ? shown : shown.toReversed()))
       },
     })
     render(<Account />)
@@ -1308,7 +1308,7 @@ describe('Account', () => {
     let marks: Mark[] = []
     stubPage('working-key', {
       'POST /api/leads/search': () =>
-        json(200, marks.length === 0 ? { leads: [harbour], total: 1 } : { leads: [], total: 0 }),
+        json(200, marks.length === 0 ? leadsBody([harbour]) : leadsBody([])),
       'GET /api/marks?kind=applied&offset=0': () =>
         marksAnswer(200, { marks, total: marks.length }),
       'GET /api/marks?kind=passed&offset=0': () => marksAnswer(200, { marks: [], total: 0 }),
@@ -1358,7 +1358,7 @@ describe('Account', () => {
       return marksAnswer(200, { marks, total: marks.length })
     }
     stubPage('working-key', {
-      'POST /api/leads/search': () => json(200, { leads: [], total: 0 }),
+      'POST /api/leads/search': () => json(200, leadsBody([])),
       'GET /api/marks?kind=applied&offset=0': marksOf('applied'),
       'GET /api/marks?kind=passed&offset=0': marksOf('passed'),
       'GET /api/leads/7/standing': () =>

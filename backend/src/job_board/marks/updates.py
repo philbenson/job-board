@@ -11,14 +11,14 @@ from collections.abc import Sequence
 from datetime import date, datetime
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from job_board.marks.days import day_gone_by
 from job_board.models import ApplicationUpdate, LeadMark
 from job_board.person_row import take_turn
 from job_board.table_codes import Stage
+from job_board.text.days import day_up_to_today
 from job_board.text.length_limits import text_up_to
 
 MAX_NOTE_LENGTH = 500
@@ -44,12 +44,15 @@ class TooManyUpdates(Exception):
     """The application holds all the updates it can, so nothing was added."""
 
 
+HAPPENED = day_up_to_today(": add an update once it has happened")
+
+
 class UpdateToWrite(BaseModel):
     """The body that adds an update, or takes the place of all that one says."""
 
     model_config = ConfigDict(extra="forbid")
 
-    happened_on: Annotated[date, day_gone_by("add an update once it has happened")]
+    happened_on: Annotated[date, AfterValidator(HAPPENED)]
     stage: Stage
     note: Annotated[str, text_up_to("a note", MAX_NOTE_LENGTH)] | None = None
 
@@ -150,3 +153,16 @@ async def remove_update(
     if removed is None:
         raise NoSuchUpdate
     await session.commit()
+
+
+async def count_updates_on(session: AsyncSession, person_id: int, posting_id: int) -> int:
+    """How many the person has on a mark that they made on this posting, and not on a twin of it."""
+    counted: int = (
+        await session.execute(
+            select(func.count())
+            .select_from(ApplicationUpdate)
+            .join(LeadMark, LeadMark.id == ApplicationUpdate.mark_id)
+            .where(LeadMark.person_id == person_id, LeadMark.posting_id == posting_id)
+        )
+    ).scalar_one()
+    return counted

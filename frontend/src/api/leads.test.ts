@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { leadsBody } from '../test/listedLeads.ts'
 import { NO_RATING } from '../test/markAnswers.ts'
 import { stubFetch } from '../test/requests.ts'
 import { signedIn, TOKEN } from '../test/signedIn.ts'
@@ -29,6 +30,8 @@ const LEAD = {
   has_brief: true,
   has_resume: false,
   changed_since_rated: false,
+  still_weighing: 'The commute.',
+  noted: true,
 } satisfies ListedLead
 
 // A rating made before its details were asked for.
@@ -47,9 +50,11 @@ const OLD_LEAD = {
   has_brief: false,
   has_resume: true,
   changed_since_rated: false,
+  still_weighing: null,
+  noted: false,
 } satisfies ListedLead
 
-const LEADS = { leads: [LEAD, OLD_LEAD], total: 3 } satisfies LeadsBody
+const LEADS = { leads: [LEAD, OLD_LEAD], total: 3, weighing: true } satisfies LeadsBody
 
 function answer(status: number, body: LeadsBody): Response {
   return answerText(status, JSON.stringify(body))
@@ -66,7 +71,7 @@ function answerText(status: number, text: string): Response {
 function withLead(changes: Record<string, unknown>): Response {
   return answerText(
     200,
-    JSON.stringify({ leads: [{ ...LEAD, ...changes }], total: 1 }),
+    JSON.stringify({ leads: [{ ...LEAD, ...changes }], total: 1, weighing: true }),
   )
 }
 
@@ -89,6 +94,7 @@ describe('readLeads', () => {
     await expect(read()).resolves.toEqual({
       items: [LEAD, OLD_LEAD],
       total: 3,
+      weighing: true,
     })
     expect(fetchMock).toHaveBeenCalledWith('/api/leads/search', expect.anything())
     expect(new Headers(init?.headers).get('Authorization')).toBe(
@@ -99,9 +105,9 @@ describe('readLeads', () => {
   it('reads a lead that has no rating, with the fit the person gave it and without', async () => {
     const unrated = { ...LEAD, ...NO_RATING }
     const leads = [unrated, { ...unrated, own_fit: 4 }] satisfies ListedLead[]
-    stubFetch(async () => answer(200, { leads, total: 2 }))
+    stubFetch(async () => answer(200, leadsBody(leads)))
 
-    await expect(read()).resolves.toEqual({ items: leads, total: 2 })
+    await expect(read()).resolves.toEqual({ items: leads, total: 2, weighing: false })
   })
 
   it.each([
@@ -116,11 +122,12 @@ describe('readLeads', () => {
 
   it.each([
     ['a body that is not an object', () => answerText(200, 'null')],
-    ['a body without the total', () => answerText(200, '{"leads": []}')],
-    ['a total that is not a whole number', () => answerText(200, '{"leads": [], "total": 1.5}')],
-    ['a total below the leads it holds', () => answerText(200, JSON.stringify({ leads: [LEAD], total: 0 }))],
-    ['leads that are not a list', () => answerText(200, '{"leads": {}, "total": 0}')],
-    ['a lead that is not an object', () => answerText(200, '{"leads": [7], "total": 1}')],
+    ['a body without the total', () => answerText(200, '{"leads": [], "weighing": false}')],
+    ['a total that is not a whole number', () => answerText(200, '{"leads": [], "total": 1.5, "weighing": false}')],
+    ['a total below the leads it holds', () => answerText(200, JSON.stringify({ leads: [LEAD], total: 0, weighing: true }))],
+    ['leads that are not a list', () => answerText(200, '{"leads": {}, "total": 0, "weighing": false}')],
+    ['a lead that is not an object', () => answerText(200, '{"leads": [7], "total": 1, "weighing": false}')],
+    ['a body that does not say whether they weigh a job', () => answerText(200, '{"leads": [], "total": 0}')],
     ['a lead without its rated date', () => withLead({ scored_at: undefined })],
     ['a rated date that is not a date', () => withLead({ scored_at: 'yesterday' })],
     ['a publish date that is not a date', () => withLead({ published_at: 'soon' })],
@@ -147,6 +154,8 @@ describe('readLeads', () => {
       'a lead that does not say whether its posting changed since',
       () => withLead({ changed_since_rated: undefined }),
     ],
+    ['a lead that does not say whether it has a note', () => withLead({ noted: undefined })],
+    ['a reason to weigh it that is not text', () => withLead({ still_weighing: 1 })],
     ['matches that are not a list', () => withLead({ matches: 'Go' })],
     ['a gap that is not text', () => withLead({ gaps: [7] })],
     ['a pay ask in words', () => withLead({ pay_ask: 'plenty' })],

@@ -50,6 +50,17 @@ async def is_open(session: AsyncSession, posting_id: int) -> bool | None:
     return await session.scalar(select(Posting.closed_at.is_(None)).where(Posting.id == posting_id))
 
 
+async def is_there_to_stay(session: AsyncSession, posting_id: int) -> bool:
+    """Whether there is such a posting, which cannot be removed then until the transaction ends.
+
+    For a write that refers to it and does not hold the person's row, as the removal of a job of
+    their own does: the database would refuse the write once the job went.
+    """
+    held = select(Posting.id).where(Posting.id == posting_id)
+    found = await session.scalar(held.with_for_update(read=True, key_share=True))
+    return found is not None
+
+
 def text_to_rate(posting: ChosenPosting) -> str:
     """What a model is sent of one posting to rate it, or to answer a question about it."""
     return _text(posting, MAX_DESCRIPTION_CHARACTERS)

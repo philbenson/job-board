@@ -57,9 +57,11 @@ FILLED: Mapping[str, Callable[[Kept], Any]] = {
     "edits": lambda _: 0,
     "happened_on": lambda _: "2026-10-01",
     "losing": lambda _: 1,
+    "note": lambda _: "Ask about the tide.",
     "question": lambda _: "Is this one worth my evening?",
     "resume": lambda kept: kept.resume,
     "text": lambda _: "Mara Quill\nLed a team of eight.",
+    "title": lambda _: "Canal Engineer",  # a correction of nothing would change no posting
     "update_id": lambda kept: kept.update,
 }
 
@@ -187,6 +189,8 @@ class Request:
             return first["const"]
         if "enum" in first:
             return first["enum"][0]
+        if {"type": "null"} in _options(schema):
+            return None
         if "properties" not in first:
             raise Unfilled(repr(name))
         needed = {*first.get("required", []), *FILLED, *NAMES_A_POSTING}
@@ -234,7 +238,9 @@ async def client(planted: Planted) -> AsyncIterator[httpx.AsyncClient]:
 
 
 def keeps_everything(planted: Planted, reader: Reader, posting: int) -> Kept:
-    """The person stars the posting, applies, writes an update, and has both documents written."""
+    """The person stars the posting, applies, writes an update and a note, and has both documents
+    written.
+    """
     lines = RESUME.splitlines()
     tailored = {
         "source": lines,
@@ -249,6 +255,12 @@ def keeps_everything(planted: Planted, reader: Reader, posting: int) -> Kept:
     run(
         planted.database_url,
         "INSERT INTO lead_stars (person_id, posting_id) VALUES (:person, :posting)",
+        person=reader.id,
+        posting=posting,
+    )
+    run(
+        planted.database_url,
+        "INSERT INTO job_notes (person_id, posting_id, note) VALUES (:person, :posting, 'Mine.')",
         person=reader.id,
         posting=posting,
     )
@@ -331,8 +343,7 @@ async def test_nobody_else_learns_from_a_boards_posting_that_somebody_added_its_
 async def test_nothing_that_anybody_else_sends_keeps_its_owner_from_deleting_their_data(
     client: httpx.AsyncClient, planted: Planted, same_words: SameWords
 ) -> None:
-    # A mark, a star and a document hold the posting that they are on: with one of a stranger's
-    # there, the owner's deletion would fail.
+    # A mark, a star and a document hold the posting that they are on.
     for request in OF_A_POSTING:
         await request.sent(client, same_words.stranger, same_words.owned, same_words.kept)
     gone = await client.delete("/me", headers=same_words.owner.headers)
@@ -364,6 +375,18 @@ async def test_its_owner_can_change_and_take_back_what_they_keep_on_it(
     kept = keeps_everything(planted, owner, owned)
     answer = await request_.sent(client, owner, owned, kept)
     assert answer.status in range(200, 300), answer.body
+
+
+@each_request
+async def test_a_boards_posting_stays_as_the_board_gave_it(
+    client: httpx.AsyncClient, planted: Planted, request_: Request
+) -> None:
+    reader, listed = person_ready(planted), planted.posting()
+    planted.score(reader, listed)
+    kept = keeps_everything(planted, reader, listed)
+    before = every_row(planted.database_url)["postings"]
+    await request_.sent(client, reader, listed, kept)
+    assert every_row(planted.database_url)["postings"] == before
 
 
 @each_that_asks_a_model

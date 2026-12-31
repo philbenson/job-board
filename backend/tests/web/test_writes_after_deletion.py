@@ -21,6 +21,7 @@ from job_board.app import create_app
 from job_board.briefs.routes import REFUSALS as BRIEF_REFUSALS
 from job_board.briefs.routes import brief_model_factory
 from job_board.interview.routes import interview_model_factory
+from job_board.job_notes.note import JobNote
 from job_board.model_key.check import get_key_checker
 from job_board.questions.routes import NO_WORKING_KEY, question_model_factory
 from job_board.tailoring.routes import REFUSALS as RESUME_REFUSALS
@@ -30,13 +31,14 @@ from job_board.web.writes_after_deletion import NOT_SAVED
 
 WEIGHTS = {"fit": 40, "newness": 30, "pay": 20, "place": 10}
 AN_UPDATE = {"happened_on": "2026-10-01", "stage": "heard-back", "note": None}
+A_NOTE = {**dict.fromkeys(JobNote.model_fields), "note": "Ask about the tide."}
 A_LINK = {"address": "https://boards.greenhouse.io/quillfeather/jobs/4001"}
 A_KEY = {"provider": "anthropic", "key": f"sk-ant-api03-{secrets.token_urlsafe(48)}"}
 
 type Sent = tuple[str, str, dict[str, Any] | None]
 
 LATE: dict[str, Sent] = {
-    "star": ("PUT", "/stars/{posting}", None),
+    "own job": ("POST", "/own-jobs", {"title": "Harbour Engineer", "company": "Quillfeather"}),
     "weights": ("PUT", "/lead-weights", WEIGHTS),
     "profile": ("PUT", "/profile/own-rules", {"rules": ["No travel"]}),
     "filter words": ("PUT", "/filters/words", {"words": ["intern"]}),
@@ -47,6 +49,8 @@ LATE: dict[str, Sent] = {
 # Each waits its turn at the person's row, then looks for what it is about and finds nothing.
 FOUND_GONE: dict[str, tuple[Sent, int, str]] = {
     "mark": (("PUT", "/marks/{posting}", {"kind": "applied"}), 404, NO_SUCH_LEAD),
+    "star": (("PUT", "/stars/{posting}", None), 404, NO_SUCH_LEAD),
+    "note": (("PUT", "/leads/{posting}/note", A_NOTE), 404, NO_SUCH_LEAD),
     "update": (("POST", "/marks/{posting}/updates", AN_UPDATE), 404, NO_SUCH_MARK),
     # What the page asks when the answer to a change of a lead was lost.
     "standing": (("GET", "/leads/{posting}/standing", None), 404, NO_SUCH_LEAD),
@@ -55,14 +59,16 @@ FOUND_GONE: dict[str, tuple[Sent, int, str]] = {
     "resume": (("POST", "/leads/{posting}/resume", None), 409, RESUME_REFUSALS.no_working_key),
 }
 # Each looks for a row of the person's before it writes, so it finds none for a person who is gone,
-# as the mark and the update above do.
+# as the mark, the star, the note and the update above do.
 LOOK_FIRST = {
     "/interview/answer",
     "/interview/retry",
+    "/leads/{posting_id}/note",
     "/marks/{posting_id}",
     "/marks/{posting_id}/updates",
     "/marks/{posting_id}/updates/{update_id}",
     "/resume/text",
+    "/stars/{posting_id}",
 }
 ONLY_READ = {"/filters/words/preview", "/leads/search"}
 
@@ -189,6 +195,8 @@ async def test_a_late_request_finds_what_it_needs_gone(
 async def test_a_row_that_names_something_else_gone_is_still_a_fault(
     client: httpx.AsyncClient, lead: tuple[Reader, int], migrated_database_url: str
 ) -> None:
-    # No route deletes a posting. This stands for any fault of the service's own.
+    # A route that deletes a posting holds the person's row, so none does it while the star is on
+    # its way. This stands for any fault of the service's own.
+    star, _, _ = FOUND_GONE["star"]
     with pytest.raises(IntegrityError, match="fk_lead_stars_posting_id"):
-        await sent_as_it_goes(client, lead, LATE["star"], migrated_database_url, "postings")
+        await sent_as_it_goes(client, lead, star, migrated_database_url, "postings")

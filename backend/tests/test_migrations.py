@@ -20,6 +20,7 @@ HEAD_TABLES = [
     "fetch_runs",
     "filter_words",
     "interviews",
+    "job_notes",
     "lead_marks",
     "lead_questions",
     "lead_stars",

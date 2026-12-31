@@ -12,8 +12,8 @@ from planted_leads import Planted, Reader, client_for
 from sqlalchemy import text
 from statements_sent import statements_sent
 
-from job_board.marks.days import today_somewhere
 from job_board.marks.updates import MAX_UPDATES
+from job_board.text.days import today_somewhere
 
 REFUSED_BODY = b'{"detail":"sign-in required"}'
 HEARD_BACK = {"happened_on": "2026-09-08", "stage": "heard-back"}

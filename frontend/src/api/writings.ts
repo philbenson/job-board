@@ -8,13 +8,13 @@ import type { components, paths } from './schema.ts'
 /** How anything a model writes about a job stands, besides what was written. */
 export type WritingStanding = Omit<components['schemas']['BriefOfJob'], 'brief'>
 
-/** Refused when the job is not rated for the person, or the service will not. */
+/** Refused when the job is not the person's to act on, or the service will not. */
 export type Read<Of> = Outcome<{ stands: Of } | Refused>
 
 /** Refused when the one named is not the one that stands, which is left as it is. */
 export type ThrownAway = Outcome<'thrown-away' | Refused>
 
-const NOT_RATED = 'This job is no longer among those rated for you.'
+const NOT_A_LEAD = 'This job is no longer among your leads.'
 
 export const isCount = wholeFrom(0, Number.MAX_SAFE_INTEGER)
 /** A whole number from 1. */
@@ -69,7 +69,7 @@ export function askHowItStands<Of extends WritingStanding>(
       if (status === DONE[method]) {
         return isOf(answer) ? { stands: answer as Of } : null
       }
-      return isNoSuchLead(status, answer) ? { refused: NOT_RATED } : refusalIn(status, answer)
+      return isNoSuchLead(status, answer) ? { refused: NOT_A_LEAD } : refusalIn(status, answer)
     },
   })
 }

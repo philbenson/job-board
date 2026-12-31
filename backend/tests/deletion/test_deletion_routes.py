@@ -296,3 +296,31 @@ async def test_the_boards_of_one_person_are_not_told_from_anothers_of_that_day(
     assert removed == {datetime(2026, 3, 3, tzinfo=UTC)}
     assert len(kept) == 4
     assert set(kept.values()) <= today
+
+
+async def test_takes_a_job_that_the_person_added_whoever_has_something_on_it(
+    service: Service, someone: Someone
+) -> None:
+    """No request puts anything of anybody else's there, and what a fault put there goes too."""
+    another = Someone(someone.database_url)
+    for person in (someone, another):
+        await service.client.get("/me", headers=person.headers)
+    run(
+        someone.database_url,
+        "WITH added AS (INSERT INTO postings (person_id, source, board, external_id, title, "
+        "company_name, url, first_seen_at, last_seen_at) "
+        "VALUES (:owner, 'own', '', 'a-job', 'Engineer', 'Quillfeather', '', now(), now()) "
+        "RETURNING id), starred AS (INSERT INTO lead_stars (person_id, posting_id) "
+        "SELECT :other, id FROM added), marked AS (INSERT INTO lead_marks (person_id, posting_id, "
+        "kind, lead) SELECT :other, id, 'applied', '{}' FROM added) "
+        "INSERT INTO lead_writings (person_id, posting_id, kind) SELECT :other, id, 'brief' "
+        "FROM added",
+        owner=someone.person_id(),
+        other=another.person_id(),
+    )
+
+    assert (await delete_my_data(service, someone)).status_code == 204
+
+    assert not is_there(someone)
+    assert is_there(another)
+    another.remove()

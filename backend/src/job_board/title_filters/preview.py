@@ -15,9 +15,8 @@ from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.models import DroppedPosting, Posting
-from job_board.postings.duplicates import shown_among
+from job_board.postings.duplicates import NEWEST_FIRST, shown_among
 from job_board.postings.head import PostingHead
-from job_board.postings.left_to_rate import NEWEST_FIRST
 from job_board.table_codes import DropKind
 from job_board.title_filters.checks import Drop, Seeker
 from job_board.title_filters.search_and_checks import drops_among

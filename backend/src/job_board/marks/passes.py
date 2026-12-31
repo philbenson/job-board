@@ -9,7 +9,7 @@ from typing import NamedTuple
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from job_board.marks.days import LATEST_MARK_FIRST
+from job_board.marks.order import LATEST_MARK_FIRST
 from job_board.models import LeadMark
 from job_board.text.unseen_characters import as_seen
 

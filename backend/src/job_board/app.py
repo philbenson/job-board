@@ -13,6 +13,7 @@ from job_board.environment_refusal import RefusedEnvironment, refused_settings
 from job_board.interview import routes as interview_routes
 from job_board.interview.graph import build_interview_graph
 from job_board.interview.saver import interview_saver, saver_pool
+from job_board.job_notes import routes as job_note_routes
 from job_board.leads import routes as lead_routes
 from job_board.leads import star_routes, weight_routes
 from job_board.leads.search_turns import SearchTurns
@@ -24,6 +25,7 @@ from job_board.marks import update_routes as mark_update_routes
 from job_board.model_key import routes as model_key_routes
 from job_board.model_key.check_limits import CheckLimits
 from job_board.model_runs.tasks import ModelRuns
+from job_board.own_jobs import routes as own_job_routes
 from job_board.process_memory import close_own_memory
 from job_board.profiles import routes as profile_routes
 from job_board.provider_choice import routes as provider_choice_routes
@@ -99,6 +101,7 @@ def create_app(settings: Settings | None = None, *, routes_page: bool = True) ->
     app.include_router(filter_routes.router)
     app.include_router(health.router)
     app.include_router(interview_routes.router)
+    app.include_router(job_note_routes.router)
     app.include_router(weight_routes.router)
     app.include_router(lead_routes.router)
     app.include_router(links_routes.router)
@@ -106,6 +109,7 @@ def create_app(settings: Settings | None = None, *, routes_page: bool = True) ->
     app.include_router(mark_update_routes.router)
     app.include_router(me.router)
     app.include_router(model_key_routes.router)
+    app.include_router(own_job_routes.router)
     app.include_router(provider_choice_routes.router)
     app.include_router(profile_routes.router)
     app.include_router(question_routes.router)

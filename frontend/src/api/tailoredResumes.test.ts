@@ -15,7 +15,7 @@ import {
   writeTailoredResume,
 } from './tailoredResumes.ts'
 
-const NOT_RATED = 'This job is no longer among those rated for you.'
+const NOT_A_LEAD = 'This job is no longer among your leads.'
 const SHOWN = writtenResumeWith({ id: 21, edits: 2 })
 const NOT_SAVED =
   'This resume was changed, written again or thrown away since this page read it, so nothing was saved.'
@@ -90,10 +90,10 @@ describe('the routes of a tailored resume', () => {
     expect(await saveTailoredResumeEdit(signedIn, 7, SHOWN, 'x')).toEqual({ refused: message })
   })
 
-  it('says of a job that is not rated any longer that it is not', async () => {
+  it('says of a job that is no lead any longer that it is not', async () => {
     stubResumeService({ read: [() => resumeAnswer(404, { detail: 'no such lead' })] })
 
-    expect(await fetchTailoredResume(signedIn, 7)).toEqual({ refused: NOT_RATED })
+    expect(await fetchTailoredResume(signedIn, 7)).toEqual({ refused: NOT_A_LEAD })
   })
 
   it('throws away the resume that it names, as often changed as it was', async () => {

@@ -4,7 +4,7 @@ import type { FailureCode } from '../../api/interview.ts'
 import { EVERY_LEAD, type LeadQuery, type ListedLead, readLeads } from '../../api/leads.ts'
 import type { Mark, MarkToMake } from '../../api/marks.ts'
 import type { ModelProvider } from '../../api/modelProviders.ts'
-import { type GetToken, whyNot } from '../../api/request.ts'
+import { failed, type GetToken, whyNot } from '../../api/request.ts'
 import { spokenPosting } from '../job/spokenPosting.ts'
 import { type NotMade, useLeadChanges } from '../job/useLeadChanges.ts'
 import { PAGE_PARTS } from '../panel/pageParts.ts'
@@ -76,10 +76,6 @@ function wasMade({ postingId, wanted }: Problem, leads: ListedLead[]): boolean {
 
 function postingId(lead: ListedLead): number {
   return lead.posting_id
-}
-
-function readPage(getToken: GetToken, offset: number, signal: AbortSignal, query: LeadQuery) {
-  return readLeads(getToken, query, offset, signal)
 }
 
 /**
@@ -187,6 +183,18 @@ export function LeadsPanel({
     }
     setProblem((before) => (before !== null && wasMade(before, items) ? null : before))
   }, [])
+  // Whether they are still weighing any job, as the last answer that came said.
+  const [weighing, setWeighing] = useState(false)
+  const readPage = useCallback(
+    async (getToken: GetToken, offset: number, signal: AbortSignal, query: LeadQuery) => {
+      const read = await readLeads(getToken, query, offset, signal)
+      if (read !== 'aborted' && !failed(read)) {
+        setWeighing(read.weighing)
+      }
+      return read
+    },
+    [],
+  )
   const { shown, reading, failure, retry, more, search, refresh, changed, hold, isRead } = useListPages(
     readPage,
     postingId,
@@ -421,7 +429,7 @@ export function LeadsPanel({
         </p>
       )}
       {shown !== null && (shown.items.length > 0 || lookedFor !== '') && (
-        <LeadFilter shown={shown.query} onFind={find} />
+        <LeadFilter shown={shown.query} weighing={weighing} onFind={find} />
       )}
       {shown !== null && shown.items.length === 0 && lookedFor !== '' && (
         <p>{`No leads match: ${lookedFor}. Ask for less, or clear the form to see them all.`}</p>

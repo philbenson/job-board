@@ -107,6 +107,34 @@ describe('MarksPanel', () => {
     expect(list).not.toHaveTextContent('Marked')
   })
 
+  it('says of a job that the person added that they closed it, since no board lists it', async () => {
+    service([markWith({ lead: leadWith({ source: 'own' }), still_open: false })])
+
+    render(<MarksPanel kind="applied" />)
+
+    const list = await screen.findByRole('list', { name: /^Jobs you applied to/ })
+    expect(list).toHaveTextContent('· You closed this job')
+    expect(list).not.toHaveTextContent('No longer listed')
+  })
+
+  it('says what the person thinks of a job now, beside what they thought when they marked it', async () => {
+    service([
+      markWith({
+        lead: leadWith({ own_fit: 2 }),
+        own_fit: 4,
+        still_weighing: 'The commute.',
+        noted: true,
+      }),
+    ])
+
+    render(<MarksPanel kind="applied" />)
+
+    expect(await screen.findByText('Still weighing: The commute.')).toBeVisible()
+    expect(screen.getByRole('button', { name: /^Show your note/ })).toBeVisible()
+    expect(screen.getByText('Your fit 4 out of 5')).toBeVisible()
+    expect(screen.getByText('Your fit 2 out of 5').closest('details')).not.toBeNull()
+  })
+
   it('never says how a job was rated that had no rating when it was marked', async () => {
     service([
       markWith({ lead: leadWith({ posting_id: 1, title: 'Rated' }) }),

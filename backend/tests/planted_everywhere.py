@@ -92,6 +92,10 @@ PLANTS = {
         "VALUES (:person, :posting, 'resume', jsonb_build_object('edited', "
         "CAST(:tag AS text)), now())"
     ),
+    "job_notes": (
+        "INSERT INTO job_notes (person_id, posting_id, note, agency) "
+        "VALUES (:person, :posting, :tag, :tag)"
+    ),
     "interviews": "INSERT INTO interviews (person_id, thread_id) VALUES (:person, :tag)",
     "checkpoints": (
         "INSERT INTO checkpoints (thread_id, checkpoint_id, checkpoint) VALUES (:tag, 'a', '{}')"
