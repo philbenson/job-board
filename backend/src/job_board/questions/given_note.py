@@ -1,7 +1,8 @@
-"""What a question's model is given of the note that a person keeps beside a job.
+"""What a question's model is given of what a person wrote beside a job: their note, their
+reason for passing on it and their updates.
 
-The addresses in a note are not for the model. The fields that hold one are left out by name,
-and one written in the words, whichever field they stand in, is taken out where its beginning
+The addresses in these are not for the model. The fields of a note that hold one are left out
+by name, and one written in the words, wherever they stand, is taken out where its beginning
 tells it from the words.
 """
 
@@ -22,7 +23,10 @@ _ADDRESS = re.compile(
 
 
 def given_words(words: str) -> str:
-    """Words of a note as the person sees them. Some may be an employer's, copied into it."""
+    """The person's words as they see them, but for each address that ``_ADDRESS`` can tell.
+
+    Some may be an employer's, copied into them.
+    """
     return _ADDRESS.sub("(web address left out)", as_seen(words))
 
 

@@ -269,9 +269,13 @@ def _marked_job(mark: Mark) -> dict[str, Any]:
         **_theirs(mark),
         "still_open": mark.still_open,
         "marked": mark.happened_on.isoformat() if mark.happened_on else _day(mark.marked_at),
-        "reason_for_passing": mark.reason,
+        "reason_for_passing": mark.reason and given_words(mark.reason),
         "updates": [
-            {"on": update.happened_on.isoformat(), "stage": update.stage, "note": update.note}
+            {
+                "on": update.happened_on.isoformat(),
+                "stage": update.stage,
+                "note": update.note and given_words(update.note),
+            }
             for update in mark.updates
         ],
     }

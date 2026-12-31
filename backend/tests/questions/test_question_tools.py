@@ -426,6 +426,42 @@ async def test_no_web_address_in_the_words_of_a_note_is_given(
     assert "harbour.example.com" not in json.dumps(lead).lower()
 
 
+async def test_no_web_address_in_a_reason_for_passing_or_an_update_is_given(
+    planted: Planted, sessions: Sessions
+) -> None:
+    reader = planted.person()
+    passed, silent, applied = (planted.posting(title=name) for name in ("Tide", "Lamp", "Crane"))
+    day = "2026-10-03"
+    async with client_for(planted.database_url) as client:
+        for posting, mark in (
+            (passed, {"kind": "passed", "reason": "Pays less than www.harbour.example.com says."}),
+            (silent, {"kind": "passed"}),
+            (applied, {"kind": "applied"}),
+        ):
+            planted.score(reader, posting)
+            answer = await client.put(f"/marks/{posting}", json=mark, headers=reader.headers)
+            assert answer.status_code == 200
+        for note in ("Call at https://harbour.example.com/call?a=b, at nine.", None):
+            update = {"happened_on": day, "stage": "interview", "note": note}
+            answer = await client.post(
+                f"/marks/{applied}/updates", json=update, headers=reader.headers
+            )
+            assert answer.status_code == 201
+    run = RunReading(sessions, reader.id)
+
+    passes = (await given(run, "find_marked", kind="passed"))["jobs"]
+    [job] = (await given(run, "find_marked", kind="applied"))["jobs"]
+
+    assert {one["id"]: one["reason_for_passing"] for one in passes} == {
+        passed: "Pays less than (web address left out) says.",
+        silent: None,
+    }
+    assert [update["note"] for update in job["updates"]] == [
+        None,
+        "Call at (web address left out), at nine.",
+    ]
+
+
 @pytest.mark.parametrize(
     ("before", "repeated", "after"), [("", "a", ""), ("https:", ".", ""), ("https:", ".", "a")]
 )
