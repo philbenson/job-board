@@ -1,6 +1,6 @@
 # Front end
 
-The job board's web app: React and TypeScript, built with Vite. This page is for whoever changes it; [what job-board does](../docs/what-it-does.md) describes the features themselves.
+The job board's web app: React and TypeScript, built with Vite. This page is for whoever changes it; [what job-board does](../docs/what-it-does.md) describes the features themselves. Run every command on this page from this folder.
 
 ## Installing
 

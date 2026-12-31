@@ -4,7 +4,7 @@ This folder holds the service that the web app asks, in Python with FastAPI, and
 
 The backend also owns the database's tables, through its Alembic migrations, and builds the image of two scheduled functions. [How the parts fit together](../docs/architecture.md) shows where it stands among the others. Before you change the code, read [Changing the code](../docs/changing-the-code.md): the rules each package holds to, and every place to touch when you add something.
 
-To start it, with `backend/.env` filled in as [getting started](../docs/getting-started.md) shows:
+To start it from the repository root, with `backend/.env` filled in as [getting started](../docs/getting-started.md) shows:
 
 ```sh
 docker compose up -d --wait db
@@ -161,7 +161,7 @@ A guard holds them to that. `tests/only_this_computer.py` refuses a connection t
 
 Resume text is read in a child process with limits on its time and memory. macOS refuses the memory limit, so the tests of it run on Linux alone, in the continuous integration.
 
-The [web app](../frontend/README.md), the [fetcher](../fetcher/README.md#testing-it), the [functions' infrastructure](../infra/README.md#working-on-these-files) and the [public-content check](../tools/README.md) have their commands on their own pages. A change to this page alone starts the backend's checks, and no deploy.
+The [web app](../frontend/README.md), the [fetcher](../fetcher/README.md#testing-it), the [functions' infrastructure](../infra/README.md#working-on-these-files) and the [checks in `tools/`](../tools/README.md) have their commands on their own pages. A change to this page alone starts the backend's checks, and no deploy.
 
 ## The API description
 
@@ -173,7 +173,7 @@ cd ../frontend
 npm run api:types
 ```
 
-`npm run api:types` needs the generator of the types [installed](../frontend/README.md#commands), and installed again after each change to `frontend/codegen/package-lock.json`. A backend test fails while `openapi.json` is behind the routes, and the web app's workflow fails while the types are behind the file.
+The last line needs the generator of the types [installed](../frontend/README.md#commands), and installed again after each change to `frontend/codegen/package-lock.json`. A backend test fails while `openapi.json` is behind the routes, and the web app's workflow fails while the types are behind the file.
 
 ## The packages
 

@@ -187,7 +187,7 @@ What the program's exit code says:
 | 1 | any of those boards failed, a board no link names any longer could not be closed, the links could not be read, the database failed, the run was interrupted, or it did not hold a lock that it released, as the end of this section explains |
 | 2 | before any board was tried: the settings are refused, the database cannot be reached or refuses the connection, or it is not migrated |
 
-`go run` does not pass the code on: it prints `exit status 2` and exits 1 itself. To see the code, build the program with `go build -o /tmp/fetcher ./cmd/fetcher` and run `/tmp/fetcher` with the same settings.
+`go run` does not pass the code on: it prints `exit status 2` and exits 1 itself. To see the code, build the program from this folder with `go build -o /tmp/fetcher ./cmd/fetcher` and run `/tmp/fetcher` with the same settings.
 
 When the database refuses the connection, the log names it by its PostgreSQL condition code: `28P01` is a refused password, `3D000` no such database. One that gave no code did not answer, and is most likely not running.
 
@@ -233,9 +233,11 @@ It differs from the command in five ways:
 
 ## Testing it
 
-The tests need the database running (`docker compose up -d --wait db` from the repository root) and [uv](https://docs.astral.sh/uv/). Each test package creates its own database, migrates it with the backend's migrations, and drops it at the end, so test runs never share one. They use `DATABASE_URL`'s server, or else the one in `backend/.env.example`.
+The tests need the database running (from the repository root, `docker compose up -d --wait db`) and [uv](https://docs.astral.sh/uv/). Each test package creates its own database, migrates it with the backend's migrations, and drops it at the end, so test runs never share one. They use `DATABASE_URL`'s server, or else the one in `backend/.env.example`.
 
 No test talks to a source: each serves an invented board, or invented pages of one, from the `testdata/` in that source's package under `internal/`, from a local test server.
+
+From this folder:
 
 ```sh
 test -z "$(gofmt -l .)"

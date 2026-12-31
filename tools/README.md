@@ -1,11 +1,12 @@
 # Repository tools
 
-This folder holds two tools:
+This folder holds three tools:
 
 - [the public-content check](#the-public-content-check), which keeps private details out of this public repository. Read its section before you commit: the check stops a commit or a push only once you have [turned its hooks on](#the-git-hooks);
-- [the notice about the scheduled functions](#the-notice-about-the-scheduled-functions), which a workflow runs once a day.
+- [the notice about the scheduled functions](#the-notice-about-the-scheduled-functions), which a workflow runs once a day;
+- [the check of the samples](#the-check-of-the-samples), which finds commands on the pages that name something no longer in the code.
 
-The tests of both run with one command, from the repository root:
+The tests of all three run with one command, from the repository root:
 
 ```sh
 python3 -m unittest discover -s tools/tests
@@ -113,3 +114,33 @@ Anyone can read the issue and the workflow's log. The issue holds at most two sh
 It exits 0 when it could look, whatever it found, and 2 when it could not. It refuses to run outside GitHub Actions, where it would open the issue under your own name. To have it look now, start **functions behind** from the Actions page.
 
 Its tests never ask GitHub anything. They put a stand-in in place of `github`, the one function that reaches it.
+
+## The check of the samples
+
+The pages give commands to copy, and a page does not change by itself when a file or an option is renamed. `samples_check.py` reads every sample, which is a block of code on a tracked page, and every command inside a line of text. It looks up names in them that this repository makes: files and folders, modules and their options, npm scripts, settings, Docker's services and arguments, names on AWS in an `aws` command, names in Terraform, the tables, columns and codes in SQL, the versions that the workflows use, and the message, the fields or the counts of a printed line. One that is gone fails, with its page and line and where it was looked for.
+
+From the repository root:
+
+```sh
+python3 tools/samples_check.py
+```
+
+When you write a sample:
+
+- **Say where it starts**, in words above it, in the same section or in one that holds that section: "from `backend/`", "from this folder", "from the repository root" or "in the same terminal", which is where the sample before it ended. The nearest of these counts, and a path is looked up from there alone.
+- **Label it** `sh`, `bash`, `shell` or `console` for commands, `sql` for a query, and `text` for printed lines. With no label, it is read as a drawing of folders. Where lines of commands start with `$ `, the other lines are taken for what was printed, and are not read.
+- **Mark one that names nothing of this repository**, or it fails. The mark goes right above the sample, and gives the reason: `<!-- not checked: every name in it is Amazon's -->`. GitHub does not show it. One above a sample that can be looked up fails too.
+- **Teach the script** a command that is right and fails, or that it does not know, with a test. A setting that another program reads goes in its list `THEIRS`.
+
+It runs no sample, so it cannot tell that a command works, prints what the page says, or comes in the right order. Nor does it look at:
+
+- options of other programs, and names from AWS, GitHub, Clerk or Render;
+- a program that it does not know, and what is given to it;
+- the value of most options, or an option alone in a line of text;
+- words that a log is searched for, values in a printed line, and versions of base images;
+- the words around a sample, and one that is only indented;
+- where a name is found: a comment, or another thing's name, will do.
+
+It needs only Python 3.9 or newer. It exits 0 when nothing failed, 1 when something did, and 2 when it could not run. The workflow `.github/workflows/samples-check.yml` runs it on every push. On `main` a failure is only noted on the run, which passes all the same, since Render waits for every check and a wrong page should not hold a deployment back.
+
+Its tests write their own pages in a small invented repository, so no change to a real page can fail them. They run in the public check, which does hold a deployment back.
