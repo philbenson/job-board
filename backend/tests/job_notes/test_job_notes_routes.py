@@ -15,11 +15,14 @@ from waiting_sessions import another_connection, until_waiting
 from job_board.job_notes.note import (
     MAX_AGENCY_LENGTH,
     MAX_FURTHER_LINKS,
+    MAX_NAME_LENGTH,
     MAX_NOTE_LENGTH,
+    MAX_QUESTION_LENGTH,
     MAX_QUESTIONS,
     MAX_TECHNOLOGIES_LENGTH,
     MAX_WEIGHING_LENGTH,
 )
+from job_board.text.web_address import MAX_ADDRESS_LENGTH
 from job_board.web.recognized_refusals import NO_SUCH_LEAD
 from job_board.web.unreadable_stored_data import Unreadable
 
@@ -212,21 +215,36 @@ async def test_each_text_is_kept_as_every_other_that_people_write(planted: Plant
         }
 
 
-async def test_as_much_as_a_note_may_hold_is_kept_whole(planted: Planted) -> None:
+@pytest.mark.parametrize("letter", ["a", "\u6e2f"], ids=["one byte each", "three bytes each"])
+async def test_as_much_as_a_note_may_hold_is_kept_whole(planted: Planted, letter: str) -> None:
     reader = planted.person()
     lead = a_lead(planted, reader)
+
+    def full(length: int, number: int = 10) -> str:
+        """A text of ``length`` letters. It opens with ``number``, so that no two need be alike."""
+        return f"{number}".ljust(length, letter)
+
+    def address(number: int) -> str:
+        return f"https://example.com/{number}".ljust(MAX_ADDRESS_LENGTH, "a")
+
     most = {
-        "note": "a" * MAX_NOTE_LENGTH,
-        "still_weighing": "b" * MAX_WEIGHING_LENGTH,
-        "technologies": "c" * MAX_TECHNOLOGIES_LENGTH,
-        "agency": "d" * MAX_AGENCY_LENGTH,
+        "note": full(MAX_NOTE_LENGTH),
+        "still_weighing": full(MAX_WEIGHING_LENGTH),
+        "technologies": full(MAX_TECHNOLOGIES_LENGTH),
+        "agency": full(MAX_AGENCY_LENGTH),
+        "workplace_rating": {**RATING, "whose": full(MAX_NAME_LENGTH), "url": address(10)},
+        "application_form": {
+            **FORM,
+            "questions": [full(MAX_QUESTION_LENGTH, 10 + n) for n in range(MAX_QUESTIONS)],
+        },
         "further_links": [
-            {"name": "One", "url": f"https://example.com/{number}"}
-            for number in range(MAX_FURTHER_LINKS)
+            {"name": full(MAX_NAME_LENGTH), "url": address(10 + n)}
+            for n in range(MAX_FURTHER_LINKS)
         ],
     }
     async with client_for(planted.database_url) as client:
-        assert (await write(client, reader, lead, **most)).status_code == 200
+        written = await write(client, reader, lead, **most)
+        assert written.status_code == 200, written.text
         assert await kept(client, reader, lead) == most
 
 
