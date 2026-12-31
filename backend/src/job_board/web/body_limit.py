@@ -25,8 +25,9 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 # The longest body that a route here takes is a note on a job: 217,000 bytes with every field
 # full of letters of three bytes each, such as Chinese. Only a full note of mostly emoji, at
-# four bytes each, is over this, and refused. A document beside a job always fits: it takes
-# 245,000 bytes when all of it is emoji.
+# four bytes each, is over this, and refused. A document beside a job fits even then, at
+# 245,000 bytes. These are of UTF-8: letters sent as ``\u`` escapes take two or three times as
+# much, so the longest texts of them are refused.
 LARGEST_BODY_BYTES = 256 * 1024
 # A body at the cap arrives in this at about 9 KB a second. On a slower line the longest
 # bodies are refused, and one of a few thousand letters still arrives.
