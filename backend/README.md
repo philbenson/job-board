@@ -192,7 +192,7 @@ Under `src/job_board/`, the larger parts are packages and the smaller ones are m
 | `model_key` | tries a person's model key, seals it, and never shows it again; keeps why it failed, or why scoring last stopped on it |
 | `model_runs` | what everything a person asks a model for shares: one at a time, the day's limit, how a run goes on after its route has answered, and how it ends |
 | `own_jobs` | the jobs that a person adds themselves: adding one, correcting it, closing it, and removing it with all that is on it |
-| `postings` | which postings count for a person, which are one job listed on several boards, which are left to rate, which a rating, a mark, a star or a writing covers, what a job that a person added holds, and the text of one as a model reads it |
+| `postings` | which postings count for a person, which are one job listed on several boards, which are left to rate, which a rating, a mark, a star, a note or a writing covers, what a job that a person added holds, and the text of one as a model reads it |
 | `profiles` | what a person says of their work and of the job they want: what each section may hold, the one document that keeps them all, and its text as a model reads it |
 | `provider_choice` | what a person is shown when they choose a model provider: whose keys they can save, about what each use of one would cost, and how many ratings, questions, briefs and tailored resumes a day may have |
 | `providers` | everything the service knows of each model provider: client, model, prices, failures, refused settings |

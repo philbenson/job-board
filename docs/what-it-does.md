@@ -196,7 +196,7 @@ Each link says whether its board has been read yet, and whether the job is open,
 
 The other jobs on that board can become leads too, like any other job that fits. If the board is one the fetcher's settings name, it is read for everybody. If only links name it, its jobs are rated for, and shown to, only the people who have a link to one of them.
 
-A job whose link is removed keeps its score, and any mark, star or writing. It leaves the person's leads with the rest of its board, unless the settings name that board or another of their links does.
+A job whose link is removed keeps its score, and any mark, star, note or writing. It leaves the person's leads with the rest of its board, unless the settings name that board or another of their links does.
 
 These are refused, and the page says why:
 
@@ -307,7 +307,7 @@ What stays, and what a deletion cannot reach, is in [Personal data](personal-dat
 
 ## Limits
 
-A day here is any 24 hours, not a calendar day. Requests that failed count towards the limits on questions, briefs and tailored resumes, since they may have been paid for. An interview's limit counts each reply that came, one that could not be used included, and no request that got none.
+A day here is any 24 hours, not a calendar day. Requests that failed count towards the limits on questions, briefs and tailored resumes, since they may have been paid for. An interview's limit counts each reply that came, one that could not be used included, and no request that got none. Removing [a job that they added](#jobs-that-a-person-adds) gives back the places that its rating, its brief and its tailored resume took in the day's limits, though the counts of their [usage](#usage) stay.
 
 | What | Limit |
 | --- | --- |
