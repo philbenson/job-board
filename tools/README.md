@@ -16,7 +16,7 @@ python3 -m unittest discover -s tools/tests
 This repository is public. `public_check.py` keeps three things out of it:
 
 - the name of a private repository, in any spelling within one line: any case, hyphens, underscores, dots, spaces, inside a path, or run together. The script holds only SHA-256 hashes of the name, never the name itself;
-- email addresses, except documentation domains (`example.com`, `example.org`, `example.net` and their subdomains), GitHub's no-reply addresses (`…@users.noreply.github.com`), `noreply@github.com` and `git@github.com`. A URL with a user and password has the same shape as an address, so test and deployment URLs use `example.com` hosts. The name and the domain may have accented letters;
+- email addresses, except documentation domains (`example.com`, `example.org`, `example.net` and their subdomains), GitHub's no-reply addresses (`…@users.noreply.github.com`), `noreply@github.com` and `git@github.com`. A URL with a user and password has the same shape as an address, so test and deployment URLs use `example.com` hosts. An address may have accented letters, before its `@` and after it;
 - phone numbers: North American numbers whose area code and exchange start with 2 to 9, and `+` followed by 10 to 15 digits. The parts of a North American number are separated by a dot, a slash, a space or a dash, the no-break ones of word processors and web pages included. Three limits or sizes of three, three and four digits, joined by slashes or dashes, look the same and are refused: put spaces around each one, as in `250 / 500 / 1000`. Numbers in the fictional range `555-0100` to `555-0199` are allowed, so test data uses those.
 
 It looks at:
@@ -32,7 +32,7 @@ A file with a NUL byte in its first 8 KB is skipped as binary; its path is still
 It leaves out two things on purpose:
 
 - an address with a hyphen straight after its ending, and a number that touches a letter or another digit. Hashes, versions and unfinished addresses look the same. A digit after an address and an underscore beside a number hide nothing, so a number after `resume_` in a file's name is found;
-- the copy of a tag inside a merge. When a signed tag is merged, git keeps the tag's text, with its tagger's name and address, in the merge commit's `mergetag` header, and no mode reads that header.
+- the copy of a tag inside a merge. When a signed tag is merged, git keeps the tag's text, with its tagger's name and address, in the merge commit's `mergetag` header, and the check never reads that header.
 
 Its output can end up in a public CI log, so a finding never repeats what it found. Each finding prints a location, a rule and a redacted form: an email as `j***@g***`, a phone number as its last two digits, the private name not at all. A path holding a finding is printed with that part masked. The last line counts the files, commits, ref names, findings and binary files skipped.
 
@@ -95,7 +95,8 @@ It compares `main` with the commit of the last deployment that succeeded, over t
 
 | What it finds | What it does |
 | --- | --- |
-| no run of a deployment is listed, and `main` is less than 90 days old | nothing: no deployment has succeeded yet |
+| GitHub lists no deployment that succeeded, and `main` is less than 90 days old, which is as long as GitHub keeps a run | nothing: no deployment has succeeded yet |
+| GitHub lists none, and `main` is older than that | compares `main` with itself as it was 90 days ago, as said below |
 | the deployed commit is no longer in `main`'s history | opens the issue at once, unless it is open already |
 | no file differs | closes its issue, if one is open |
 | files differ, and the oldest change to them was merged less than a day ago | closes its issue, if one is open |
@@ -103,7 +104,7 @@ It compares `main` with the commit of the last deployment that succeeded, over t
 
 So after a deployment the issue closes even when newer changes are waiting. GitHub sends no message about an issue that stays open, so the next change that waits too long needs a new one.
 
-GitHub keeps a run of a public repository for 90 days at most, and `RUNS_KEPT_DAYS` in the script holds that number. When no run is listed and `main` is older than that, no deployment succeeded in the last 90 days, and which commit the functions run is not known here. The script then compares `main` with `main` as it stood 90 days ago, by the last three rows of the table, but closes nothing: the change that an open issue tells of may be older still. The issue it opens says that no deployment succeeded in those days, and names no commit that the functions run. If you set a shorter time for the repository, under **Settings**, **Actions**, **General**, the issue can say 90 days after fewer.
+GitHub keeps a run of a public repository for 90 days at most, and `RUNS_KEPT_DAYS` in the script holds that number. When no run is listed and `main` is older than that, no deployment succeeded in the last 90 days, and which commit the functions run is not known here. The script then compares `main` with `main` as it stood 90 days ago, by the last three rows of the table, but closes nothing: the change that an open issue tells of may be older still. The issue it opens says that no deployment succeeded in those days, and names no commit that the functions run. If you have GitHub keep this repository's runs for less time, under **Settings**, **Actions**, **General**, the issue can say 90 days when fewer have passed since a deployment succeeded.
 
 It knows its own issue by the title and by who opened it, so an issue of the same title that somebody else opened is left alone. An open issue is never rewritten: it says what was true when it was opened. If you close it while the functions are still behind, the next look opens another.
 

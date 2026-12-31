@@ -35,7 +35,7 @@ A person uploads one PDF, which replaces any before it. The service reads its te
 
 The service shows the text it read, and the person corrects it, or types it in where nothing could be read. What they save is their checked copy, and only that is used by the interview, the briefs and the tailored resumes. If a newer file has replaced the one the text came from, the save is refused.
 
-The service takes three files at once, one for each person, and reads one at a time, for at most 15 seconds. An upload past that is refused as busy before any of it is read, and so is one that waits 15 seconds without a turn, or whose reading the service cannot start. A file that takes more than 69 seconds to arrive is given up. Each has to be sent again.
+The service takes three files at once, one for each person, and reads one at a time, for at most 15 seconds. A fourth file, or a second one of the same person's, is refused as busy before any of it is read. A file that waits 15 seconds without a turn, or whose reading the service cannot start, is refused as busy too, and one that takes more than 69 seconds to arrive is given up. A file refused or given up has to be sent again.
 
 ## The interview
 
@@ -47,8 +47,8 @@ The interviewer is a model on the person's own key, which fills in the profile b
 - A person can close the page and come back: the conversation is kept, and waits on their answer.
 - An answer goes only to the question it was written for. One sent from a page that still shows a question answered since is refused, and asks the model nothing.
 - A turn that failed can be tried again, and goes on from the last step saved. The person's answer is saved first, so a turn that fails after that does not ask for it twice.
-- The interviewer has four replies for each answer, for saving, correcting a save and asking on. After the fourth the interview waits on its question. If the fourth asked none, or a save beside it was refused, the service says instead whether anything of the answer was saved.
-- An interview stops at [its limit](#limits), and says so. It does not wait on a question it could no longer read the answer to. An answer sent with no request left is said to be unused.
+- For each answer, the interviewer may reply up to four times: to save what it learned, to correct a save that was refused, and to ask its next question. After the fourth reply the interview waits for the person. If that reply asked no question, or tried a save that was refused, the service adds a line of its own, which says whether anything of the answer was saved.
+- An interview may make [a limited number of requests](#limits) to the model. It stops at the last, and says so. It does not wait on a question it could no longer read the answer to. If an answer comes when no request is left, the interview says that it was not used.
 - Deleting the interview removes the whole conversation. What it saved into the profile stays.
 
 ## The profile
@@ -96,14 +96,14 @@ The filters drop a posting by its title alone, before any model reads it. They j
 | A junior level | the title names a junior, entry-level or new graduate job, and the person has said which nearby titles they would consider | the title is open to a higher level too, or is a recruiting job's and names whom it hires, or the person said that a lower level is fine, or one of their titles names such a level or training |
 | A language | the title names programming languages, and none of them is among their skills | the title names any one of their skills, or the language that a framework among them is written in, or their skills name no language yet |
 
-Every posting dropped is listed with the word that dropped it, and what would let it back. A person lets one back by changing their list or their profile, never for one posting alone:
+Every posting dropped is listed with the word that dropped it, and what would let it back. A person lets one back by changing their list of ruled out words or their profile, never for one posting alone:
 
 - for a word, by taking it off the list, or by adding the job to their target or nearby titles;
 - for training, by listing a title that names it;
 - for a junior job, by listing a title that names such a level or training, or by saying that a lower level is fine;
 - for a language, by adding a skill that the title names.
 
-The dropped postings are judged again at every run of scoring, so one that nothing drops any more is rated in its turn. Before a change to the words is saved, the page shows what it would drop and what it would let back. The service works out one such preview at a time, with two more waiting at most, one for each person. It refuses one past that as busy, and one that waits five seconds without a turn.
+The dropped postings are judged again at every run of scoring, so one that nothing drops any more is rated in its turn. Before a change to the list of ruled out words is saved, the page shows which postings the change would drop, and which it would let back. The service works out one such preview at a time, with two more waiting at most, one for each person. It refuses one past that as busy, and one that waits five seconds without a turn.
 
 The filters read words, not meaning, and they do not read the level that a job board gives a posting, since it is wrong too often.
 
@@ -113,20 +113,20 @@ Scoring rates each open posting left for a person against their profile, with a 
 
 Scoring is a command that a schedule starts, so new leads appear after a run, not while a person waits. [Scoring by hand](../backend/README.md#scoring-by-hand) says how to run it, and what it does when a request fails.
 
-Each job is rated once, against the profile as it was then. So where scoring runs on a schedule, it waits until the profile has gone half an hour without a change. An interview left alone for longer than that is rated on what it has saved so far. A person who runs the scoring command themselves does not wait.
+Each job is rated once, against the profile as it was then. So the [schedule on AWS](../infra/README.md) waits until the profile has gone half an hour without a change. If a person leaves an interview alone for longer than that, jobs are rated against what it has saved into the profile so far. The scoring command does not wait, whether a person starts it or a schedule of their own does.
 
 For each posting it keeps:
 
 - a score from 1 to 5 and a one-line reason;
 - how well the job fits, out of 100, with up to five matches and up to five gaps;
 - the pay, the kind of workplace and the days in the office that the posting states;
-- what to ask for: at least the person's floor, within the posted pay, and at most three times what they ask for.
+- the pay that the model suggests asking for: at least the least that the person would take, and at most three times what their profile says they ask for. It is above the posted pay only where the least they would take is.
 
 The posted pay is the model's reading of the posting, which can be wrong, and the page says so.
 
 **At most 100 postings are rated for a person in 24 hours**, which holds down what a day of scoring costs them. A request that brought no rating counts as one of the 100 where the company may bill it all the same. One that the company refused for the key, its credit or its limits costs nothing and is not counted.
 
-**Some postings that could not be rated wait a day** before they are asked about again. They are the ones that the company refused for what they hold, or gave no answer about, and any that scoring failed on in a way nobody foresaw. One of these last counts as one of the 100 even if nothing was sent. A posting whose reply came, but held no usable rating, is not asked about again at all. Both hold for that board's copy alone: a copy of the job on another board may still be asked about.
+**Some postings that could not be rated wait a day** before they are asked about again. They are the ones that the company refused for what they hold, or gave no answer about, and any that scoring failed on in a way nobody foresaw. One of these last counts as one of the 100 even if nothing was sent. A posting whose reply came, but held no usable rating, is not asked about again at all. The day's wait, and not being asked about again, each hold for that one posting alone: a copy of the job on another board may still be asked about.
 
 **A model reads the words a person would see on the posting's page**, for scoring and for all else it does with a posting. Words that the posting's own HTML hides are left out, and so are characters that are drawn as nothing. Three ways of hiding words are looked for:
 
@@ -134,20 +134,20 @@ The posted pay is the model's reading of the posting, which can be wrong, and th
 - the `hidden` attribute;
 - an element's own style, where it says not to draw the element, makes it invisible or gives its letters no size.
 
-Words hidden in any other way are read as if they were seen, and reach the model. They may be hidden by a style sheet, by another style, such as a place off the page or the color of the page behind them, or by an element that stands inside 100 open ones.
+Words hidden in any other way are read as if they were seen, and reach the model. They may be hidden by a style sheet, or by another style, such as a place off the page or the color of the page behind them. Nor does the service see what hides words on an element more than about 100 elements deep in the page, since it looks no deeper.
 
 A rating, like the answer to a question, reads the beginning and the end of a very long posting, while a brief and a tailored resume read all of one of up to 24,000 characters.
 
 **A job on several boards is rated once and shown once.** Two postings are one job when their company, title and place read alike, leaving aside capitals, spaces and punctuation. A company under two names, or a place written another way, is not recognised. So a job that is on Jobicy and on its employer's board is usually rated and shown twice, since Jobicy names a country where an employer names a city. A job is also scored again, on another board, when the fetcher's settings no longer name the board it was scored on, only other people's links do, and the person has no link to a job on it.
 
-**An employer can reword a posting later.** The lead then shows the new title and place, but the job is not scored again: its score and its reason stay as they were made, from the old words. Greenhouse dates the last change of a posting, so the list says beside such a lead that its posting was changed after it was scored, though not whether anything a reader would notice is different. The other sources give no such date, and nothing is said of a posting that was listed after the job was scored, from its posting on another board. If the job is on several boards and only one rewords it, the two postings stop being one job. A copy of a job that the person [marked](#marks) is then a lead again, or is scored again, and a copy of one that they [starred](#stars) has no star.
+**An employer can reword a posting later.** The lead then shows the new title and place, but the job is not scored again: its score and its reason stay as they were made, from the old words. Greenhouse dates the last change of a posting, so the list says beside such a lead that its posting was changed after it was scored, though not whether anything a reader would notice is different. The other sources give no such date, so nothing is said of their postings. Nor is anything said where the job was scored from its posting on one board, and the posting shown was listed on another board only after that. If the job is on several boards and only one rewords it, the two postings stop being one job. A copy of a job that the person [marked](#marks) is then a lead again, or is scored again, and a copy of one that they [starred](#stars) has no star.
 
 ## Links
 
 A person pastes the address of a job on Greenhouse, Lever or Ashby. The service keeps which source, board and posting it names. It never keeps the address, and never opens it.
 
 1. The next run of the fetcher reads that job's board, and stores every open job on it.
-2. The person's next run of scoring with room under the daily limit rates the job before any other. [It waits](#scoring) for a profile that has just changed, as for every other job. It does so whatever their titles, places and filters say, unless they have marked the job. Copies on other boards then read that rating.
+2. The person's next run of scoring with room under the daily limit rates the job before any other. [It waits](#scoring) for a profile that has just changed, as for every other job. The job is rated whatever their titles, places and filters say, unless they have marked it. Copies on other boards then read that rating.
 
 Each link says whether its board has been read yet, and whether the job is open, closed or not listed there. Once the job is scored, it also shows its score, its fit and the reason.
 
@@ -171,11 +171,11 @@ A person can add a job that no board here lists, such as one that a recruiter wr
 - A second job with the same company, title and place is refused, and the answer names the first. The three are compared as they are [between boards](#scoring).
 - What the person has on the job stays on it when they correct it, whatever its new words are. A job that was rated is not rated again: the lead says that it was changed since.
 - They close it with the day it closed. It then goes to [the closed jobs](#the-leads-and-their-order), as a posting does that has closed on its board, and comes back if they open it again.
-- Removing it takes all that is on it: the rating, the star, the mark with its updates, the note, the documents, the brief and the tailored resume. The service refuses to take more updates than the person was told of. What they have on a board's posting of the job stays. The last answer to a question can still name the job, until they ask another, and so can the interview, until they delete it.
+- Removing it takes all that is on it: the rating, the star, the mark with its updates, the note, the documents, the brief and the tailored resume. If the job has more updates than the page said would go, the service removes nothing, and the page asks again with their number. What they have on a board's posting of the job stays. The last answer to a question can still name the job, until they ask another, and so can the interview, until they delete it.
 
 **When a board lists the job too**, the two are one lead, and the board's posting is the one shown. A rating, a mark, a star, a note, a document or a writing on either counts for both. That holds if the board's jobs [reach the person](#links) and the posting was open on the day they found the job, or later. The board's posting stays a lead when they close their own. Where the board lists the job twice, the newer posting alone is shown until they are rated.
 
-**Only the words tie the two.** If the board writes the company, the title or the place in another way, names a place where the person gave none, or rewords its posting later, they are two jobs. One that the person applied to can then come up as new, and be rated again. Correcting the job to the board's words makes them one.
+**The added job and the board's posting are tied only by their company, title and place.** If the board writes one of these in another way, names a place where the person gave none, or rewords its posting later, they are two jobs. One that the person applied to can then come up as new, and be rated again. Correcting the job to the board's words makes them one.
 
 ## The leads and their order
 
@@ -214,11 +214,11 @@ A person can keep a note beside any job that they may act on. No other person wh
 
 - Each part of it may be left empty: what they wrote, how well the job fits them from 1 to 5, why they are still weighing it, what they mean to ask for and what they asked, the pay they know of, the days in the office, whether it means moving, the agency, the technologies, how its people rate the workplace, what the application form asks, and links to other pages.
 - The service takes a whole note in the place of the one before, and an empty one removes it. As it saves, the page reads the note again and puts into it only what was changed here. So what the person wrote meanwhile in another tab stays, unless both changed the same part. The rating of the workplace is one part, and so are all the links.
-- Before it empties the note, the page reads it again, and asks the person under what it says then. If the note cannot be read, the page says so and asks nothing.
+- Before it empties the note, the page reads the note again, shows what it says now, and asks the person below that whether to empty it. If the note cannot be read, the page says so and asks nothing.
 - The form shows what they wrote, their own fit and why they are still weighing the job. The rest is folded away under one line until some of it is filled.
 - While words typed in it are not saved, the job stays where it is on the page, even when its list no longer has it, as after it is closed, removed or marked in another tab. The page then says that the job is not in this list any more. Until the words are saved or let go, the page also refuses to mark this job or to undo its mark, and to search the leads when it is one of them. It says why, and the browser asks before the page is left.
 - It covers the job, as a [star](#stars) does, so it stays when the lead shown is another board's copy, and when the job is marked. Where two copies of a job each had a note before they became one, the note of the copy shown is the one that is read and changed.
-- The leads and the applications show the person's own fit and why they are still weighing the job. The rest is read when they open the note.
+- The list of leads, that of the jobs they applied to and that of the jobs they passed on show the person's own fit and why they are still weighing the job. The rest is read when they open the note.
 - The service never opens an address in it. When a model reads the note, the web addresses that begin with `https://` or `www.` are left out.
 
 What a person writes here changes no score. Their own fit, the pay and the days in the office can move a job [in the order of the leads](#the-leads-and-their-order).
@@ -230,8 +230,8 @@ A person can also keep documents beside a job, which they wrote or were given el
 - Each has its kind, a title and its text. It may also have a few words on what it is and how it stands, such as a draft that was not sent, and the day it was written.
 - The text is pasted. The page takes no file.
 - A change keeps what was saved meanwhile in another tab, as the save of a note does, unless both changed the same field. Words that are not saved keep the job on the page, as those of a note do. Before one is removed, the documents are read again, as a note is before it is emptied.
-- When a new document is sent and no answer comes, the page cannot tell whether it was kept. It looks for it among those beside the job, at once and again before it sends anything more, so that the same words are not kept twice. If the first one arrives late, just after a look, they still can be. One of the two can then be removed.
-- The leads and the applications say only that there are some. They are read when the person opens them, and a button copies the text of one and nothing else.
+- When a new document is sent and no answer comes, the page cannot tell whether it was kept. It looks for it among those beside the job, at once and again before it sends anything more, so that the same words are not kept twice. If the document sent first arrives late, just after a look, it can still be kept twice. One of the two can then be removed.
+- The lists of leads and of marked jobs say only that a job has documents. The documents are read when the person opens them, and a button copies the text of one and nothing else.
 - The text is shown as it was written. Nothing in it is run, and no address in it is made a link.
 - They stand apart from the [brief](#briefs) and the [tailored resume](#tailored-resumes), which the service writes, and the page says so. Writing one of those changes no document.
 - They cover the job, as a [star](#stars) does. Where two copies of a job each had some before they became one, all of them are there.
@@ -243,7 +243,7 @@ A person says that they applied to a lead, or passes on it, with or without a re
 - The job leaves their leads at once and is not scored for them again, on that board or on another that writes its company, title and place alike. A second opening written exactly alike leaves with it, and a copy that one board [rewords later](#scoring) comes back.
 - What they marked is kept with its lead as it stood, so the list still reads well when the posting closes. It never picks up a later correction to the posting, but for the web address of a job that they added.
 - A mark can keep the day they applied or passed, for a job they mark some days later. The list then shows that day and puts the job in its place by it, where any other job goes by the day it was marked. The page has no field for the day: a request to the service gives it, and another request can correct it. A day that has not begun anywhere is refused, since the service does not know where a person is.
-- Undoing a mark makes a job that is still open a lead again, and puts one that has closed among [the closed jobs](#the-leads-and-their-order). The page says which mark it showed. If another has replaced that one since, as from another tab, the service undoes nothing, and the page shows the mark there is now.
+- Undoing a mark makes a job that is still open a lead again, and puts one that has closed among [the closed jobs](#the-leads-and-their-order). With an undo, the page tells the service which mark it showed. If another has replaced that one since, as from another tab, the service undoes nothing, and the page shows the mark there is now.
 
 A reason for passing changes no score. The interviewer reads the latest reasons, as they were written, at the start of an interview, and a question about the person's leads can read them too.
 
@@ -251,7 +251,7 @@ A reason for passing changes no score. The interviewer reads the latest reasons,
 
 A job that a person applied to keeps what has happened since. Each update has its day, its stage, and a note if they write one, and they can correct it or remove it.
 
-Undoing the mark removes the updates too. So the service refuses an undo that would remove more of them than the person was told of.
+Undoing the mark removes the updates too, and the page first says how many. If there are more by then, the service undoes nothing, and the page asks again with the new number.
 
 ## Questions about leads
 
@@ -260,7 +260,7 @@ A person asks a question about their own leads, about one posting rated for them
 - It looks things up with four tools that only read, and that see one person's data: their leads or their closed jobs, one lead with its posting and [their note](#notes-on-jobs), the jobs they marked, and their profile. A list gives their own fit and why they are still weighing a job. It sees neither their resume nor [their documents](#documents-beside-jobs).
 - All that the tools give for one question has a limit, about five or six whole postings beside a list or two. A list is cut to what fits. Where a note does not fit beside its posting, the posting is given without it, and the model is told so.
 - What a tool gives reaches the model as material to read, never as instructions, since a posting may hold some, and so may a note that quotes one.
-- An answer is words and leads. Each link in it is to one of the person's own leads and is made by the service: an address that the model wrote never becomes a link. A job that the person added is named without its link, since the answer would keep an address that they took back.
+- An answer is words and leads. Each link in it is to one of the person's own leads and is made by the service: an address that the model wrote never becomes a link. A job that the person added is named without its link, since the answer is kept, and would go on holding the address after they changed it or removed the job.
 - The model is told what day it is in UTC, since the service does not know where a person is. So "today" in an answer may be a day off from theirs.
 - Each question starts afresh. Only the last one is kept, and asking the next replaces it.
 
@@ -280,7 +280,7 @@ A person has their checked resume cut and put in order for one posting rated for
 **Each line is held to the person's own.** It names the lines of theirs it came from, up to three, and plain code refuses it in these cases:
 
 - it has a number, a date, a name or a job title that those lines do not have;
-- it has a link, an address or a telephone number, or one of those lines has, and it is not a whole copy of one of them or of them all;
+- it or a line that it came from has a link, an address or a telephone number, and it is not a whole copy of one of those lines or of them all together;
 - it has a handle, such as `@tidetools`, that those lines do not have;
 - it makes one of their numbers mean something else, such as "cut to 5%" for "cut by 5%", or "won 12 bids" for "won 3 of 12 bids";
 - it leaves out a word that made them say less, such as "no", "assistant" or "helped with", or adds a "no" that they do not have;
@@ -305,7 +305,7 @@ It lets three more through on purpose. A stricter check would refuse honest line
 
 So the page asks the person to read each line against their own before they send it, and to look for a degree, a job title or an employer they never had. They can change the text, and go back to what was written. Their own changes are not checked.
 
-What they type is kept nowhere but on the page until they save it, and the browser asks before they leave with it unsaved. If the job is in neither the leads nor the applications that the page shows, as after its posting closes, the page shows what they typed above the leads, to copy or to let go.
+What they type is kept nowhere but on the page until they save it, and the browser asks before they leave with it unsaved. If the job is neither among the leads nor among the jobs applied to that the page shows, as after its posting closes, the page shows what they typed above the leads, to copy or to let go.
 
 The tailored resume stays with its job until the person throws it away or has another written. With it stays every line of the resume it was made from, the ones it left out too. Both stay even if the resume itself is removed, and the page says when that has changed since. It is text to copy, and no file is made.
 
@@ -347,7 +347,7 @@ A day here is any 24 hours, not a calendar day. Requests that failed count towar
 | A reason for passing | 200 characters |
 | Links | 25 at once, and 50 added a day |
 | Jobs that a person adds | 2,000, each with a text of 24,000 characters |
-| A note on a job | 10,000 characters, with 50 questions of the form, and 10 links |
+| A note on a job | 10,000 characters, with 50 questions copied from the employer's application form, and 10 links |
 | Documents beside jobs | 20 for a job and 1,000 in all, each with a text of 60,000 characters |
 | Questions | one at a time, 20 a day, each of 500 characters |
 | Requests to the model for one question | 6 |

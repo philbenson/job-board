@@ -30,10 +30,10 @@ While they run, the fetcher, the service and scoring do not call each other: the
 | Web app, in React | `frontend/` | what a person does, and the service's answers | requests under `/api`, with the person's sign-in where one is needed |
 | Service, in Python with FastAPI | `backend/src/job_board/`, with a package for each larger feature | requests and the database | answers, rows, and requests to a model |
 | Database, PostgreSQL 18 | `backend/migrations/` | | the tables that the other parts share |
-| Fetcher, in Go | `fetcher/` | the job boards, which boards people's links name, and which postings somebody has a rating for, whose application forms it reads first | postings, how much writing their application forms ask for, the boards its settings name, and a row for each attempt |
-| Scoring, in Python | `backend/src/job_board/scoring/` | postings, the boards the fetcher's settings name, and of each person the profile, title filters, links, marks, earlier ratings and sealed model key | scores, and which postings a person's title filters dropped |
+| Fetcher, in Go | `fetcher/` | the job boards; which boards hold a job whose link a person pasted; and which postings somebody has a rating for, since it reads the application forms of those first | postings, how much writing their application forms ask for, the boards its settings name, and a row for each attempt to read a board |
+| Scoring, in Python | `backend/src/job_board/scoring/` | postings, the boards the fetcher's settings name, and of each person: the profile, the words they ruled out of titles, the links they pasted, the jobs they applied to or passed on, the earlier ratings and the sealed model key | scores, and which postings a person's title filters dropped |
 | Clerk | none here: `web/session_tokens.py` in the service checks what it signed, without asking it | | a signed proof of who a person is |
-| Model providers: Anthropic, OpenAI and Google | `backend/src/job_board/providers/` | what [each use sends](personal-data.md#what-is-sent-to-a-model) | a reply, and how much it came to |
+| Model providers: Anthropic, OpenAI and Google | `backend/src/job_board/providers/` | what [each use sends](personal-data.md#what-is-sent-to-a-model) | a reply, and how many tokens it took |
 
 When the job board is deployed, the service hands out the built web app too, from one address. `infra/` describes the fetcher and scoring as functions on AWS.
 
@@ -59,7 +59,7 @@ In `backend/src/job_board/`, `postings/duplicates.py` holds the rules for which 
 
 1. A resume arrives as a PDF. The service has a child process read its text, with limits on time and memory, then stores the text in the database. The file itself is not kept.
 2. The person corrects that text and saves it. Only text they have checked goes to a model.
-3. The interviewer reads the checked resume, the profile and why the person passed on their latest jobs, and asks one question at a time. It saves what it learns into the profile, a section at a time, under the same rules as the forms on the page.
+3. The interviewer reads the checked resume, the profile and why the person passed on their latest jobs, and asks one question at a time. It saves what it learns into the profile, a section at a time, under the same rules as a section that the person saves in the web app.
 4. Scoring reads the profile, and never the resume. Questions about leads read the profile too, and not the resume. Briefs and tailored resumes read the checked text.
 5. What is kept stays in the database until the person replaces or deletes it. [Personal data](personal-data.md) says what is kept, what is sent, and what a deletion does not reach.
 
@@ -79,7 +79,7 @@ Run by hand, `python -m job_board.scoring` goes through everyone with postings l
 
 ## Inside the backend
 
-In this section a part is a package, or a module on its own, directly under `backend/src/job_board/`. `scoring` is one, though it also runs by itself. Two rules say how these parts may use each other, so that you can read one knowing only the few that it rests on.
+In this section a part is a package, or a module on its own, directly under `backend/src/job_board/`. `scoring` is one, though it also runs by itself. Two rules say how these parts may use each other: [which part may import which](#which-part-may-import-which), and [which part may use which table](#which-part-may-use-which-table). So you can read one part knowing only the few that it rests on.
 
 All of the code keeps both rules. A test holds each, and fails when something new breaks it.
 
@@ -87,7 +87,7 @@ All of the code keeps both rules. A test holds each, and fails when something ne
 
 The code is of four kinds:
 
-- **Features** stand beside each other, such as `briefs`, `interview` and `scoring`. A feature may import any shared code that is not a web file. It imports another feature only for a reason that the test gives, and never in a circle. Anything else that two features need is shared code.
+- **Features** stand beside each other, such as `briefs`, `interview` and `scoring`. A feature may import any shared code that is not a web file. It imports another feature only for a reason that `test_who_imports_whom.py` gives, and never in a circle. Anything else that two features need is shared code.
 - **Shared code** is what several features need, and it imports none of them. Its parts stand in an order, and each imports only parts that stand before it. The order has four groups:
   1. the ground: settings, the database and its tables, a person's own row, and rules for text
   2. the model providers and each person's key
@@ -96,22 +96,22 @@ The code is of four kinds:
 - **Web files** answer requests. They are kept apart so that what a part does can be used without a request, as the scheduled functions use `scoring`.
   - A web file is one that imports FastAPI, or Starlette, on which FastAPI is built. Every file of `web` is one too: that part holds what the routes of several features share, such as who is signed in.
   - The files of `web` import only the ground and each other. Any other web file belongs to a feature or to shared code, and imports what that may, and `web` as well.
-  - Only a web file or a start imports a web file, and only `app.py` imports one that makes a router.
-- **Starts** are run by themselves: `app.py`, the commands, the scheduled functions, the evaluation and a few modules. Routers aside, they may import anything, and only a start imports another start.
+  - Only another web file or a start, the last of these kinds, imports a web file. Only `app.py` imports one that makes a router.
+- **Starts** are where something begins. The web server is told to load `app.py`, or `pages.py` and `unread_answers.py` when deployed. The commands, the scheduled functions, the evaluation and `openapi_description.py` are run by themselves. Routers aside, they may import anything, and only a start imports another start.
 
 A package's `__init__.py` says what the package is for, and imports nothing: Python runs it with every module of the package, so whatever it imported would be loaded with each of them.
 
-`profiles` is shared code, so any feature may import it, though not its routes. `leads` is a feature that two others build on: `marks` shows a marked job as a lead is shown, and `questions` finds leads as the page does. So `leads` can import neither of them. How one lead stands needs its mark, so `marks` answers that, though the address begins with `/leads/`.
+`profiles` is shared code, so any feature may import it, though not its routes. `leads` is a feature that two others build on: `marks` shows a marked job as a lead is shown, and `questions` finds leads as the page does. So `leads` can import neither of them. One route, `/leads/{posting_id}/standing`, says whether a lead is marked or starred now. It needs the lead's mark, so it belongs to `marks`, though its address begins with `/leads/`.
 
 `backend/tests/whole/test_who_imports_whom.py` holds this rule. Its lists name every part and, for each shared one, the parts it imports, so that a new import between two of them is added there on purpose.
 
 ### Which part may use which table
 
-Each table has one owner, which answers what others ask about it. That is the part that writes it or, for the four tables that the fetcher writes, a part that answers for it in the backend.
+Each table has one owner, which answers what others ask about it. That is the part that writes it or, for the four tables that the fetcher writes (`Posting`, `PostingForm`, `SettingsBoard` and `FetchRun`), a part of the backend that answers for it.
 
-Another part asks the owner, by calling one of its functions, or by joining on a condition that it offers. A part whose statement has to join the tables of several owners, as the list of leads does, may read them itself, and the test names it with the reason. One shared part, `postings`, reads the tables of several features for all the others, to say which postings a rating, a mark or a writing covers. Never replace one statement with one for each lead in order to keep this rule.
+Another part asks the owner, by calling one of its functions, or by joining on a condition that it offers. A part whose statement has to join the tables of several owners, as the list of leads does, may read them itself, and `test_who_reads_which_table.py` names it with the reason. One shared part, `postings`, reads the tables of several features for all the others, to say which postings a rating, a mark or a writing covers. Never replace one statement with one for each lead in order to keep this rule.
 
-Of the four that the fetcher writes, `Posting` alone is written by its owner too, for the jobs that people add. The table of people, `Person`, is not written by its owner: `web` adds a person's row as they first sign in, and `deletion` removes it. `person_row` answers for it. It holds the row while something of the person's changes, and says whether the row is still there. Naming `Person` only as the type of the signed-in person does not count as using the table.
+Of the four that the fetcher writes, `Posting` alone is written by its owner too, for the jobs that people add. The table of people, `Person`, is not written by its owner, the module `person_row`: `web` adds a person's row as they first sign in, and `deletion` removes it. `person_row` locks the row for a change that the person's other changes must wait for, and says whether the row is still there. Naming `Person` only as the type of the signed-in person does not count as using the table.
 
 `backend/tests/whole/test_who_reads_which_table.py` holds this rule, and names each table's owner. It does not tell reading from writing, and it does not see the fetcher.
 

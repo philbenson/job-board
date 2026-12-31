@@ -18,7 +18,7 @@ It serves on port 8000, and describes every route at `http://127.0.0.1:8000/docs
 
 ## Settings
 
-Settings come from the environment, or from `.env` in the folder a command runs in. `backend/.env.example` holds those of the service and of the evaluation, with where to find each value: copy it to `.env`, which git ignores.
+Settings come from the environment, or from `.env` in the folder a command runs in. `backend/.env.example` holds the settings of the service and of [the evaluation](../docs/measuring.md), with where to find each value: copy it to `.env`, which git ignores.
 
 **The service needs these five.** It refuses to start without one, or with one that is malformed, and names it, never its value.
 
@@ -36,7 +36,7 @@ Settings come from the environment, or from `.env` in the folder a command runs 
 
 If you start that program without the image, give uvicorn at least these two arguments from the last line of the `Dockerfile`. The comment above that line has the reason for each of the others.
 
-- **`--workers 1`**, for a single process. Its memory holds how often each person had a model key checked, and whose turn it is to have a resume read, a preview of title filters made or their leads searched. A second process would keep its own count and its own turns, and so let through as much again. uvicorn starts one by itself, unless `WEB_CONCURRENCY` in the environment asks for more.
+- **`--workers 1`**, for a single process. Its memory holds how often each person had a model key checked, and whose turn it is to have a resume read, to preview a change to their [title filters](../docs/what-it-does.md#title-filters), or to search their [leads](../docs/glossary.md). A second process would keep its own count and its own turns, and so let through as much again. uvicorn starts one by itself, unless `WEB_CONCURRENCY` in the environment asks for more.
 - **`--http job_board.unread_answers:UnreadAnswerLimit`**, which ends a connection whose reader has stopped taking an answer while the service still holds part of it. uvicorn alone would keep the answer and the connection for as long as the reader liked.
 
 Everything else you can run reads less, or settings of its own:
@@ -46,7 +46,7 @@ Everything else you can run reads less, or settings of its own:
 | Alembic's migrations | `DATABASE_URL` alone |
 | scoring, by hand | `DATABASE_URL` and `MODEL_KEY_ENCRYPTION_KEY` |
 | [deleting a person's data](#deleting-a-persons-data-by-hand), by hand | `DATABASE_URL` alone |
-| the scheduled functions | `SCORING_QUEUE_URL`, for the one that fills the queue. `DATABASE_URL_PARAMETER` and `MODEL_KEY_ENCRYPTION_KEY_PARAMETER` name encrypted parameters in AWS that hold the values. They read no `.env`, and refuse a database address that does not demand encryption. |
+| the scheduled functions | `SCORING_QUEUE_URL`, for the function that finds who has postings left to rate and puts a message for each of them in a queue. The other function takes the messages, and scores. `DATABASE_URL_PARAMETER` and `MODEL_KEY_ENCRYPTION_KEY_PARAMETER` name encrypted parameters in AWS that hold the values. They read no `.env`, and refuse a database address that does not demand encryption. |
 | the evaluation of the interviewer and of the ratings | [its own settings](../docs/measuring.md) |
 | the tests | `DATABASE_URL`, or else the one in `.env.example`; never `.env` |
 
@@ -56,7 +56,7 @@ The service sends people's words and keys to the model providers, through librar
 
 | Setting | Refused | What it would do |
 | --- | --- | --- |
-| `LANGSMITH_TRACING`, `LANGCHAIN_TRACING`, and each with `_V2` | at `true`, `1` or `yes`, in capitals or not | send every request and reply to LangSmith |
+| `LANGSMITH_TRACING`, `LANGCHAIN_TRACING`, and each with `_V2` | at `true`, `1` or `yes`, in capitals or not | send every request and reply to [LangSmith](https://www.langchain.com/langsmith), a service that keeps what a model was sent and what it answered |
 | `LANGSMITH_GATEWAY` | at anything but `false`, `0`, `no` or empty | send requests, with the person's key, to LangSmith's gateway or another address |
 | `ANTHROPIC_CUSTOM_HEADERS`, `OPENAI_CUSTOM_HEADERS` | even empty | add headers to each request |
 | `ANTHROPIC_PROXY`, `OPENAI_PROXY` | unless empty | send each request, and the key, through a proxy |
@@ -64,11 +64,11 @@ The service sends people's words and keys to the model providers, through librar
 | `GOOGLE_GENAI_CLIENT_MODE` | unless empty | keep requests in files |
 | `GOOGLE_GENAI_DEFAULT_HEADERS` | unless empty | add headers to each request |
 | `GOOGLE_GENAI_HTTP_CLIENT` | unless empty | send by another client, whose failures the service does not know |
-| `GOOGLE_GENAI_USE_VERTEXAI`, `GOOGLE_GENAI_USE_ENTERPRISE` | unless empty | ask another Google service, which takes no such key |
+| `GOOGLE_GENAI_USE_VERTEXAI`, `GOOGLE_GENAI_USE_ENTERPRISE` | unless empty | ask another Google service, which does not take the kind of key that people save here |
 
 The settings that programs of every kind read, such as `HTTPS_PROXY`, `ALL_PROXY` and `SSL_CERT_FILE`, are not refused. They are the choice of whoever runs the machine, and requests to the providers follow them. A proxy named there can read those requests, keys included, if the machine also trusts its certificates.
 
-Scoring, the scheduled functions and the evaluation refuse the same ones. The evaluation refuses [a few more](../docs/measuring.md#what-langsmith-gets) for a run it keeps in LangSmith; they do nothing where tracing is refused. `src/job_board/environment_refusal.py` holds LangSmith's, and each provider's module in `src/job_board/providers/` its own. [Personal data](../docs/personal-data.md#what-is-sent-to-a-model) says what is sent, and to whom.
+Scoring, the scheduled functions and the evaluation refuse the settings in the table above too. The evaluation refuses [a few more](../docs/measuring.md#what-langsmith-gets) for a run it keeps in LangSmith; they do nothing where tracing is refused. `src/job_board/environment_refusal.py` holds LangSmith's, and each provider's module in `src/job_board/providers/` its own. [Personal data](../docs/personal-data.md#what-is-sent-to-a-model) says what is sent, and to whom.
 
 ## Scoring by hand
 
@@ -85,18 +85,20 @@ It rates postings for each person who has a working model key and at least one t
 
 It logs one line for each person, and says how many postings their search left out by title and by place. Those are counted in the log alone and recorded nowhere. With nobody ready, it prints nothing and exits 0.
 
-The command rates a profile saved a moment ago. The wait of half an hour after a change belongs to the schedule on AWS, so a schedule of your own that starts this command has none.
+The command rates a profile saved a moment ago. The schedule on AWS leaves a person out until their profile has gone half an hour without a change, but this command does not, even when a schedule of your own starts it.
+
+A batch, below, is the postings that one run takes for one person.
 
 | Code | When |
 | --- | --- |
-| 0 | every batch finished or had nothing to do: no posting left, the day's limit reached, another run at work for that person, their data deleted or their key removed or replaced meanwhile, or their key, though not everybody's, sealed under another `MODEL_KEY_ENCRYPTION_KEY` |
+| 0 | every batch finished or had nothing to do. A batch has nothing to do when the person has no posting left, has reached the day's limit, or has another run at work for them; when their data was deleted, or their key removed or replaced, meanwhile; or when their key, though not everybody's, was sealed under another `MODEL_KEY_ENCRYPTION_KEY` |
 | 1 | a batch stopped on a failure, such as a key its provider refused or a model it no longer finds; or no key at all opens under this `MODEL_KEY_ENCRYPTION_KEY` |
 | 2 | it refused to start, on a setting that is missing, malformed or refused |
 
 One posting's failure does not always stop a batch:
 
 - **The provider refuses the request for one posting**, and not the key, its credit or a spending limit. The batch passes over that posting and logs it. A second such refusal, with no reply between the two, stops the batch.
-- **A request gets no answer**, because it ran out of time or the provider failed, or it gets one that cannot be read. The posting is passed over in the same way if a later request of the batch is answered. A second such request, or no answer after the first, stops the batch.
+- **A request gets no answer**, because it ran out of time or the provider failed, or it gets one that cannot be read. The posting is passed over in the same way if a later request of the batch is answered. A second such request stops the batch. So does a first one, if no later request of the batch is answered.
 - **The connection fails.** The batch stops at once.
 - **The key's account has reached a limit**, or Google refuses it for its billing. The batch stops at once, and the reason is kept beside the key, where its owner reads it. The next batch tries again, and its first reply clears the reason.
 - **A reply is cut off**, mostly at the model's limit of length. It is logged, and the batch goes on.
@@ -114,7 +116,7 @@ SSL_CERT_FILE="$(uv run python -m certifi)" uv run python -m job_board.deletion 
 
 `SSL_CERT_FILE` says which certificates to trust for an encrypted connection, since Python's PostgreSQL library finds none by itself. A database on your own computer does not need it.
 
-It takes the person's number here, or the id Clerk gives their account, which begins with `user_`. It takes nothing else, such as an email address, and does not repeat what it refuses. It asks nothing before it deletes, and deletes in the database that `DATABASE_URL` names.
+The command takes the number that this service's database gives the person, such as the 12 above, or the id that Clerk gives their account, which begins with `user_`. It takes nothing else, such as an email address, and does not repeat what it refuses. It asks nothing before it deletes, and deletes in the database that `DATABASE_URL` names.
 
 | Code | When |
 | --- | --- |
@@ -122,7 +124,7 @@ It takes the person's number here, or the id Clerk gives their account, which be
 | 1 | nobody was deleted: no one here has that number or id, perhaps since they are deleted already; or something of theirs was still being saved, so run it again. Or it broke off with an error, and cannot say |
 | 2 | it refused to start: it was not told whom, or `DATABASE_URL` is missing or malformed |
 
-It breaks off with an error when the database does not answer or the connection is lost. If that was just as the deletion was written, the person is deleted and no line says so. Run it again: that nobody has that number or id then means they are.
+It breaks off with an error when the database does not answer or the connection is lost. If that was just as the deletion was written, the person is deleted and no line says so. Run it again: if it then says that nobody has that number or id, the person is deleted.
 
 ## Testing it
 
@@ -171,7 +173,7 @@ cd ../frontend
 npm run api:types
 ```
 
-The second needs its generator [installed](../frontend/README.md#commands), and installed again after each change to `frontend/codegen/package-lock.json`. A backend test fails while `openapi.json` is behind the routes, and the web app's workflow fails while the types are behind the file.
+`npm run api:types` needs the generator of the types [installed](../frontend/README.md#commands), and installed again after each change to `frontend/codegen/package-lock.json`. A backend test fails while `openapi.json` is behind the routes, and the web app's workflow fails while the types are behind the file.
 
 ## The packages
 
@@ -185,14 +187,14 @@ Under `src/job_board/`, the larger parts are packages and the smaller ones are m
 | `functions` | the two scheduled functions: one queues who has postings left, one scores for one person |
 | `interview` | the interviewer, which asks one question at a time and fills in the profile |
 | `job_notes` | what a person keeps beside a job for themselves: a note with their own fit and the details that they looked up, and the documents that they brought |
-| `job_search` | which titles and places a posting must have to be rated for a person; the order and the search of the leads read places through it too |
+| `job_search` | which titles and places a posting must have to be rated for a person. `leads` reads places with it too, to order a person's leads and to search them |
 | `leads` | lists a person's leads, as they search and order them; works out each one's rank, with the weights they chose or the defaults; keeps the weights they chose, and which jobs they starred |
 | `links` | reads a pasted job address, and says how each pasted job stands |
 | `marks` | the jobs a person applied to or passed on, the dated updates on an application, and how one lead stands now, marked or starred |
 | `model_key` | tries a person's model key, seals it, and never shows it again; keeps why it failed, or why scoring last stopped on it |
 | `model_runs` | what everything a person asks a model for shares: one at a time, the day's limit, how a run goes on after its route has answered, and how it ends |
 | `own_jobs` | the jobs that a person adds themselves: listing them, reading one, adding one, correcting it, closing it, and removing it with all that is on it |
-| `postings` | which postings count for a person, which are one job listed on several boards, which are left to rate, which a rating, a mark, a star, a note, a document or a writing covers, what a job that a person added holds and how it stands in their list, and the text of one as a model reads it |
+| `postings` | which postings count for a person, which are one job listed on several boards, which are left to rate, which a rating, a mark, a star, a note, a document or a writing covers, what a job that a person added holds and how it stands in their list, and the text of any posting as a model reads it |
 | `profiles` | what a person says of their work and of the job they want: what each section may hold, the one document that keeps them all, and its text as a model reads it |
 | `provider_choice` | what a person is shown when they choose a model provider: whose keys they can save, about what each use of one would cost, and how many ratings, questions, briefs and tailored resumes a day may have |
 | `providers` | everything the service knows of each model provider: client, model, prices, failures, refused settings |

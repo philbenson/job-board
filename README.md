@@ -10,14 +10,14 @@ A job board that reads postings for you. You describe the work you want, and it 
 - **Lists your leads** by fit, newness, pay and place, weighed as you choose, with a reason for each score.
 - **Keeps your notes and documents** beside a job, and what happened since you applied.
 - **Answers questions** about your leads, and writes a brief about any one of them.
-- **Tailors your resume** to a job, and keeps your own words wherever it cannot trace the new ones to them.
+- **Tailors your resume** to a job, and keeps your own words wherever the new ones hold a number, a name or a job title that yours do not.
 - **Deletes everything** it keeps of you when you ask, but for [the few things it cannot reach](docs/personal-data.md#what-a-deletion-does-not-reach).
 
 ## Where it stands
 
 It is early. All of the above is built, and its tests run on stand-in models. Two things to know:
 
-- **How good the scores are is not known yet.** How well any of the three companies' models rates a posting has not been measured. [The commands that measure it](docs/measuring.md) are here, for Anthropic's model.
+- **How good the scores are is not known yet.** How well a model of Anthropic, OpenAI or Google rates a posting has not been measured. [The commands that measure it](docs/measuring.md) are here, for Anthropic's model.
 - **Nothing runs by itself at first.** Fetching and scoring are commands that need a schedule. [The scheduled functions](infra/README.md) set one up on AWS, which fetches once a day and looks for postings to score every fifteen minutes.
 
 ## The parts
@@ -44,7 +44,7 @@ With Docker, uv and Node on your computer, three blocks of commands start the da
 | run it on your own computer, up to a first lead | [Getting started](docs/getting-started.md) |
 | know what each feature does, with its rules and limits | [What the job board does](docs/what-it-does.md) |
 | know what is kept of a person, and what a model is sent | [Personal data](docs/personal-data.md) |
-| run one for yourself and the people you invite | [Deploying](docs/deploying.md), then [the scheduled functions](infra/README.md) |
+| put it on a server, for yourself and the people you invite | [Deploying](docs/deploying.md), then [the scheduled functions](infra/README.md) |
 | read the code | [How the parts fit together](docs/architecture.md), with [the glossary](docs/glossary.md) for the words that mean something of their own here |
 | run or test one part of it | that part's own page: [the backend](backend/README.md), [the web app](frontend/README.md), [the fetcher](fetcher/README.md) or [the repository's tools](tools/README.md) |
 | change the code, and know every place to touch | [Changing the code](docs/changing-the-code.md) |
@@ -53,9 +53,9 @@ With Docker, uv and Node on your computer, three blocks of commands start the da
 ## Why it is built this way
 
 - **Plain code reads first.** A title and a place rule many postings out at no cost, so your key is spent on the rest.
-- **The order needs no model.** The database works it out from the scores at each read, so changing a weight costs nothing.
+- **Putting the leads in order needs no model.** The database works out their order each time the list is read, so changing how much fit, newness, pay or place counts costs nothing.
 - **A model that answers questions can only read.** A posting may hold orders meant for it, and the worst they can do is spoil one answer and use up the six requests a question may make on your key.
-- **A tailored line is refused when in doubt.** One made-up line can cost you a job, so plain code has the last word on each.
+- **A line of a tailored resume is refused when plain code finds something in it that your own lines do not hold**, such as a number, a name or a job title. One made-up line can cost you a job, so the model does not have the last word.
 - **An interview is saved after every step.** You can close the page, come back, and go on where you were.
 
 [Design choices](docs/design-choices.md) has the rest, and what each one gives up.

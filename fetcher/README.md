@@ -6,16 +6,16 @@ For each board it is given, it asks that source's public API once for every post
 
 - a posting it has not seen before is added;
 - a posting it has seen is brought up to date, and marked as seen;
-- a posting that the board no longer lists is closed, and reopened if it comes back. [Jobicy's feed](#jobicys-feed) lists only its newest jobs, so there the fetcher asks before it closes one.
+- a posting that the board no longer lists is closed, and reopened if it comes back. [Jobicy's feed](#jobicys-feed) lists only its newest jobs, so a posting missing from it is closed only when its expiry has passed, or when Jobicy, asked about it, says that it is closed or keeps answering that it does not know it.
 
-A board is stored whole or not at all: if the request fails, the answer is not the feed, or any one posting fails a check, nothing on that board changes. Every attempt, successful or not, is recorded in the `fetch_runs` table with what it counted, or a short code saying what failed.
+A board is stored whole or not at all: if the request fails, the answer is not a list of postings in the source's own form, or any one posting fails a check, nothing on that board changes. Every attempt, successful or not, is recorded in the `fetch_runs` table with what it counted, or a short code saying what failed.
 
 One board failing never stops the next, on its source or another, with two exceptions, after which a source is asked for nothing more in that run:
 
 - It answers two of its boards in a row with 429, too many requests.
 - It gives three of its boards in a row no whole answer within the 30 seconds each has. A source that is down would otherwise use up a scheduled run's 15 minutes, and the other sources' boards would not be read.
 
-One such board is not enough, since a board that is always like that would keep the boards after it from ever being read. Any other answer from a board of that source starts the count again. Its boards still to come are not attempted: each is left as it was, with a warning in the log that says `outcome=skipped`, with `reason=too-many-requests` or `reason=not-answering`, and no row in `fetch_runs`.
+One such board is not enough, since a board that is always like that would keep the boards after it from ever being read. Any other answer from a board of that source starts the count again. Once a source is asked for nothing more, its boards still to come are not attempted: each is left as it was, with a warning in the log that says `outcome=skipped`, with `reason=too-many-requests` or `reason=not-answering`, and no row in `fetch_runs`.
 
 Whoever fills in a board can write anything, so what is kept is bounded:
 
@@ -30,7 +30,7 @@ The tables belong to the backend's Alembic migrations; the fetcher never creates
 
 ## What each source gives
 
-The four name things differently, and each leaves something out:
+The four sources name things differently, and each leaves something out. The first column names columns of the `postings` table:
 
 | | Greenhouse | Lever | Ashby | Jobicy |
 | --- | --- | --- | --- | --- |
@@ -49,11 +49,11 @@ Lever's API can also answer a board in pages. The fetcher never asks for pages: 
 
 An Ashby feed can hold jobs the company has taken off its board and keeps for people sent the link. The fetcher leaves those out.
 
-A company that lists one job on two sources has two rows here: the fetcher merges nothing. The backend decides which of them is rated and shown.
+A company that lists one job on two sources has two rows in the `postings` table: the fetcher merges nothing. The backend decides which of them is rated and shown.
 
 ## Settings
 
-All come from the environment, and are checked before anything else happens. `DATABASE_URL` is required, and so is at least one of the lists. A source with no list of boards is read only for those that [links people pasted](#boards-that-only-links-name) name, and Jobicy with no list of places is not read at all.
+All come from the environment, and are checked before anything else happens. `DATABASE_URL` is required, and so is at least one of the four lists in the table below. A source with no list of boards is read only for those that [links people pasted](#boards-that-only-links-name) name, and Jobicy with no list of places is not read at all.
 
 | Setting | What it holds |
 | --- | --- |
@@ -68,7 +68,7 @@ A list is board tokens, or names of places, separated by commas, none of them tw
 - **A board's token** is letters, digits, `.`, `_` and `-`. Greenhouse and Ashby find a board by its token in any letter case, so the fetcher writes it in lower case, and two spellings are one board. Lever finds a board only by its token exactly as the address has it, so copy the capitals. A board whose address has a space, which Ashby allows, or another character cannot be named here yet.
 - **A place's name** is lower-case letters, digits, `_` and `-`.
 
-Lever keeps some companies on a European host, with addresses under `jobs.eu.lever.co`. The fetcher does not ask that host, so such a board fails with the code `status` and 404.
+Lever keeps some companies on a European host, with addresses under `jobs.eu.lever.co`. The fetcher does not ask that host, so such a board fails: the answer is 404, and the board's row in `fetch_runs` has [the code `status`](#how-a-run-ends-and-what-it-records).
 
 ## Jobicy's feed
 
@@ -80,11 +80,11 @@ So a job is not closed because the feed no longer lists it. It is closed when:
 
 - Jobicy answers that it is closed;
 - the expiry the feed gave for it has passed, even if Jobicy has put the date off since;
-- Jobicy answers that it does not know the job, last said it was open three days ago or more, and gave this same answer in an earlier run since, one that finished. Jobicy asks that this answer not be taken for a closed job, so one alone closes nothing, not even after days in which every run failed; a job deleted there would otherwise stay open for ever.
+- Jobicy answers that it does not know the job, at least three days after it last listed the job or said that it was open, and it gave the same answer in an earlier run that finished in those days. Jobicy asks that this answer not be taken for a closed job, so one such answer alone closes nothing, not even after days in which every run failed. A repeated one closes the job, since one that was deleted at Jobicy and has no expiry would otherwise stay open for ever.
 
 A place taken out of `JOBICY_GEO` leaves its postings open until one of these closes them. With `JOBICY_GEO` left out, Jobicy is not asked at all, so of these only the expiry still closes anything: a posting whose expiry has not passed, or that has none, stays open.
 
-A posting whose expiry has passed is closed at the end of every run that starts, whether or not that run read Jobicy, since the closing asks nobody. So it happens with `JOBICY_GEO` left out, when Jobicy fails or is left alone for its hour, while another run holds the board, and when the run is interrupted. It is logged, and writes no row in `fetch_runs`. A run that stops before it tries any board closes nothing, and every run stops there when the settings hold no list of boards at all.
+A posting whose expiry has passed is closed at the end of every run that starts, whether or not that run read Jobicy, since the closing asks nobody. So it happens with `JOBICY_GEO` left out, when Jobicy fails, when its last start was less than an hour ago, while another run is reading its feed, and when the run is interrupted. It is logged, and writes no row in `fetch_runs`. A run that stops before it tries any board closes nothing, and every run stops there when the settings hold no list of boards at all.
 
 Jobicy allows one start an hour. The start is recorded before anything is asked, so it counts even if the run is then killed. A run that comes sooner leaves Jobicy alone: it says so in the log with `outcome=skipped reason=too-soon`, writes no row in `fetch_runs`, and does not fail. This holds after a failed start too, so one that Jobicy refused is not repeated within the hour. Jobicy also asks not to be read at minute 00, which the fetcher leaves to whatever starts it, a schedule or a person.
 
@@ -92,20 +92,20 @@ Whatever shows one of these postings must name Jobicy beside it and link to the 
 
 ## Boards that only links name
 
-In the web app a person can paste the address of a job. The backend keeps which source, board and posting the address names in `pasted_links`, and the fetcher reads that table and never writes it. After the settings' own boards, a run reads the boards that a live link names by then and the settings do not.
+In the web app a person can paste the address of a job. The backend keeps which source, board and posting the address names in `pasted_links`, and the fetcher reads that table and never writes it. After the settings' own boards, a run looks up the live links, which are those that nobody has removed. It then reads each board that one of them names and the settings do not.
 
 **How one is read.** Like any other: the whole board is stored, not only the job pasted. Boards never tried go first, then the one last tried longest ago, and one run reads at most 200. Past that the rest are left out, with a warning that says how many. They, and any the run had no time for, go first in the next one.
 
-**Who sees it.** The backend shows and rates its postings only for the people whose links name the board. It tells the two kinds of board apart by the table `settings_boards`, which the fetcher keeps:
+**Who sees it.** The backend shows and rates its postings only for the people whose links name the board. It tells such a board from one that the settings name by the table `settings_boards`, which the fetcher keeps:
 
 - A run adds the boards of its settings before it reads any.
 - Before it reads the linked ones, it takes out every board that a live link names and the settings do not. If it cannot, it reads no linked board, and the run fails. The new postings of such a board would otherwise be shown to people who never linked it.
 
-**When its postings are closed.** Once the last link to a board is removed, no run reads it again, so the next run closes its open postings, for everyone. The same happens when a person deletes their data and their links go with it. The backend keeps in `left_boards` which boards those named and the day the last of them went, without saying whose they were, and the fetcher reads each row there as one more removed link. The closing comes after the settings' boards and before any linked one. It is logged, and writes no row in `fetch_runs`.
+**When its postings are closed.** Once the last link to a board is removed, no run reads it again, so the next run closes its open postings, for everyone. The same happens when a person deletes their data and their links go with it. The backend keeps in `left_boards` each board that those links named, with the day the last of the links went and not whose they were, and the fetcher reads each row there as one more removed link. The closing comes after the settings' boards and before any linked one. It is logged, and writes no row in `fetch_runs`.
 
 **A board dropped from the settings** is not closed for that, since it may be a mistake. It keeps its postings, and its row in `settings_boards` until a live link names it.
 
-The fetcher keeps no record of when the settings named a board. So for one that links named too, it goes by the readings. A reading that did not fail, and started more than a day after the last link went, means that the settings named the board as well. The board then stays open, however long ago its links went. One case is left: a board that the settings lose before there is such a reading, as within a day of its last link's going, is closed. When that link went with a person's data, the day counts from the midnight, in UTC, that followed, the only time the backend keeps, so it is between one day and two. Putting the board's name back opens its postings again at the next run, with their ratings kept.
+The fetcher keeps no record of when the settings named a board. So when the last link to a board has gone, it looks in `fetch_runs` for a reading of that board made since, to tell whether the settings named it too. A reading that did not fail, and started more than a day after the last link went, means that they did. The board then stays open, however long ago its links went. This gets one case wrong: a board that the settings lose before there is such a reading, as within a day of its last link's going, has its postings closed. When that link went with a person's data, the day counts from the midnight, in UTC, that followed, the only time the backend keeps, so it is between one day and two. Putting the board's name back opens its postings again at the next run, with their ratings kept.
 
 **What fails the run.** A linked board that fails, or that another run holds, does not: it is recorded, and logged as a warning. Anyone can paste a link to a board that will never answer, and whoever runs the fetcher cannot take that link away. A line of the log counts the linked boards read, failed and skipped. These do fail the run:
 
@@ -123,17 +123,17 @@ A form is stored as two counts in `posting_forms`, one row a posting, and no que
 - **Written answers**: the required questions that a person has to write the answer to, in a box or in a file. One that also takes a choice does not count, and neither does one that asks for a name, a contact detail, an address, a link, a resume or a cover letter.
 - **Long answers**: those of them that have a box of several lines, or that take a file, such as a writing sample or a case study.
 
-The counts err high. A question is passed over as a contact detail, a link, a resume or a cover letter only when every word of it is known, so one in another language counts as a written answer. Two things can still make a count too low:
+The counts err high. The fetcher has a list of the English words that questions for a contact detail, a link, a resume or a cover letter are made of, small ones such as `your` among them. It passes over a question as one of these only when every word of it is in the list, so one in another language counts as a written answer. Two things can still make a count too low:
 
-- a question made of those known words alone that asks for writing all the same;
+- a question made of words of that list alone that asks for writing all the same;
 - an employer that takes applications on its own site, and asks for more there than its board's form does, which nothing here can see.
 
 How the forms are read:
 
 - A form is read once, and again only when the board says the job changed. So a change to what counts as a written answer comes with a database revision that empties `posting_forms`, or the forms already read keep the old counts. Jobs whose form was never asked for go first, those that have a rating before the others and the newest before the older. The rest follow, the one last asked for longest ago first, so that forms that fail every day cannot hold back the others.
-- A run asks for at most 300 forms, one at a time and at most two a second, each with the feed's 30-second limit and a 1 MiB cap. When there are many jobs already stored, the first runs each take about two and a half minutes longer, until every form has been read.
+- A run asks for at most 300 forms, one at a time and at most two a second, each with 30 seconds to be answered, as a board has, and a cap of 1 MiB on the answer. When there are many jobs already stored, the first runs each take about two and a half minutes longer, until every form has been read.
 - An answer that cannot be counted, such as one with a kind of field the source's documentation does not name, or a job the source does not know, is stored as unknown. Any other failure is tried again the next day, and whatever was read before stays until then.
-- A job of a board the settings no longer name stays open and is still shown as a lead, so its form is read too. Emptying `GREENHOUSE_BOARDS` therefore does not stop Greenhouse being asked for the forms of the jobs already stored.
+- A job of a board the settings no longer name stays open, and the web app still lists it for the people it was rated for, so its form is read too. Emptying `GREENHOUSE_BOARDS` therefore does not stop Greenhouse being asked for the forms of the jobs already stored.
 - A source is asked for no more in a run after three failures in a row, or once it answers 403 or 429. One that was asked for no more boards in that run is asked for no form at all, but one refused board does not stop the forms.
 - No form fails a run, and neither does running out of time while they are read: only the database does. Another run already reading forms leaves this one with none to read.
 
@@ -145,7 +145,7 @@ time=2026-11-07T12:19:31.000-05:00 level=INFO msg="forms read" source=greenhouse
 
 When the run's time ends with forms left, the line is a warning that ends with `reason=interrupted`. Without that, the forms left are past the 300, or their source is asked for no more in that run.
 
-To stop reading forms, take the line that gives Greenhouse its reader out of `internal/sources/sources.go`, and the name out of the test beside it that expects one. What was read stays.
+To stop reading forms, delete the line `Forms: c.Greenhouse,` from `internal/sources/sources.go`, and take `greenhouse` out of what `TestAsksOnlyGreenhouseForApplicationForms` expects, in `sources_test.go` beside it. What was read stays.
 
 ## Running it once by hand
 
@@ -167,7 +167,7 @@ A run reads in this order: the Greenhouse boards, Lever's, Ashby's, each list as
 time=2026-11-07T12:17:00.000-05:00 level=INFO msg="board fetched" source=greenhouse board=<token> outcome=succeeded seen=42 new=42 closed=0
 ```
 
-Run it again while the board is unchanged and `new` is 0: nothing changes but when each posting was last seen. To see a run row for each attempt and the ten newest open postings, newest published first, from the repository root (`person_id` is set on a job that somebody added themselves, which is theirs alone to see):
+Run it again while the board is unchanged and `new` is 0: nothing changes but when each posting was last seen. To see a row for each board that a run tried, and the ten newest open postings, newest published first, from the repository root (`person_id` is set on a job that somebody added themselves, which is theirs alone to see):
 
 ```sh
 docker compose exec db psql -U job_board -d job_board \
@@ -184,7 +184,7 @@ What the program's exit code says:
 | Code | When |
 | --- | --- |
 | 0 | every board the settings name succeeded, empty ones among them, or was left alone because its source was asked too recently |
-| 1 | any of those boards failed, a board no link names any longer could not be closed, the links could not be read, the database failed, the run did not hold a lock it released, or it was interrupted |
+| 1 | any of those boards failed, a board no link names any longer could not be closed, the links could not be read, the database failed, the run was interrupted, or it did not hold a lock that it released, as the end of this section explains |
 | 2 | before any board was tried: the settings are refused, the database cannot be reached or refuses the connection, or it is not migrated |
 
 `go run` does not pass the code on: it prints `exit status 2` and exits 1 itself. To see the code, build the program with `go build -o /tmp/fetcher ./cmd/fetcher` and run `/tmp/fetcher` with the same settings.
@@ -193,13 +193,13 @@ When the database refuses the connection, the log names it by its PostgreSQL con
 
 Ctrl-C or `SIGTERM` stops a run. The board in hand is rolled back and recorded as `interrupted`, no other board is started, the postings that have expired are closed, and no form is read. If the database drops the connection, only the board in hand fails: the fetcher reconnects to record it and to go on with the next board.
 
-A failed run's row in `fetch_runs` holds one of these codes, and its log line adds a detail beside some of them:
+When a board fails, its row in `fetch_runs` for that run holds one of these codes, and its line in the log adds a detail beside some of them:
 
 | Code | What failed | What the log adds |
 | --- | --- | --- |
 | `request` | no answer, or it timed out | whether it timed out |
 | `status` | an answer other than 200; a redirect is never followed, so a moved board's token must be corrected | the status answered |
-| `too-large` | an answer past the cap | |
+| `too-large` | an answer of more than 64 MiB | |
 | `decode` | the answer is not in the shape the source documents | |
 | `invalid-posting` | a posting failed a check | its id and the field that failed, or its place in the list when the id is what failed |
 | `too-many-pages` | Jobicy's feed went past a hundred pages | |

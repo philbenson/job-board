@@ -11,8 +11,8 @@ The commands are for a Unix shell, such as those of macOS and Linux.
 | [Docker](https://docs.docker.com/get-docker/) | any with `docker compose` | the database, PostgreSQL 18 |
 | [uv](https://docs.astral.sh/uv/) | a current one | the service and scoring; it installs Python 3.14 if you do not have it |
 | [Node](https://nodejs.org/) | 24.15 or newer on the 24 line, or 26 or newer | the web app |
-| `openssl` | the one your system has | two of the values below |
-| [Go](https://go.dev/dl/) | 1.27.3 or newer | the fetcher alone, in the last part |
+| `openssl` | the one your system has | the commands of step 2 below, which make two keys for the service's settings |
+| [Go](https://go.dev/dl/) | 1.27.3 or newer | the fetcher, which reads the job boards, in [Your first scored lead](#your-first-scored-lead) |
 
 ## Look around without an account
 
@@ -63,7 +63,7 @@ npm run dev
 | `http://127.0.0.1:8000/health` | `{"status":"ok","database":"ok"}` |
 | `http://127.0.0.1:8000/me` | `{"detail":"sign-in required"}`, with the code 401, since you carry no sign-in |
 
-With the database stopped, `/health` answers 503 within two seconds and says that the database is unreachable. The page says "Service is unavailable" within about a minute, or sooner if you reload it or leave its tab and come back.
+With the database stopped, `/health` answers 503 within two seconds and says that the database is unreachable. The web app says "Service is unavailable" within about a minute, or sooner if you reload its page or leave its tab and come back.
 
 If you restarted the computer, first run `docker compose up -d --wait db` in the repository's folder, since the database does not start by itself. To start both programs again, run only the last line of steps 2 and 3: `uv run uvicorn job_board.app:create_app --factory --reload` in `backend/`, and `npm run dev` in `frontend/`. The whole block of step 2 would write `.env` anew, with another encryption key, and a model key you had saved would no longer open.
 
@@ -76,10 +76,10 @@ Sign-in is by [Clerk](https://clerk.com/), a service that keeps the accounts. A 
    - `CLERK_JWT_KEY` is the JWT public key, in PEM form. Keep it in double quotes, on its lines as copied, or on one line with `\n` between them.
 2. Leave `MODEL_KEY_ENCRYPTION_KEY` as it is: it was real from the start.
 3. Make `frontend/.env.local` with one line, `VITE_CLERK_PUBLISHABLE_KEY=` and the publishable key. This key is public by design.
-4. Stop both programs with Ctrl-C and start them again, each with the last line of its block.
+4. Stop the service and the web app with Ctrl-C, and start each again with the last line of its step, 2 or 3 [above](#look-around-without-an-account).
 5. Open `http://localhost:5173`, and not `127.0.0.1`. Every sign-in names the address of the page it came from, and the service accepts only those in `CLERK_AUTHORIZED_PARTIES`.
 
-Choose "Sign in" and make an account. The page says "Signed in" once the service has recognised you, and your panels appear below.
+Choose "Sign in" and make an account. The page says "Signed in" once the service has recognised you, and then shows a panel for each thing you can do, such as saving a model key or filling in your profile.
 
 ## Your first scored lead
 
@@ -117,13 +117,13 @@ It asks the model about at most 25 postings, on your key, and prints a line for 
 INFO:     job_board.scoring.batch: person 1: 25 rated, 0 unreadable, finished (postings outside their search: 96 by title, 0 by place)
 ```
 
-If it prints nothing, nobody has both a working key and a target title yet. The command does not wait the half hour after a change to your profile that the web app speaks of: that is for a schedule.
+If it prints nothing, nobody has both a working key and a target title yet. The web app says that your profile must first have gone half an hour without a change. That holds only for the [schedule on AWS](../infra/README.md): this command does not wait.
 
 If it says `0 rated`, the words after the counts give the reason:
 
 - **`finished`, with many `by title`.** Few postings come near your titles. Add a more common one and run it again.
 - **`finished`, with many `by place`.** They are in other places. Add places to your profile, or remote work, and run it again.
-- **`finished`, with few of either.** Every posting in your search has been rated, or your title filters dropped it. Read the boards again later.
+- **`finished`, with few of either.** Every posting in your search has been rated, or a [title filter](what-it-does.md#title-filters) dropped it. Read the boards again later.
 - **Anything else** names what stopped it, such as `daily limit reached`, or a key its company refused. [Scoring by hand](../backend/README.md#scoring-by-hand) lists what can.
 
 **5. Read your leads.** Reload the page. Under "Your leads" are the postings that were rated, best first, each with its score and the reasons for it.
@@ -137,5 +137,5 @@ Nothing runs by itself on your computer: run the fetcher and scoring again when 
 | The service stops after a long trace that ends in the names of settings | Those settings are missing or malformed, and the last lines say what each must be. Mend them in `backend/.env`. |
 | It stops because of a setting you did not write | Your environment holds one that could send what people write elsewhere. Unset it: [this list](../backend/README.md#settings-the-service-refuses) gives them all. |
 | "Service is unavailable" on the page, or `Connection refused` from a command | The database or the service is not running. Run `docker compose up -d --wait db` again, and look at the service's terminal. |
-| "The service did not accept your sign-in" | You opened `127.0.0.1` in place of `localhost`, or the two Clerk values are of another application. |
+| "The service did not accept your sign-in" | You opened `127.0.0.1` in place of `localhost`, or the two Clerk values in `backend/.env` are not of the application whose publishable key is in `frontend/.env.local`. |
 | "Your saved key ending in … can no longer be used", or scoring says `no key opens` | `MODEL_KEY_ENCRYPTION_KEY` was changed after the key was saved. Put the old value back, or enter the key again. |

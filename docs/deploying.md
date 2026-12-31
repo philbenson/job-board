@@ -10,15 +10,15 @@ The web service runs from one container image. It serves the web app at `/` and 
 | The database | PostgreSQL 18 on Render, in the same region |
 | Sign-in | [Clerk](https://clerk.com/), which keeps the accounts |
 
-This does not start the fetcher or scoring, so no lead appears until you set those up too. Each is a command meant for a schedule, and [the scheduled functions](../infra/README.md) puts both on AWS once this is running. The database accepts encrypted connections from outside Render so that they can reach it.
+None of these starts the fetcher, which collects postings from job boards, or scoring, which has a model rate them for each person. Until you set those up too, no posting is collected or rated. Each is a command meant for a schedule, and [the scheduled functions](../infra/README.md) puts both on AWS once the web service is running. The database accepts encrypted connections from outside Render so that they can reach it.
 
 ## Before you start
 
 1. **The Clerk application.** A development instance is enough to begin with, and it works on the address Render gives the service. A production instance needs a domain you own. Set it up in this order:
 
-   - On the [User & authentication](https://dashboard.clerk.com/~/user-authentication/user-and-authentication) page, let people sign in with Google and with **Email verification link**, and leave **Password** off. The box for a model key is a password box, so a browser that had saved a password for this site could fill it with that.
+   - On the [User & authentication](https://dashboard.clerk.com/~/user-authentication/user-and-authentication) page, let people sign in with Google and with **Email verification link**, and leave **Password** off. The web app's box for a person's [model key](what-it-does.md#the-model-key), their own API key from a model's company, is a password box, so a browser that had saved a password for this site could fill it with that.
    - On the same page, in the part named User model, switch off **Allow users to delete their accounts**: someone who closed their own account would leave [all their data here](#removing-somebody).
-   - Set sign-up to Invite-only and invite yourself, as under [Inviting people](#inviting-people). Invite the others once the service runs, since you have to send them its address.
+   - Set sign-up to Invite-only and invite yourself, as under [Inviting people](#inviting-people). Invite other people once the service runs, since you have to send them its address.
    - Find the API keys page. It holds the publishable key, the Frontend API URL and the JWT public key, which step 3 of [Creating it](#creating-it) asks for.
 2. **The encryption key.** Make it on your own machine:
 
@@ -32,12 +32,12 @@ This does not start the fetcher or scoring, so no lead appears until you set tho
 
 1. Fork this repository on GitHub, then make three things right in the fork:
 
-   - Make every commit there under the no-reply address GitHub gives you (Settings, then Emails). The public-content check fails on any other, and a failing check stops the deploy. Run `sh tools/install-hooks.sh` once in your clone, and git refuses another address before the push makes it public. A commit already pushed under another address fails the check on every later push too, because the check reads the whole history. If it is the last commit, make it again under the no-reply address with `git commit --amend --reset-author --no-edit`, then push the branch over the old one with `git push --force-with-lease`.
+   - Make every commit there under the no-reply address GitHub gives you (Settings, then Emails). The public-content check, which GitHub runs on every push to keep personal email addresses and phone numbers out of a public repository, fails on any other address. A failing check stops the deploy. Run `sh tools/install-hooks.sh` once in your clone, and git refuses another address before the push makes it public. A commit already pushed under another address fails the check on every later push too, because the check reads the whole history. If it is the last commit, make it again under the no-reply address with `git commit --amend --reset-author --no-edit`, then push the branch over the old one with `git push --force-with-lease`.
    - Open the Actions tab and turn workflows on. GitHub leaves them off in a fork, and Render deploys a push only once its checks have passed.
    - Render makes the service's address from `name` in `render.yaml`, which is `job-board`. Change it there, in a commit, for another address.
 
 2. In the Render dashboard choose New, then Blueprint, and connect the repository.
-3. Render asks for the values the blueprint names but does not hold:
+3. The blueprint is `render.yaml`. Render asks for the values that it names but does not hold:
 
    | Value | What to paste |
    | --- | --- |
@@ -96,7 +96,7 @@ Each line has a number, a user ID and the day they first signed in. Theirs is th
 
 **A push to `main`** that changes something the service is made of deploys once every check on it has passed. Every push to `main` runs the backend's, the web app's, the image's and the fetcher's checks, whatever it changed, so a push cannot ship what an earlier one broke. The fetcher's are among them because it writes to the tables that a deploy may change. If a commit's checks fail, its changes go out with the next commit that passes and is itself deployed.
 
-**A migration**, a change to the database's tables, is applied while the old version still serves visitors, so it must suit both versions: add first, and remove in a later deploy. If it fails, the deploy stops and the old version stays up, with the tables as they were. The one exception is a migration that reads a whole table while others go on using it: it runs outside of a transaction, so those before it stay, and the next deploy goes on from there. One that has waited five seconds for a table something else is using fails too, because visitors' requests for that table wait behind it: the log says `LockNotAvailable`. End what holds the table, such as a transaction left open in a database tool, and deploy again.
+**A migration**, a change to the database's tables, is applied while the old version still serves visitors, so it must suit both versions: add first, and remove in a later deploy. If it fails, the deploy stops and the old version stays up, with the tables as they were. The one exception is a migration that reads a whole table while the service goes on using it. It runs outside of a transaction, so if it fails, the migrations that the same deploy applied before it stay, and the next deploy goes on from there. Any migration that has waited five seconds for a table something else is using fails too, because visitors' requests for that table wait behind it: the log says `LockNotAvailable`. End what holds the table, such as a transaction left open in a database tool, and deploy again.
 
 If you run the scheduled functions on AWS, a migration must suit them too. They use the same database and change only when their own workflow is run. So remove or rename a column, change its type or make it required only after the web service and the functions have both been deployed without needing the old form.
 
@@ -112,11 +112,11 @@ Nothing limits how many leads or closed jobs a person can have, or how many peop
 
 | What grows | How long it takes | When it takes too long |
 | --- | --- | --- |
-| One person's leads | A page of them takes 1.2 seconds when they have 500 leads, 3.1 seconds with 9,600 and 4.7 seconds with 20,000, which was every open posting. | After 15 seconds the page says that the leads could not be loaded. |
-| One person's closed jobs | With 33,000 closed jobs, which is about a year of 100 ratings a day, a page of them takes about 10 seconds. That is twice what a page of the leads takes with 20,000 open. | As for the leads. That is worked out to come with about 50,000, after a year and a half. |
-| People with a profile and a working key | It takes half a second for each, one after another, to find out whether they have a posting left to rate: 53 seconds for 100 people, most of whom had 2,500 ratings. Somebody with very many ratings, as one who has a rating of every open posting has, takes nearly twice as long. The deployed service does this every quarter of an hour. | It is stopped after 5 minutes. Worked out from these times, that is enough for about 550 people, or about 300 who all have very many ratings. With more, no rating is started, so nobody gets a new one. |
+| One person's leads | A page of them takes 1.2 seconds when they have 500 leads, 3.1 seconds with 9,600 and 4.7 seconds with 20,000, which was every open posting of the made-up data below. | After 15 seconds the page says that the leads could not be loaded. |
+| One person's closed jobs | With 33,000 closed jobs, which is about a year of 100 ratings a day, a page of them takes about 10 seconds. That is twice what a page of the leads takes with 20,000 open. | After 15 seconds the page says "Could not search your leads. Try again." That is worked out to come with about 50,000 closed jobs, after a year and a half of 100 ratings a day. |
+| People with a profile and a working key | It takes half a second for each, one after another, to find out whether they have a posting left to rate: 53 seconds for 100 people, most of whom had 2,500 ratings. Somebody with very many ratings, as one who has a rating of every open posting has, takes nearly twice as long. Dispatch, the [scheduled function](../infra/README.md#how-long-the-runs-take) that finds whom to rate postings for, does this every quarter of an hour. | Dispatch is stopped after 5 minutes. Worked out from these times, that is enough for about 550 people, or about 300 who all have very many ratings. With more, no rating is started, so nobody gets a new one. |
 
-These were measured on December 30, 2026, on made-up data: 100,000 postings, of which 20,000 were open. The database had a tenth of a processor and 256 MB of memory, had already read what it needed from its disk, and was asked nothing else meanwhile. Each time is the quickest of several, and leaves out the way to the person's browser. The closed jobs alone were measured on a faster computer, beside 20,000 open leads there, and their seconds are worked out from the two. Everything asked at the same moment shares the processor, the scheduled work and people's own requests alike. That was not measured. The waits for the leads and for the people grow with the postings stored too, and a board's posting is never deleted once it closes. Whether the wait for the closed jobs does was not measured.
+These were measured on December 30, 2026, on made-up data: 100,000 postings, of which 20,000 were open. The database had a tenth of a processor and 256 MB of memory, had already read what it needed from its disk, and was asked nothing else meanwhile. Each time is the quickest of several, and leaves out the way to the person's browser. The closed jobs were not measured on that database. On a faster computer, a page of 33,000 closed jobs took twice as long as a page of 20,000 open leads, so the table gives them about twice the 4.7 seconds that the leads took on the small database. Everything asked at the same moment shares the processor, the scheduled work and people's own requests alike. That was not measured. The waits for the leads and for the people grow with the postings stored too, and a board's posting is never deleted once it closes. Whether the wait for the closed jobs does was not measured.
 
 ## When a deploy is bad
 
@@ -142,7 +142,7 @@ git diff --name-only <the good commit> <the bad commit> -- backend/migrations/ve
 
 **After any rollback, turn automatic deploys on again.** A rollback turns them off, even one that failed. Once the fix is on `main` and its checks have passed, set Auto-Deploy to After CI Checks Pass in the service's Settings. If the fix does not start, choose Manual Deploy on the Deploys page, then Deploy latest commit.
 
-**Neither way takes the database back.** The older code then works with the newer tables, which is one more reason for a migration to suit both versions, and with whatever the bad version wrote. If that did harm, there are the backups.
+**Neither a rollback nor a commit that takes the change back puts the database back.** The older code then works with the newer tables, which is one more reason for a migration to suit both versions, and with whatever the bad version wrote. If that did harm, there are the backups.
 
 ## Putting the database back from a backup
 
@@ -152,7 +152,7 @@ Render [restores a moment you choose](https://render.com/docs/postgresql-backups
 
 1. **Stop what uses the database.** If you run the scheduled functions, [stop them](../infra/README.md#stopping-it-for-a-while) and wait the fifteen minutes that a run under way can last. Then suspend the web service.
 2. **Restore the database** with its settings copied, and wait until Render says it is available.
-3. **Find who has deleted their data since.** In `backend/`, as in [the steps above](#removing-somebody), run these two lines one at a time. The first waits for the old database's address, and the second for the new one's. Give each the same ending as there:
+3. **Find who has deleted their data since.** In `backend/`, as in [the steps above](#removing-somebody), run these two lines one at a time. The first waits for the old database's address, and the second for the new one's. Give each address the ending `?sslmode=verify-full&sslrootcert=system`, in place of `?sslmode=require` if it ends in that:
 
    ```sh
    read -rs OLD_DATABASE_URL && export OLD_DATABASE_URL
@@ -182,13 +182,13 @@ Render [restores a moment you choose](https://render.com/docs/postgresql-backups
    ```
 
 5. **Point everything at the new database.** In `render.yaml`, put its name in place of `job-board-db`, both under `databases` and in `fromDatabase`, and push that to `main`. Render then [applies the file to the database of that name](https://render.com/docs/blueprint-spec). Before you go on, see on the web service's Environment page that `DATABASE_URL` is the new one's. Then change [the functions' copy of the address](../infra/README.md#changing-a-secret).
-6. **Start them again.** Resume the web service, choose **Deploy latest commit** under Manual Deploy, and wait until that deploy is live: only a deploy brings the restored tables up to date. Then [start the functions](../infra/README.md#stopping-it-for-a-while).
+6. **Start the web service and the functions again.** Resume the web service, choose **Deploy latest commit** under Manual Deploy, and wait until that deploy is live: only a deploy brings the restored tables up to date. Then [start the functions](../infra/README.md#stopping-it-for-a-while).
 
 The old database still holds everything. Delete it once you are sure of the new one.
 
 ### If the old database cannot tell you
 
-Do this before step 1, since the log of a suspended service may be out of reach. Search the web service's log for `data deleted`, from the moment you will go back to until now. Each line gives a person's number. Add the numbers you wrote down when you ran the command yourself since that moment.
+Do this before step 1, since the log of a suspended service may be out of reach. Search the web service's log for `data deleted`, from the moment you will go back to until now. Each line gives a person's number. Add the numbers that you wrote down since that moment, when you [deleted somebody's data](#removing-somebody) yourself.
 
 In step 3, run only the lines that set `DATABASE_URL` and `SSL_CERT_FILE`. In step 4, delete the people you found here. "Nobody here has that number" then means that they came after the moment you went back to. Leave no number for later: new people are numbered on from where the backup stood, so it could soon be somebody else's.
 
@@ -207,7 +207,7 @@ grep -h '^FROM .*@' Dockerfile backend/functions.Dockerfile
 
 The first three lines give the newest build of each image, and the lines after them give the builds in use. The image of uv is not in the first list, because uv only installs the libraries and is in neither finished image.
 
-Where the two differ, put the new digest in the file. Change the tag beside it too when the version moved: `docker run --pull always --rm python:3.14-slim-trixie python --version` prints Python's, `docker run --pull always --rm node:24-trixie-slim node --version` prints Node's, and [AWS's list](https://gallery.ecr.aws/lambda/python) has the dated tag of its own image. The checks build both images from the commit and try them. Render then deploys the web service, and [the functions' workflow](../infra/README.md#deploying-a-change) has to be run for the other.
+Where the two differ, put the new digest in the file. Change the tag beside it too when the version moved: `docker run --pull always --rm python:3.14-slim-trixie python --version` prints Python's, `docker run --pull always --rm node:24-trixie-slim node --version` prints Node's, and [AWS's list](https://gallery.ecr.aws/lambda/python) has the dated tag of its own image. The checks build two images from the commit, the web service's and the functions', and try them. Render then deploys the web service, and [the functions' workflow](../infra/README.md#deploying-a-change) has to be run for the functions.
 
 ## Coming from a version that kept resume files
 

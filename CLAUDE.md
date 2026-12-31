@@ -1,20 +1,20 @@
 # job-board
 
-The commands and the rules for working in this repository. Each part has a page with the details: [backend](backend/README.md), [frontend](frontend/README.md), [fetcher](fetcher/README.md), [infra](infra/README.md), [tools](tools/README.md). [How the parts fit together](docs/architecture.md) comes first if the project is new to you. [Changing the code](docs/changing-the-code.md) has the rules of each package, and every place to touch when you add something.
+The commands and the rules for working in this repository. Each part has a page with the details: [backend](backend/README.md), [frontend](frontend/README.md), [fetcher](fetcher/README.md), [infra](infra/README.md), [tools](tools/README.md). [How the parts fit together](docs/architecture.md) comes first if the project is new to you, and [the glossary](docs/glossary.md) explains the words that mean something of their own here. [Changing the code](docs/changing-the-code.md) has the rules of each package, and every place to touch when you add something.
 
 ## Never
 
-- Run `terraform plan`, `apply` or `destroy`: only the owner applies `bootstrap`, and only the deploy workflow applies `app`.
+- Run `terraform plan`, `apply` or `destroy`: only the owner applies `infra/bootstrap`, and only the deploy workflow applies `infra/app`.
 - Reach Clerk, a model provider, LangSmith, a storage provider or a job board from a test.
-- Turn tracing on. The evaluation of the interviewer alone may, on a database it makes and drops; keep the ratings and everything else without it.
+- Turn on tracing, which sends what a model is asked and answers to LangSmith. Only the evaluation of the interviewer, the model that asks a person about the work they want, may do so, on a database it makes and drops. Keep the evaluation of the ratings, and everything else, without tracing.
 - Call `setup()` of the saver that keeps the interviewer's steps: the migrations make its tables.
-- Give a model what a posting says, in answer to a question, other than through `found_block`: a posting may hold instructions meant for the model.
+- Give a model what a posting says, for a person's question about their leads, other than through `found_block`, or `job_block` for the job they ask about, in `questions/prompt.py`. They set the words apart as data: a posting may hold instructions meant for the model.
 - Open an address that a person gave, log it, or show it to anybody else.
 - Store the address of a pasted link, or answer it back: only the source, the board and the job that it names are kept.
-- Store any other address that a person gave, except in the row of a job that they added and in their note on a job. Never copy it from there into a mark, an answer or a writing. Words of theirs that are kept may hold an address: never take it out to store it apart.
-- Give any model the address of a job of their own, or one from a note. Give the model that answers a question one from a reason for passing or an update. `questions/given_note.py` says which addresses it can tell in their words.
+- Store any other address that a person gave, except in the row of a job that they added and in their note on a job. Never copy it from there into a mark, the answer to a question about leads, or anything that a model writes about a job, such as a brief or a tailored resume. Words of theirs that are kept may hold an address: never take it out to store it apart.
+- Give any model the address of a job of their own, or one from a note; or give the model that answers a question an address from a reason for passing or an update. `questions/given_note.py` says which addresses it can tell in their words.
 - Create or alter a table from the fetcher: a schema change is a backend Alembic revision.
-- Put a secret in Terraform, or let a file there create or read a Systems Manager parameter. The lists of boards do pass through it: they open nothing, and are GitHub secrets only to stay out of the public log.
+- Put a secret in Terraform, or let a file there create or read a Systems Manager parameter. The lists of the boards that the fetcher reads do pass through Terraform: they open nothing, and are GitHub secrets only to stay out of the public log.
 - Put a private name, a personal email address or a phone number in a file, a path, a commit message or a branch name: this repository is public.
 
 ## Commands
@@ -83,9 +83,9 @@ The settings of each, and the ones refused, are in [Settings](backend/README.md#
 
 Read [the rules of a package](docs/changing-the-code.md#before-you-change-a-package) before changing it. These hold even for a small change:
 
-- **Picking postings** to rate or show goes through `postings/duplicates.py`. A board that only links name then counts for the people who linked it alone, and a job on several boards is then rated and shown once, if they write its company, title and place alike. A posting is dropped before `one_board_each`, never after, or it holds back its copies on other boards. The search and the checks do it, in `title_filters/search_and_checks.py`, and a new reason to drop is [a kind of drop](docs/changing-the-code.md#adding-a-kind-of-drop). Postings that the person asked for, by a link or by adding the job, are taken out first, by `postings/left_to_rate.py`, and are in no count or record of what the search and the checks leave out.
+- **Picking postings** to rate or show goes through `postings/duplicates.py`. A board that is read only because people pasted links to its jobs then counts for those people alone, and a job on several boards is then rated and shown once, if they write its company, title and place alike. A posting is dropped before `one_board_each`, never after, or it holds back its copies on other boards. What drops one is the search, by the profile's titles and places, or a check of its title, both in `title_filters/search_and_checks.py`, and a new reason to drop is [a kind of drop](docs/changing-the-code.md#adding-a-kind-of-drop). Postings that the person asked for, by a link or by adding the job, are taken out first, by `postings/left_to_rate.py`, and are in no count or record of what the search and the checks leave out.
 - **Which postings** a mark, a star, a note, a document or a writing covers is said once, in `postings/duplicates.py`. So is which posting a person can act on: one that another person added answers them as a number that does not exist.
-- **A question's tool** only reads, inside `reading(...)`, whose transaction refuses a write.
+- **A tool that a model calls to answer a person's question** only reads, inside `reading(...)`, whose transaction refuses a write.
 - **A tailored resume adds nothing.** Never loosen the check of that to pass one honest line without looking for the made-up line that would pass with it.
 - **The ratings' evaluation** never reaches LangSmith: it turns tracing off around its calls.
 
@@ -94,7 +94,7 @@ When you add one of these, read its section before you start. Some of the places
 | What you add | Read it before changing anything | What no test notices |
 | --- | --- | --- |
 | a model provider, a client's upgrade, or a request to a model | [Adding a model provider](docs/changing-the-code.md#adding-a-model-provider) | A new setting of the environment that a client reads. It is refused if it could send words or a key elsewhere, add a header, or log a request. Ask inside `async with provider.opened(...)`, and send an earlier reply back by `provider.history`. The pages that name the companies, `docs/personal-data.md` first. |
-| a kind of writing about a job | [Adding a kind of writing](docs/changing-the-code.md#adding-a-kind-of-writing-about-a-job) | every sentence but one, in a page or a component that names the kinds in several. Keep the lines that the first run of the tests gives, and read each |
+| a kind of writing about a job | [Adding a kind of writing](docs/changing-the-code.md#adding-a-kind-of-writing-about-a-job) | a sentence that leaves the new kind out, in a page or a component where another sentence names it. So write the new kind's name first, run the backend's tests, keep the lines that they give, and read each |
 | a table, a column or a file that holds something of a person, a route that writes, or a panel for signed-in people | [Adding a table or a column](docs/changing-the-code.md#adding-a-table-or-a-column-that-holds-something-of-a-person) | Data outside the database, which `deletion/removal.py` must delete by name. A new column goes in a table that goes with the person, never a shared one. `postings` is the one shared table that also holds rows of one person's, which go with their owner, and no other may. A signed-in panel goes in `Panels` in `Account.tsx`, inside a `PanelBoundary`. The new thing is named in the list in `DeleteMyDataPanel.tsx` and in the table of `docs/personal-data.md`. |
 | a section of the profile | [Adding a section of the profile](docs/changing-the-code.md#adding-a-section-of-the-profile) | what the interviewer's instructions say of it, whether its number of model calls is still enough, and the descriptions that list the sections |
 | a title family or a place | [Adding a title family or a place](docs/changing-the-code.md#adding-a-title-family-or-a-place) | one with no postings in `tests/search_examples.py` |
@@ -116,7 +116,7 @@ Read [its page](fetcher/README.md) before changing what it closes, asks or count
 
 - Jobicy's feed lists only a week of jobs, so a job missing from it is not closed for that alone: [when one is](fetcher/README.md#jobicys-feed). The code is `WriteBoard` and `CloseExpired`, in `internal/store/`.
 - Jobicy's terms: at most one start an hour, none at minute 00, and its name and a link wherever one of its jobs is shown.
-- What counts as a written answer is said once, in `internal/form/form.go`. A change to it comes with a revision that empties `posting_forms`, since a form is read again only when its job changes. Nothing notices when it is missing.
+- Which questions of an application form need a written answer is said once, in `internal/form/form.go`. A change to it comes with a revision that empties `posting_forms`, since a form is read again only when its job changes. No test notices when that revision is missing.
 - Which counts make a job quick to apply to is said once, by `PostingForm.quick_apply` in the backend's `models.py`.
 
 ## Rules of the image and the deployment
@@ -126,4 +126,4 @@ Read [its page](fetcher/README.md) before changing what it closes, asks or count
 - `.github/workflows/main.yml` calls the workflows that must pass before a deploy, on every push to `main`; on other branches each runs by its own path filter. A new one whose failure must stop a deploy is added there.
 - The base images in `Dockerfile` and `backend/functions.Dockerfile` are pinned by digest. [Updating the base images](docs/deploying.md#updating-the-base-images) says how to look for newer ones and what to change.
 - What the scheduled functions are made of is in `MADE_OF` in `tools/functions_behind.py`, which decides when an issue says that they are behind `main`. A new place their build reads is added there. The tests notice one that `backend/functions.Dockerfile` copies, that a step of `deploy-aws.yml` works in, or that holds a package of the fetcher, and no other.
-- A new kind of resource in `infra/app` needs its permissions added to the deploy role in `bootstrap/deploy_role.tf`, and a function's new permission has to fit the boundary in the same file. The mock provider notices only the second.
+- A new kind of resource in `infra/app` needs its permissions added to the deploy role in `bootstrap/deploy_role.tf`, and a function's new permission has to fit the boundary in the same file, the most that any function may do. The tests against a mock provider notice only a permission that does not fit.

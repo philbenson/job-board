@@ -1,6 +1,6 @@
 # Measuring the models
 
-The tests prove the code with stand-in models; how well a real model does its work is measured, by the two commands on this page. It is for whoever changes the interviewer or the ratings, or wants to know how good either is.
+The tests prove the code with stand-in models; how well a real model does its work is measured, by the two commands on this page. It is for whoever changes [the interviewer](what-it-does.md#the-interview), a model that fills in a profile by asking, or [the ratings](what-it-does.md#scoring) of postings, or wants to know how good either is.
 
 | Command, from `backend/` | What it measures | What it needs |
 | --- | --- | --- |
@@ -8,17 +8,17 @@ The tests prove the code with stand-in models; how well a real model does its wo
 | `uv run python -m job_board.evaluation` | the same, and keeps the run in LangSmith | `LANGSMITH_API_KEY` too. Read [What LangSmith gets](#what-langsmith-gets) first |
 | `uv run python -m job_board.evaluation ratings` | how far the ratings agree with labels a person gave | `ANTHROPIC_API_KEY` |
 
-Each run makes real requests and is paid on the key you give it, which goes in the environment or in `backend/.env`. [Getting started](getting-started.md) sets up `backend/` and the database. Both commands measure Anthropic's model alone. How the three companies' models compare has not been measured, and neither has how well any of them rates a posting for a real person.
+Each run makes real requests and is paid on the key you give it, which goes in the environment or in `backend/.env`. [Getting started](getting-started.md) sets up `backend/` and the database. Both commands, the interviewer's and the ratings', measure Anthropic's model alone. How the models of Anthropic, OpenAI and Google compare has not been measured, and neither has how well any of them rates a posting for a real person.
 
 Both exit in the same way:
 
 | Exit code | What it means |
 | --- | --- |
 | 0 | the run finished, whatever it found |
-| 1 | an interview or a request failed, or LangSmith did not take every trace and mark |
+| 1 | an interview or a request failed, or [LangSmith](#what-langsmith-gets) did not take every trace and [mark](#measuring-the-interviewer) |
 | 2 | the command refused to start, and says why |
 
-Each report opens on a line that says what was measured: the model, its effort, the day, and eight characters that stand for the instructions it was given. They stay the same when anything else changes, such as the description of a tool.
+Each report opens on a line that says what was measured: the model, its effort, the day, and eight characters that stand for the instructions it was given. The characters stay the same when anything but the instructions changes, such as the description of a tool.
 
 ## Measuring the interviewer
 
@@ -40,20 +40,20 @@ One run makes at most 360 requests: three people, each with up to 60 replies of 
 - missing;
 - a guess, at something the person never said.
 
-Beside those it counts early guesses. An early guess is a field that the interviewer filled before the person had said it, and that the person gave later; it keeps its mark all the same. The marks got so far are printed whatever ends the run. Once the key itself is refused, or its account has no credit left, nobody else is interviewed. A person with no marks, because their interview broke or was never reached, is named under the table, and the overall line leaves them out.
+Beside those it counts early guesses. An early guess is a field that the interviewer filled before the person had said it, and that the person gave later; it keeps its mark all the same. The marks got so far are printed whatever ends the run. Once the key itself is refused, or its account has no credit left, nobody else is interviewed. A person with no marks, because their interview broke or was never reached, is named under the printed table of marks, whose overall line leaves them out.
 
 **What a mark is worth.** A mark is approximate, in two ways:
 
 - A text that a person words freely counts as right when it holds the expected key words, so it can pass a sentence that says the opposite.
 - A list that lacks one expected item and holds an invented one is marked wrong, not a guess, so the count of guesses is low.
 
-It cannot say how well a question was asked. Only a first interview is measured, of a person with no profile yet. The service also interviews people who come back, and shows the interviewer their saved profile and the jobs they passed on.
+The marks cannot say how well a question was asked. Only a first interview is measured, of a person with no profile yet. The service also interviews people who come back, and shows the interviewer their saved profile and the latest jobs that they passed on with a reason.
 
 **Where it works.** Each run makes a database of its own on the server that `DATABASE_URL` names, which its user must be allowed to do, and drops it at the end. It reads no table of the database that the address names, so it cannot read a real person's profile or send one to LangSmith.
 
 ### What LangSmith gets
 
-[LangSmith](https://www.langchain.com/langsmith) is a service that keeps what a model was sent and what it answered, so that runs can be compared. Only this command may send anything to it. Run from a git checkout, LangSmith's own library also records the checkout's remote address, its branch and its last commit, with the name and the email address of that commit's author. Each run carries the platform and the version of Python too. To send nothing of the checkout, put `GIT_DIR=/dev/null` in front of the command, as under [Measuring the interviewer](#measuring-the-interviewer).
+[LangSmith](https://www.langchain.com/langsmith) is a service that keeps traces, which say what a model was sent and what it answered, so that runs can be compared. Only the interviewer's measurement is allowed to send anything to it. Run from a git checkout, LangSmith's own library also records the checkout's remote address, its branch and its last commit, with the name and the email address of that commit's author. Each run carries the platform and the version of Python too. To send nothing of the checkout, put `GIT_DIR=/dev/null` in front of the command, as under [Measuring the interviewer](#measuring-the-interviewer).
 
 Every trace is sent whole, but for the folders of this computer, which are taken out of the traceback of a failed step. `LANGSMITH_ENDPOINT` names another address, for an account kept elsewhere than `https://api.smith.langchain.com`.
 
@@ -82,11 +82,11 @@ This opens no database and sends nothing to LangSmith. The invented set makes 25
 - how many ratings equal the label, and how many stand within one of it, each beside what the best single score, given to every posting, would do;
 - how far the ratings stand from the labels on average, and to which side;
 - the good postings rated low, and the poor ones rated high;
-- how often the fit puts two postings in the order of their labels, with a rating of 1 last, as in the list of leads;
-- the pay and the workplace it read in the posting: how many are right, wrong or missing, and how many it made up where your file says `"none"`;
+- how often the fit, the model's same judgement out of 100, puts two postings in the order of their labels, with a rating of 1 last, as in the web app's list of leads;
+- the pay and the workplace, such as remote, that the model read in the posting: how many are right, wrong or missing, and how many it made up where [your file](#a-file-of-your-own) says `"none"`;
 - the postings furthest from their label, with the rating's own reason.
 
-The pay and the workplace are marked only where the file says what the posting states, and only where the source does not give them in a field of its own.
+The pay and the workplace are marked only where the file says what the posting states, and only where the posting's source, such as a job board, does not give them in a field of its own.
 
 A rating that was refused or failed is counted apart, never as a disagreement. So is a posting that the service would never have rated.
 
@@ -116,8 +116,8 @@ Each posting holds what the source gave, and what you think of it:
 | `location` | the place, as the posting gives it; may be `null`, never left out |
 | `content_html` | the text of the posting; may be `null`, never left out |
 | `label` | your own rating, from 1 to 5 |
-| `workplace`, `pay_summary`, `source_level` | what the source gave in fields of its own; may be left out |
+| `workplace`, `pay_summary`, `source_level` | what the source gave in fields of its own: the workplace, the pay and the job's level, such as "Senior"; may be left out |
 | `stated_workplace` | the workplace you read in the posting, to hold the rating to: `"remote"`, `"hybrid"`, `"on-site"`, or `"none"` when neither the title, the place nor the text says; left out, it is not marked |
-| `stated_pay` | the yearly base pay you read there, in whole US dollars, as `{"low": 180000, "high": 200000}`, or `"none"` when none of the three says, or only in another currency; left out, it is not marked |
+| `stated_pay` | the yearly base pay you read in the posting, in whole US dollars, as `{"low": 180000, "high": 200000}`, or `"none"` when neither the title, the place nor the text says, or only in another currency; left out, it is not marked |
 | `pasted` | `true` for a job you would add by its link, which is rated whatever its title and place |
 | `why` | your reason, printed beside a rating that disagrees |
