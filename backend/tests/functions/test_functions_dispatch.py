@@ -107,7 +107,7 @@ async def test_holds_back_a_person_whose_profile_changed_in_the_last_half_hour(
 def test_the_pages_say_the_wait_as_it_is() -> None:
     assert timedelta(minutes=30) == SETTLED_AFTER
     components = REPOSITORY / "frontend" / "src" / "components"
-    said = "half an hour after your last change to your profile"
+    said = "may wait until your profile has gone half an hour without a change"
     assert said in (components / "wording" / "ratingStarts.ts").read_text()
 
 

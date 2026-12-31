@@ -111,7 +111,7 @@ The filters read words, not meaning, and they do not read the level that a job b
 
 Scoring rates each open posting left for a person against their profile, with a model on their own key. It takes only the boards whose jobs [can reach that person](#links), and the jobs that [they added](#jobs-that-a-person-adds). It does so for each person who has a working key and at least one target title. The jobs that they asked for go first, by a link or by adding them, then the newest.
 
-Scoring is a command that a schedule starts, so new leads appear after a run, not while a person waits. [Scoring by hand](../backend/README.md#scoring-by-hand) says how to run it, and what it does when a request fails.
+Scoring is a command that a schedule starts, so new ratings appear after a run, not while a person waits. [Scoring by hand](../backend/README.md#scoring-by-hand) says how to run it, and what it does when a request fails.
 
 Each job is rated once, against the profile as it was then. So the [schedule on AWS](../infra/README.md) waits until the profile has gone half an hour without a change. If a person leaves an interview alone for longer than that, jobs are rated against what it has saved into the profile so far. The scoring command does not wait, whether a person starts it or a schedule of their own does.
 

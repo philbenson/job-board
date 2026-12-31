@@ -17,9 +17,17 @@ _ADDRESS = re.compile(
     re.IGNORECASE,
 )
 
+# The four characters that ``as_seen`` keeps give nothing its form between two plain English
+# characters, and there they would hide an address, or its end, from ``_ADDRESS``. One between a
+# word and "www." or "https:" stays, to part the two. Joined to the word, an address with "www."
+# would not be known for one, and one with "https:" would take the word out with it.
+_HIDES_AN_ADDRESS = re.compile(
+    r"(?<=[!-~])[\u200c\u200d\ufe0e\ufe0f]+(?=[!-~])(?!www\.|https?:)", re.IGNORECASE
+)
+
 
 def given_words(words: str) -> str:
     """The person's words as they see them, since they may have copied some from an employer,
     but for each address that ``_ADDRESS`` can tell.
     """
-    return _ADDRESS.sub("(web address left out)", as_seen(words))
+    return _ADDRESS.sub("(web address left out)", _HIDES_AN_ADDRESS.sub("", as_seen(words)))

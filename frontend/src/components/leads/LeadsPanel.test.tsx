@@ -35,7 +35,7 @@ const CHANGED_SINCE =
   'Its job board says this posting was changed after it was rated. The rating was made from the earlier version.'
 const NOT_REFRESHED = 'Could not refresh your leads.'
 const NONE_TO_SHOW =
-  'No leads to show. Leads appear once your model key and at least one target title are saved and your profile has gone half an hour without a change, when scoring next runs. They leave when you say you applied or pass. Only postings that match your titles and places are scored. If no new ones appear, see whether the line on your saved model key, above, says that scoring stopped. If it does not, try a shorter or more common title.'
+  'No leads to show. A job that you add under Jobs you added is listed at once. Others appear when scoring next runs, once your model key and a target title are saved. They must match your titles and places, unless you pasted their link. Scoring may wait until your profile has gone half an hour without a change. A lead leaves when you say you applied or pass. If no new leads appear, see whether the line on your saved model key, above, says that scoring stopped. If it does not, try a shorter or more common title.'
 const PROFILE_AS_IT_WAS =
   'A lead is rated against your profile and its posting as they are when it is scored. A change to your profile applies to postings rated after it. A posting that is reworded later is not rated again. The posted pay is what the model read in the posting, so check it there.'
 const BEFORE_RATED = 'A job that you added is listed before it is rated.'
@@ -627,7 +627,12 @@ describe('LeadsPanel', () => {
 
     render(<LeadsPanel />)
 
-    expect(await screen.findByText(NONE_TO_SHOW)).toBeInTheDocument()
+    const said = await screen.findByText(/^No leads to show/)
+    expect(said.textContent).toBe(NONE_TO_SHOW)
+    expect(within(said).getByRole('link', { name: 'Jobs you added' })).toHaveAttribute(
+      'href',
+      '#jobs-you-added',
+    )
     expect(screen.queryByRole('list')).not.toBeInTheDocument()
     expect(screen.queryByText(PROFILE_AS_IT_WAS)).not.toBeInTheDocument()
     expect(screen.queryByText(NEWER_FIRST)).not.toBeInTheDocument()
