@@ -9,7 +9,7 @@ These rules hold:
 
 - A posting counts for a person if the fetcher's settings name its board, if
   they hold a live link to a posting of that board, or if they added it
-  (``_counts_for``). So a board that only links brought in, or a job that one person
+  (``counts_for``). So a board that only links brought in, or a job that one person
   added, changes nothing for anyone else: neither what is rated on their key nor
   which copy of a job they see. The rule is asked wherever open postings are listed.
   What reads one posting by its id goes by what the person has on it instead, so a
@@ -110,10 +110,14 @@ class Listing(Protocol):
     def fresh(self) -> bool: ...
 
 
-def _counts_for(
+def counts_for(
     person_id: int, posting: type[Posting], *, or_did: bool = False
 ) -> ColumnElement[bool]:
     """Whether the settings name a posting's board, or the person links to it or added the posting.
+
+    It asks nothing else. A posting that counts may be closed, unrated or of a job that they
+    marked, and one that they added may give way to a board's (``_giving_way``). One that
+    does not count may still be theirs to act on (``theirs_to_act_on``).
 
     ``or_did`` counts a link that they took back as well.
 
@@ -141,7 +145,7 @@ def _lists_the_job_of(
     return and_(
         listed.job_key == added.job_key,
         listed.person_id.is_(None),
-        _counts_for(person_id, listed),
+        counts_for(person_id, listed),
         or_(listed.closed_at.is_(None), listed.closed_at >= the_day),
     )
 
@@ -427,7 +431,7 @@ def still_to_be_rated(person_id: int) -> Subquery:
         )
         .join(Score, Score.posting_id == rated.id)
         .where(Score.person_id == person_id, Score.outcome == "scored")
-        .where(_counts_for(person_id, rated, or_did=True))
+        .where(counts_for(person_id, rated, or_did=True))
         .group_by(rated.job_key, rated.source, rated.board)
         # Worked out on its own. Dispatch asks only whether any posting is left, and to
         # give a first row soon PostgreSQL 18 would look up a rating for every posting
@@ -446,7 +450,7 @@ def still_to_be_rated(person_id: int) -> Subquery:
             Posting.first_seen_at,
             _fresh(Posting.last_seen_at, Posting.job_key).label("fresh"),
         )
-        .where(Posting.closed_at.is_(None), _counts_for(person_id, Posting))
+        .where(Posting.closed_at.is_(None), counts_for(person_id, Posting))
         .where(Posting.id.not_in(_giving_way(person_id, for_rating=True)))
         .where(~_WAITS_FOR_ITS_TEXT)
         .subquery()
@@ -589,7 +593,7 @@ def _rated_leads(person_id: int) -> CTE:
         .join(rated, and_(rated.job_key == Posting.job_key, or_(own, twin)))
         .join(Score, Score.posting_id == rated.id)
         .where(Posting.closed_at.is_(None), Score.person_id == person_id, Score.outcome == "scored")
-        .where(_counts_for(person_id, Posting), Posting.id.not_in(_giving_way(person_id)))
+        .where(counts_for(person_id, Posting), Posting.id.not_in(_giving_way(person_id)))
         .where(~marks_of_job(person_id, Posting.job_key).correlate(Posting).exists())
         .subquery()
     )
@@ -625,7 +629,7 @@ def shown_among(postings: Select[int], person_id: int) -> Subquery:
             Posting.board,
             _fresh(Posting.last_seen_at, Posting.job_key).label("fresh"),
         )
-        .where(Posting.id.in_(postings), _counts_for(person_id, Posting))
+        .where(Posting.id.in_(postings), counts_for(person_id, Posting))
         .subquery()
     )
     placed = select(given.c.posting_id, _on_the_board_shown(given.c).label("shown")).subquery()
