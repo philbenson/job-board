@@ -41,7 +41,7 @@ export function searchedFor(query: LeadQuery): string {
 
 const TO_THE_OPEN = 'Clear the form to see the open ones.'
 const NO_CLOSED_JOBS =
-  'No closed jobs. A lead comes here once no board that you see it from lists it any longer, unless you said that you applied or passed.'
+  'No closed jobs. A lead comes here once it has closed, unless you said that you applied or passed.'
 
 /**
  * What to say of the list on show: what it was found by, whether it holds the closed

@@ -14,7 +14,6 @@ import { jobHeading } from '../job/jobHeading.ts'
 import { LeadDocuments } from '../job/LeadDocuments.tsx'
 import { LeadNote } from '../job/LeadNote.tsx'
 import { LeadName, LeadRating } from '../job/LeadParts.tsx'
-import { isOwnJob } from '../job/ownJob.ts'
 import { ownFitFact } from '../job/scoreText.ts'
 import { spokenPosting } from '../job/spokenPosting.ts'
 import { updateCount, updateText } from '../job/updateText.ts'
@@ -448,8 +447,7 @@ function MarkItem({
           whenMarked(mark),
           latest !== undefined && updateText(latest),
           ownFitFact(mark.own_fit),
-          !mark.still_open &&
-            (isOwnJob(lead) ? 'You closed this job' : 'No longer listed on its board'),
+          !mark.still_open && 'The job has closed',
         ]}
       />
       {mark.reason !== null && <p>Your reason: {mark.reason}</p>}

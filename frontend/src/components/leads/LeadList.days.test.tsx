@@ -35,20 +35,18 @@ it('shows the days that the person gave of a job that they added', () => {
   show({ source: 'own' })
 
   expect(screen.getByText(`Published ${dayText('2026-12-10')}`)).toBeVisible()
-  expect(screen.getByText(`You closed this job on ${dayText('2026-12-18')}`)).toBeVisible()
+  expect(screen.getByText(`Closed since ${dayText('2026-12-18')}`)).toBeVisible()
 })
 
 it('shows today for a job that the person closed today', () => {
   show({ source: 'own', closed_at: '2026-12-18T10:30:00Z' })
 
-  expect(screen.getByText(`You closed this job on ${dayText('2026-12-19')}`)).toBeVisible()
+  expect(screen.getByText(`Closed since ${dayText('2026-12-19')}`)).toBeVisible()
 })
 
 it('shows the day it was here when a board published a job and closed it', () => {
   show({ source: 'greenhouse' })
 
   expect(screen.getByText(`Published ${dayText('2026-12-11')}`)).toBeVisible()
-  expect(
-    screen.getByText(`No longer listed on its board since ${dayText('2026-12-19')}`),
-  ).toBeVisible()
+  expect(screen.getByText(`Closed since ${dayText('2026-12-19')}`)).toBeVisible()
 })

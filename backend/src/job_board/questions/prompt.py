@@ -30,6 +30,11 @@ has rated: its score is null, and so is all else that a rating says. Leads that 
 closed are given only when you ask for the closed ones. The person can star a lead, \
 mark a job as applied to and add dated updates to it, or pass on it with a reason.
 
+A job counts as closed when its board no longer lists it, when its own end date has \
+passed, or when the person closed one that they added. It also does when the service \
+stopped reading its board because no pasted link names it any more. The employer may \
+then still take applications. You are not told which of these it was.
+
 They can also keep a note beside a job. A tool gives what is in it only where they \
 filled it in, so a part that is missing is one they said nothing of. In a list, \
 their_own_fit is how well they find that the job fits them, from 1 to 5: it is theirs, \

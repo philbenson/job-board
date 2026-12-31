@@ -153,7 +153,7 @@ Each link says whether its board has been read yet, and whether the job is open,
 
 The other jobs on that board can become leads too, like any other job that fits. If the board is one the fetcher's settings name, it is read for everybody. If only links name it, its jobs are rated for, and shown to, only the people who have a link to one of them.
 
-A job whose link is removed keeps its score, and any mark, star, note or writing. It leaves the person's leads with the rest of its board, unless the settings name that board or another of their links does.
+A job whose link is removed keeps its score, and any mark, star, note or writing. It leaves the person's leads with the rest of its board, unless the settings name that board or another of their links does. Once no link of anybody's names the board, and the settings do not either, the next run of the fetcher closes its postings. The job is then among [the closed jobs](#the-leads-and-their-order).
 
 These are refused, and the page says why:
 
@@ -170,7 +170,7 @@ A person can add a job that no board here lists, such as one that a recruiter wr
 - It is rated once it has a text, with the jobs whose links the person pasted and under the same daily limit. Without a text it has no rating, no brief and no tailored resume.
 - A second job with the same company, title and place is refused, and the answer names the first. The three are compared as they are [between boards](#scoring).
 - What the person has on the job stays on it when they correct it, whatever its new words are. A job that was rated is not rated again: the lead says that it was changed since.
-- They close it with the day it closed. It then goes to [the closed jobs](#the-leads-and-their-order), as a posting does that is gone from its board, and comes back if they open it again.
+- They close it with the day it closed. It then goes to [the closed jobs](#the-leads-and-their-order), as a posting does that has closed on its board, and comes back if they open it again.
 - Removing it takes all that is on it: the rating, the star, the mark with its updates, the note, the documents, the brief and the tailored resume. The service refuses to take more updates than the person was told of. What they have on a board's posting of the job stays. The last answer to a question can still name the job, until they ask another, and so can the interview, until they delete it.
 
 **When a board lists the job too**, the two are one lead, and the board's posting is the one shown. A rating, a mark, a star, a note, a document or a writing on either counts for both. That holds if the board's jobs [reach the person](#links) and the posting was open on the day they found the job, or later. The board's posting stays a lead when they close their own. Where the board lists the job twice, the newer posting alone is shown until they are rated.
@@ -198,7 +198,7 @@ A part that a posting does not state gets a middle mark, so a posting that says 
 
 **Finding leads.** A person can ask for a company, a place, one or more kinds of workplace, how lately a job was published, and only the jobs that they are still weighing, which the page offers while there is one. They can put the newest or the highest paid first, and keep each company's leads together. A posting that gives no date or no workplace is left out when one is asked for, and so is a job that the person added without one. One that gives no date or no pay goes last when the order goes by it, unless it is starred.
 
-**Closed jobs.** A lead leaves the list once no board that the person sees it from lists the job, or once they close a job that they added. They can ask for those jobs in place of the open ones, by the same form and in the same orders. Each is there once, with the day it closed, and can be starred, marked, asked about and written about like any other. The day is the one on which the service read the board and missed the job. A job that another board still lists is not among them, even while that board's posting waits to be rated.
+**Closed jobs.** A lead leaves the list once it has closed on every board that the person sees it from, or once they close a job that they added. They can ask for those jobs in place of the open ones, by the same form and in the same orders. Each is there once, with the day it closed, and can be starred, marked, asked about and written about like any other. The day is the one that the person gave, for a job that they added. For any other, it is the one on which the service closed the posting: the board no longer listed it, its own end date had passed, or no link named its board any more. In that last case the employer may still have it open. A job that is still open on another such board is not among them, even while that board's posting waits to be rated.
 
 **Quick to apply to.** A lead has this tag when its application form asks for at most one written answer, and that one a short one. Greenhouse alone publishes its forms, so no other job has the tag. An employer that takes applications on its own site may ask for more than the form shows.
 

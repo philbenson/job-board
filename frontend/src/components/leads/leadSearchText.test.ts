@@ -43,7 +43,7 @@ describe('what a list says of itself', () => {
       true,
     ],
     [
-      'No closed jobs. A lead comes here once no board that you see it from lists it any longer, unless you said that you applied or passed. Clear the form to see the open ones.',
+      'No closed jobs. A lead comes here once it has closed, unless you said that you applied or passed. Clear the form to see the open ones.',
       { closed: true },
       false,
     ],

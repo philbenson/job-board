@@ -18,6 +18,8 @@ vi.mock('@clerk/react', () => ({
 
 const PAGE = 2
 const RULE = 'The text to look for cannot contain control characters'
+const WHAT_CLOSED_MEANS =
+  'A job closes here when its board no longer lists it, when its posting’s own end date has passed, or when you close one that you added. It closes too once no pasted link names its board, if this service reads that board for no other reason. The employer may then still take applications.'
 
 type Asked = LeadQuery & { offset: number }
 
@@ -429,7 +431,8 @@ describe('finding a lead', () => {
   it('shows the closed jobs in place of the open, each with the day, and all that can be done', async () => {
     const { user, api } = await shown([job(1), closedJob(2), closedJob(3), closedJob(4)])
     expect(titles()).toEqual(['Job 1'])
-    expect(screen.queryByText(/No longer listed/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/^Closed since /)).not.toBeInTheDocument()
+    expect(screen.queryByText(WHAT_CLOSED_MEANS)).not.toBeInTheDocument()
     expect(screen.getByText('It is not known how long the application form is.')).toBeVisible()
 
     await user.selectOptions(jobsShown(), 'Closed jobs')
@@ -439,9 +442,8 @@ describe('finding a lead', () => {
     expect(api.asked.at(-1)).toEqual({ ...EVERY_LEAD, closed: true, offset: 0 })
     expect(titles()).toEqual(['Job 2', 'Job 3'])
     const list = screen.getByRole('list', { name: 'Your closed jobs, best first' })
-    expect(within(list).getAllByText(/^No longer listed on its board since /)[0]).toHaveTextContent(
-      `No longer listed on its board since ${dayOfMoment(CLOSED)}`,
-    )
+    expect(within(list).getAllByText(`Closed since ${dayOfMoment(CLOSED)}`)).toHaveLength(2)
+    expect(screen.getByText(WHAT_CLOSED_MEANS)).toBeVisible()
     // Nobody applies on a form that is gone.
     expect(within(list).queryByText(/application form/)).not.toBeInTheDocument()
     await user.click(more())
@@ -454,18 +456,6 @@ describe('finding a lead', () => {
     await user.click(screen.getByRole('button', { name: 'I applied to Job 2, Ottermere Example, Remote' }))
     await settle()
     expect(screen.getByRole('status')).toHaveTextContent(/^Saved$/)
-  })
-
-  it('says that the person closed a job that they added', async () => {
-    const own = { ...closedJob(2), source: 'own' }
-    const { user } = await shown([job(1), own])
-
-    await user.selectOptions(jobsShown(), 'Closed jobs')
-    await user.click(find())
-    await settle()
-
-    expect(screen.getByText(`You closed this job on ${dayOfMoment(CLOSED)}`)).toBeVisible()
-    expect(screen.queryByText(/on its board/)).not.toBeInTheDocument()
   })
 
   it('leads somebody with no open lead to the closed ones, and back', async () => {
