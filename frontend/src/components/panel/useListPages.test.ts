@@ -179,6 +179,19 @@ describe('an item with words not saved that the list no longer has', () => {
     expect(panel().shown).toMatchObject({ items: [1, 3], total: 5 })
   })
 
+  it('stays in its place too, before any reading answers, when the panel itself takes it off', async () => {
+    const { panel, refreshedWith } = await loseTheSecond()
+    await refreshedWith([2, 1, 3, 4, 5, 6])
+    expect(panel().isGone(2)).toBe(false)
+
+    act(() => {
+      panel().drop(2)
+    })
+    expect(panel().rows).toEqual([2, 1])
+    expect(panel().isGone(2)).toBe(true)
+    expect(panel().shown?.total).toBe(5)
+  })
+
   it('has each later refresh read the list once', async () => {
     const { panel, refreshedWith } = await loseTheSecond()
 

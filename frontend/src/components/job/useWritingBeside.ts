@@ -38,6 +38,8 @@ export function useWritingBeside(
     }
   }
 
+  const hasWords = (id: number): boolean => unsaved.current.has(id)
+
   return {
     /** `id` is that of the item of the list. */
     of: (id: number, lead: Lead): WritingBeside => ({
@@ -54,9 +56,11 @@ export function useWritingBeside(
         onWritten(id, now, said)
       },
     }),
+    /** Whether words typed beside the job are not saved, as this is asked. */
+    hasWords,
     /** Whether the job's mark is not to be changed, which `refusal` then says beside it. */
     stops: (id: number): boolean => {
-      const isStopped = unsaved.current.has(id)
+      const isStopped = hasWords(id)
       if (isStopped) {
         setRefused(id)
       }

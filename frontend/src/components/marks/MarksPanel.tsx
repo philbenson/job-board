@@ -7,8 +7,10 @@ import { type Mark, type MarkKind, readMarks } from '../../api/marks.ts'
 import type { ModelProvider } from '../../api/modelProviders.ts'
 import { failed, type GetToken, whyNot } from '../../api/request.ts'
 import { Confirm } from '../controls/Confirm.tsx'
+import { showKeepingFocus } from '../controls/showKeepingFocus.ts'
 import { AskAboutButton } from '../job/AskAboutButton.tsx'
 import { focusBesideGone } from '../job/focusBesideGone.ts'
+import { jobHeading } from '../job/jobHeading.ts'
 import { LeadDocuments } from '../job/LeadDocuments.tsx'
 import { LeadNote } from '../job/LeadNote.tsx'
 import { LeadName, LeadRating } from '../job/LeadParts.tsx'
@@ -112,7 +114,8 @@ function leadId({ lead }: Mark): number {
  * The status and alert lines stay on the page, for the reason `StatusLine` gives. A
  * held control has `aria-disabled`, since `disabled` would drop keyboard focus. That
  * stops no press, so its handler must do nothing too. An undone job leaves the list
- * with its button, and `focusBesideGone` says where focus goes.
+ * with its button, and `focusBesideGone` says where focus goes. One with words typed
+ * since the press stays, as a job that the list no longer has, until they are saved or let go.
  */
 export function MarksPanel({
   kind,
@@ -264,9 +267,16 @@ export function MarksPanel({
       refresh()
       return
     }
-    setAsking(null)
     setStatus(mark.still_open ? UNDONE : UNDONE_CLOSED)
-    focusBesideGone(item, heading.current)
+    if (beside.hasWords(mark.posting_id)) {
+      // Typed since the button was pressed: `drop` leaves the job in its place for them.
+      showKeepingFocus(jobHeading(item), () => {
+        setAsking(null)
+      })
+    } else {
+      setAsking(null)
+      focusBesideGone(item, heading.current)
+    }
     drop(mark.posting_id)
     onUndone()
   }
