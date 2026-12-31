@@ -7,9 +7,9 @@ import { type Mark, type MarkKind, readMarks } from '../../api/marks.ts'
 import type { ModelProvider } from '../../api/modelProviders.ts'
 import { failed, type GetToken, whyNot } from '../../api/request.ts'
 import { Confirm } from '../controls/Confirm.tsx'
-import { focusHere } from '../controls/focusHere.ts'
-import type { OnUnsent } from '../controls/useUnsent.ts'
+import { showKeepingFocus } from '../controls/showKeepingFocus.ts'
 import { AskAboutButton } from '../job/AskAboutButton.tsx'
+import { focusBesideGone } from '../job/focusBesideGone.ts'
 import { jobHeading } from '../job/jobHeading.ts'
 import { LeadDocuments } from '../job/LeadDocuments.tsx'
 import { LeadNote } from '../job/LeadNote.tsx'
@@ -114,8 +114,8 @@ function leadId({ lead }: Mark): number {
  * The status and alert lines stay on the page, for the reason `StatusLine` gives. A
  * held control has `aria-disabled`, since `disabled` would drop keyboard focus. That
  * stops no press, so its handler must do nothing too. An undone job leaves the list
- * with its button: focus goes to the title of the next job, or, when it was the last,
- * of the one before it, or to the heading once none is left.
+ * with its button, and `focusBesideGone` says where focus goes. One with words typed
+ * since the press stays, as a job that the list no longer has, until they are saved or let go.
  */
 export function MarksPanel({
   kind,
@@ -200,13 +200,17 @@ export function MarksPanel({
     change(id, (mark) => ({ ...mark, ...now }))
   })
 
+  const forgetNotUndone = (): void => {
+    setNotUndone(null)
+    beside.forget()
+  }
+
   const undo = async (mark: Mark, item: Element | null): Promise<void> => {
     if (changing.held) {
       return
     }
-    const unsaved = beside.stops(mark.posting_id)
-    setNotUndone(unsaved === null ? null : { mark, text: unsaved })
-    if (unsaved !== null) {
+    forgetNotUndone()
+    if (beside.stops(mark.posting_id)) {
       return
     }
     setLoaded('')
@@ -263,12 +267,15 @@ export function MarksPanel({
       refresh()
       return
     }
-    setAsking(null)
     setStatus(mark.still_open ? UNDONE : UNDONE_CLOSED)
-    if (focusHere(item)) {
-      const beside = item?.nextElementSibling ?? item?.previousElementSibling
-      const next = jobHeading(beside) ?? heading.current
-      next?.focus()
+    if (beside.hasWords(mark.posting_id)) {
+      // Typed since the button was pressed: `drop` leaves the job in its place for them.
+      showKeepingFocus(jobHeading(item), () => {
+        setAsking(null)
+      })
+    } else {
+      setAsking(null)
+      focusBesideGone(item, heading.current)
     }
     drop(mark.posting_id)
     onUndone()
@@ -280,7 +287,7 @@ export function MarksPanel({
     }
     const words = CHANGE_WORDS[wanted.do]
     setStatus(words.running)
-    setNotUndone(null)
+    forgetNotUndone()
     setLoaded('')
     writings.forget()
     const outcome = await changing.update(id, wanted)
@@ -350,7 +357,11 @@ export function MarksPanel({
                   mark={mark}
                   isGone={isGone(mark.posting_id)}
                   held={changing.held}
-                  problem={notUndone?.mark.posting_id === mark.posting_id ? notUndone.text : ''}
+                  problem={
+                    notUndone?.mark.posting_id === mark.posting_id
+                      ? notUndone.text
+                      : beside.refusal(mark.posting_id)
+                  }
                   losing={asking?.mark.posting_id === mark.posting_id ? asking.updates : null}
                   onUndo={(item) => {
                     void undo(mark, item)
@@ -358,11 +369,10 @@ export function MarksPanel({
                   onKeep={() => {
                     flushSync(() => {
                       setAsking(null)
-                      setNotUndone(null)
+                      forgetNotUndone()
                     })
                   }}
                   onChangeUpdate={(wanted) => changeUpdate(mark.posting_id, wanted)}
-                  onUnsent={() => hold(mark.posting_id)}
                   beside={beside.of(mark.posting_id, mark.lead)}
                   onAsk={onAsk}
                   writings={writings}
@@ -416,7 +426,6 @@ function MarkItem({
   onUndo,
   onKeep,
   onChangeUpdate,
-  onUnsent,
   beside,
   onAsk,
   writings,
@@ -429,7 +438,6 @@ function MarkItem({
   onUndo: (item: Element | null) => void
   onKeep: () => void
   onChangeUpdate: (wanted: UpdateChange) => Promise<UpdateOutcome>
-  onUnsent: OnUnsent
   beside: WritingBeside
   onAsk: ((lead: Lead) => void) | undefined
   writings: AllWritings
@@ -459,7 +467,7 @@ function MarkItem({
           updates={mark.updates}
           held={held}
           onChange={onChangeUpdate}
-          onUnsent={onUnsent}
+          onUnsent={beside.onUnsent}
         />
       )}
       {/* As it stood when the job was marked: a later rating changes the lead, not

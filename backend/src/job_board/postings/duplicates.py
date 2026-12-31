@@ -352,20 +352,30 @@ def job_key_of(person_id: int, posting_id: int) -> ScalarSelect[str]:
     )
 
 
+def _on_the_job(
+    kept: type[LeadMark | LeadStar | LeadWriting | JobNotes | JobDocument],
+    found_by: InstrumentedAttribute[int],
+    person_id: int,
+    job_key: _Column[str],
+) -> Select[int]:
+    """``found_by`` of what this person has in the table ``kept`` on any posting with the key."""
+    its_posting = aliased(Posting)
+    return (
+        select(found_by)
+        .join(its_posting, its_posting.id == kept.posting_id)
+        .where(kept.person_id == person_id, its_posting.job_key == job_key)
+    )
+
+
 def marks_of_job(person_id: int, job_key: _Column[str]) -> Select[int]:
     """The ids of the marks this person has on a job.
 
     They go by the key alone, which is wider than a twin. So the same job listed again
     months later does not come back as new, and a second opening that reads the same
     leaves with the first. A posting reworded since the mark no longer matches, and a
-    batch that had already chosen the job still rates it.
+    request to rate the job that was already sent still gives its rating.
     """
-    marked = aliased(Posting)
-    return (
-        select(LeadMark.id)
-        .join(marked, marked.id == LeadMark.posting_id)
-        .where(LeadMark.person_id == person_id, marked.job_key == job_key)
-    )
+    return _on_the_job(LeadMark, LeadMark.id, person_id, job_key)
 
 
 def mark_to_answer_with(posting_id: int | _Column[int]) -> tuple[ColumnElement[Any], ...]:
@@ -392,30 +402,15 @@ def kind_of_mark(person_id: int) -> ScalarSelect[MarkKind]:
 
 def stars_of_job(person_id: int, job_key: _Column[str]) -> Select[int]:
     """The ids of the postings of a job that this person starred."""
-    starred = aliased(Posting)
-    return (
-        select(LeadStar.posting_id)
-        .join(starred, starred.id == LeadStar.posting_id)
-        .where(LeadStar.person_id == person_id, starred.job_key == job_key)
-    )
+    return _on_the_job(LeadStar, LeadStar.posting_id, person_id, job_key)
 
 
 def writings_of_job(person_id: int, job_key: _Column[str]) -> Select[int]:
-    written = aliased(Posting)
-    return (
-        select(LeadWriting.id)
-        .join(written, written.id == LeadWriting.posting_id)
-        .where(LeadWriting.person_id == person_id, written.job_key == job_key)
-    )
+    return _on_the_job(LeadWriting, LeadWriting.id, person_id, job_key)
 
 
 def notes_of_job(person_id: int, job_key: _Column[str]) -> Select[int]:
-    noted = aliased(Posting)
-    return (
-        select(JobNotes.id)
-        .join(noted, noted.id == JobNotes.posting_id)
-        .where(JobNotes.person_id == person_id, noted.job_key == job_key)
-    )
+    return _on_the_job(JobNotes, JobNotes.id, person_id, job_key)
 
 
 def note_to_answer_with(posting_id: int | _Column[int]) -> tuple[ColumnElement[Any], ...]:
@@ -443,12 +438,7 @@ def notes_by_posting(person_id: int) -> Subquery:
 
 def documents_of_job(person_id: int, job_key: _Column[str]) -> Select[int]:
     """The ids of the documents that this person keeps beside a job."""
-    kept = aliased(Posting)
-    return (
-        select(JobDocument.id)
-        .join(kept, kept.id == JobDocument.posting_id)
-        .where(JobDocument.person_id == person_id, kept.job_key == job_key)
-    )
+    return _on_the_job(JobDocument, JobDocument.id, person_id, job_key)
 
 
 def keeps_documents(person_id: int) -> ColumnElement[bool]:

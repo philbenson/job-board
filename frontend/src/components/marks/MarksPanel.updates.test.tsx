@@ -769,4 +769,69 @@ describe('a note not sent yet, when the list is read again', () => {
     await settle()
     expect(api.asked).toEqual(['GET ?kind=applied&offset=0', 'GET ?kind=applied&offset=2'])
   })
+
+  const UNDO = `Undo the mark on ${JOB}`
+  const NOT_SAVED =
+    'What you typed beside this job is not saved. Save it, cancel it or take it out first.'
+  const refusal = () => within(first()).queryByText(NOT_SAVED)
+
+  it('keeps the job when its mark is undone, until the words are taken out', async () => {
+    const api = await typedOnTheLast()
+
+    await user.click(button(UNDO))
+    await settle()
+    expect(note()).toHaveValue('Call the harbour office')
+    expect(refusal()).toBeVisible()
+    expect(api.asked).toEqual([])
+
+    await user.clear(note())
+    expect(refusal()).not.toBeInTheDocument()
+    await user.click(button(UNDO))
+    await settle()
+    expect(api.asked[0]).toBe('DELETE /1')
+    expect(screen.queryByRole('heading', { level: 3, name: 'Job 1' })).not.toBeInTheDocument()
+  })
+
+  it('keeps the job when words are typed after Undo has asked about its updates', async () => {
+    const api = await open([job(1, [HEARD])])
+    await user.click(button(UNDO))
+    await user.type(note(), 'Call the harbour office')
+
+    await user.click(button(`Undo it: the mark on ${JOB}`))
+    await settle()
+    expect(note()).toHaveValue('Call the harbour office')
+    expect(refusal()).toBeVisible()
+    expect(api.asked).toHaveLength(1)
+
+    await user.click(button(`Keep it: the mark on ${JOB}`))
+    expect(refusal()).not.toBeInTheDocument()
+  })
+
+  it('says why its mark is not undone until the last of its forms holds no words', async () => {
+    await open([job(1, [HEARD])])
+    await user.click(button(`Correct ${HEARD_NAME}`))
+    await fill('Heard back', undefined, 'By phone', form(`Correct ${HEARD_NAME}`))
+    await user.type(note(), 'Call the harbour office')
+    await user.click(button(UNDO))
+
+    await user.clear(note())
+    expect(refusal()).toBeVisible()
+    await user.click(button(`Cancel correcting ${HEARD_NAME}`))
+    expect(refusal()).not.toBeInTheDocument()
+  })
+
+  it('no longer says why once another job is given an update', async () => {
+    await open([job(1), job(2)])
+    await user.type(note(), 'Call the harbour office')
+    await user.click(button(UNDO))
+    expect(refusal()).toBeVisible()
+
+    await user.click(screen.getAllByText(/^No updates/)[1] as HTMLElement)
+    const name = 'Add an update on Job 2, Ottermere Example, Remote'
+    await fill('Offer', undefined, undefined, within(screen.getByRole('form', { name })))
+    await user.click(screen.getByRole('button', { name }))
+    await settle()
+    expect(refusal()).not.toBeInTheDocument()
+    expect(note()).toHaveValue('Call the harbour office')
+  })
 })

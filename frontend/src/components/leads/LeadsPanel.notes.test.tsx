@@ -27,6 +27,7 @@ const NOT_LISTED =
 function service(leads: ListedLead[], notes: Record<number, Partial<JobNote>> = {}) {
   let kept = leads
   let arrived = Promise.resolve()
+  let marked = Promise.resolve()
   const offsets: number[] = []
   let losing = false
   let removed = 0
@@ -35,7 +36,7 @@ function service(leads: ListedLead[], notes: Record<number, Partial<JobNote>> = 
     const id = Number(url.match(/\d+/)?.[0])
     if (url.startsWith('/api/marks')) {
       kept = kept.filter((lead) => lead.posting_id !== id)
-      return marksAnswer(200, markWith({ posting_id: id }))
+      return marked.then(() => marksAnswer(200, markWith({ posting_id: id })))
     }
     if (url.endsWith('/note')) {
       if (id === removed) {
@@ -80,6 +81,16 @@ function service(leads: ListedLead[], notes: Record<number, Partial<JobNote>> = 
     holdLists: () => {
       let letGo = () => {}
       arrived = new Promise((resolve) => {
+        letGo = resolve
+      })
+      return () => {
+        letGo()
+      }
+    },
+    /** Holds back the answers to marks made from now on, until what it returns is called. */
+    holdMarks: () => {
+      let letGo = () => {}
+      marked = new Promise((resolve) => {
         letGo = resolve
       })
       return () => {
@@ -227,12 +238,25 @@ describe('writing a note in the list of leads', () => {
     await press(/^I applied to Harbour/)
 
     expect(
-      row().getByText('What you typed beside this job is not saved. Save it or cancel it first.'),
+      row().getByText(
+        'What you typed beside this job is not saved. Save it, cancel it or take it out first.',
+      ),
     ).toBeVisible()
     expect(screen.getByLabelText('Why you are still weighing it')).toHaveValue('The com')
 
     await press(/^I applied to Tide/)
     expect(await screen.findByRole('button', { name: /^Undo applying to Tide/ })).toBeVisible()
+    expect(row().queryByText(/^What you typed/)).toBeNull()
+  })
+
+  it('no longer says why it is not marked once the words are let go', async () => {
+    service(LEADS)
+    await mount()
+    await writeOnHarbour(undefined, 'The com')
+    await press(/^I applied to Harbour/)
+    expect(row().getByText(/^What you typed/)).toBeVisible()
+
+    await press(`Cancel: your note ${ON_HARBOUR}`)
     expect(row().queryByText(/^What you typed/)).toBeNull()
   })
 
@@ -294,5 +318,23 @@ describe('writing a note in the list of leads', () => {
 
     expect(await row().findByText(NOT_LISTED)).toBeVisible()
     expect(screen.getByLabelText('Why you are still weighing it')).toHaveValue('The com')
+  })
+  it('keeps the words typed while the job is being marked', async () => {
+    const { holdMarks } = service(LEADS)
+    const readAgain = await mount()
+    await press(`Write a note ${ON_HARBOUR}`)
+    const why = await screen.findByLabelText('Why you are still weighing it')
+    const letMarkGo = holdMarks()
+    await press(/^I applied to Harbour/)
+    await user.type(why, 'The com')
+    letMarkGo()
+    await waitFor(() => {
+      expect(panelLine('status')).toHaveTextContent('Saved')
+    })
+    expect(why).toHaveFocus()
+    readAgain()
+
+    expect(await row().findByText(NOT_LISTED)).toBeVisible()
+    expect(why).toHaveValue('The com')
   })
 })

@@ -8,13 +8,13 @@ is not there, one never rated for them, another person's lead and a job that ano
 person added all answer the same 404. A mark and a star outlive the rating they were
 made on, so either is still answered once that is gone.
 
-Invariant: no mark or undo of theirs is under way when the answer is read. The
-read takes the person's turn, as those changes do, so one that took it first is
-in the answer, however it ended. The order is that in which they take the turn,
-not that in which they arrive. Two kinds of change can still land after it: a
-star, or a star taken away, which takes no turn, and a mark or an undo that has
-not taken its turn yet. So "not made" means "not made yet", which is what the
-page says when it offers the press again.
+Invariant: no mark, undo or new star of theirs is under way when the answer is
+read. The read takes the person's turn, as those changes do, so one that took it
+first is in the answer, however it ended. The order is that in which they take the
+turn, not that in which they arrive. Two kinds of change can still land after it: a
+star taken away, which takes no turn, and a mark, an undo or a star that has not
+taken its turn yet. So "not made" means "not made yet", which is what the page says
+when it offers the press again.
 
 Pressing again is safe, whether or not the change was made: each of these changes
 made twice in a row is made once. That holds only with nothing between the two

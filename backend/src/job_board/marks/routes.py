@@ -6,7 +6,7 @@ posting that is not there, one never rated for them, another person's lead and a
 job that another person added all answer the same 404.
 
 A marked job leaves the person's leads at once and is not rated for them again, except
-by a batch that had already chosen it. ``job_board.postings.duplicates`` says which
+by a request that had already been sent. ``job_board.postings.duplicates`` says which
 postings a mark covers. The lead is kept as they saw it, so the list reads the same
 after the posting closes, changes or is rated anew.
 """

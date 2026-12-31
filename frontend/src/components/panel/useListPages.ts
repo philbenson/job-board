@@ -170,9 +170,7 @@ export function useListPages<Item, Query>(
           setShown((before) => ({
             ...list,
             query,
-            strays: rowsOf(before)
-              .map((item, at) => ({ item, at }))
-              .filter(({ item }) => nowGone.has(keyOf(item))),
+            strays: straysAmong(rowsOf(before), (item) => nowGone.has(keyOf(item))),
           }))
           onList?.(list, asked, onMore)
         })
@@ -267,17 +265,30 @@ export function useListPages<Item, Query>(
 
   /**
    * Takes an item the service has let go off the list, and reads the list
-   * again: a read sent before that may still hold it.
+   * again: a read sent before that may still hold it. One with words not sent
+   * stays in its place, as when a read does not find it. One that had stayed
+   * so was no longer counted, and is not taken from the count again.
    */
   const drop = (key: number): void => {
-    setShown(
-      (page) =>
-        page && {
-          ...page,
-          items: page.items.filter((item) => keyOf(item) !== key),
-          total: Math.max(0, page.total - 1),
-        },
-    )
+    const stays = typedIn.current.has(key)
+    if (stays) {
+      gone.current = new Set(gone.current).add(key)
+    }
+    const nowGone = gone.current
+    setShown((page) => {
+      if (page === null) {
+        return null
+      }
+      const isAnother = (item: Item) => keyOf(item) !== key
+      const items = page.items.filter(isAnother)
+      const rowsLeft = stays ? rowsOf(page) : rowsOf(page).filter(isAnother)
+      return {
+        ...page,
+        items,
+        total: page.total - (page.items.length - items.length),
+        strays: straysAmong(rowsLeft, (item) => nowGone.has(keyOf(item))),
+      }
+    })
     read(null)
   }
 
@@ -324,6 +335,11 @@ function rowsOf<Item>(page: { items: Item[]; strays: Stray<Item>[] } | null): It
   const rows = [...(page?.items ?? [])]
   page?.strays.forEach(({ item, at }) => rows.splice(at, 0, item))
   return rows
+}
+
+/** Those of `rows` that `isStray` tells, each with its place there. */
+function straysAmong<Item>(rows: Item[], isStray: (item: Item) => boolean): Stray<Item>[] {
+  return rows.map((item, at) => ({ item, at })).filter(({ item }) => isStray(item))
 }
 
 /** Counts one more of `key`, until what it returns is called. */
