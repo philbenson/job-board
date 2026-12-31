@@ -56,6 +56,7 @@ A new module goes in the part of the backend whose job it does. [Inside the back
 - **What answers a request** goes in a file of its own, such as `routes.py`, and what the request does in another. Then other code can import the second.
 - **What the routes of several features share** goes in `web`, if it needs only [the ground](architecture.md#which-part-may-import-which). What knows more, such as how a run is refused, goes in a file of its own in the shared part it is about, as `model_runs/refusals.py` does.
 - **What works on plain text**, whatever it is about, goes in `text`. Its `__init__.py`, and that of `web`, say what belongs there.
+- **What reads a person's or a posting's text with a pattern or a `while`**, in whatever package, gets a row in `test_long_runs.py`, which times it on long texts, and names the function until it has one.
 - **What two features need** goes in shared code. If one feature really builds on another, add the two to `TIES` in `test_who_imports_whom.py`: first the one that imports, then the one it imports, with a reason that explains it to a newcomer.
 - **A new package, or a new module directly under `job_board/`**, goes in a list of `test_who_imports_whom.py`, which fails until it does:
   - `FEATURES` for a feature
