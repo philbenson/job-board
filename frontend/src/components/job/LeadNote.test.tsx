@@ -13,9 +13,16 @@ vi.mock('@clerk/react', () => ({ useAuth: () => ({ getToken: signedIn }) }))
 
 const OF_HARBOUR = 'on Harbour Engineer, Ottermere Example, Remote'
 
+const held = () => () => {}
+
 function mount(listed: { still_weighing?: string | null; noted?: boolean } = {}) {
   return render(
-    <LeadNote lead={leadWith()} listed={{ still_weighing: null, noted: true, ...listed }} under="h3" />,
+    <LeadNote
+      lead={leadWith()}
+      listed={{ still_weighing: null, noted: true, ...listed }}
+      under="h3"
+      beside={{ onOpen: held, onUnsent: held, onWritten: () => {} }}
+    />,
   )
 }
 
@@ -39,10 +46,10 @@ afterEach(() => {
 })
 
 describe('LeadNote', () => {
-  it('shows nothing of a job with no note', () => {
+  it('offers to write one beside a job with no note, and shows nothing else', () => {
     const { container } = mount({ noted: false })
 
-    expect(container).toBeEmptyDOMElement()
+    expect(container).toHaveTextContent(/^Write a note$/)
   })
 
   it('says why a job is still being weighed before anything is opened', () => {

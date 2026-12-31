@@ -23,6 +23,7 @@ const PANELS: Panels = {
   links: [],
   marks: ['writings'], // what is written about a job opens under each job applied to
   modelKey: [],
+  ownJobs: [],
   profile: [],
   questions: [],
   resume: [],

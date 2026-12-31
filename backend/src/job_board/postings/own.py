@@ -16,7 +16,7 @@ words are. What they have on a board's posting covers the job only while the wor
 """
 
 from datetime import UTC, date, datetime, time
-from html import escape
+from html import escape, unescape
 from typing import Annotated, Any
 from uuid import uuid4
 
@@ -24,7 +24,7 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 from sqlalchemy import ColumnElement, delete, exists, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from job_board.models import LeadMark, LeadStar, LeadWriting, Posting
+from job_board.models import LeadMark, LeadStar, LeadWriting, Posting, Score
 from job_board.postings.duplicates import job_key_of
 from job_board.postings.posting_text import MAX_DESCRIPTION_TO_WRITE_FROM, MAX_FIELD_CHARACTERS
 from job_board.table_codes import OWN, Workplace
@@ -113,6 +113,24 @@ class OwnJob(BaseModel):
     company: str
 
 
+class OwnJobAsSaid(OwnJob):
+    """Every field of one of a person's own jobs, as they gave it."""
+
+    location: str | None
+    workplace: Workplace | None
+    url: str | None
+    description: str | None
+    pay_summary: str | None
+    # Moments, as every other list has them: which day one is depends on where the person is.
+    found_at: datetime
+    published_at: datetime | None
+    closed_at: datetime | None
+    rated: bool = Field(
+        description="Whether a model was asked to rate this very job, which it is asked once, "
+        "whether or not its answer could be read."
+    )
+
+
 class SameWords(Exception):
     """The person has a job with these words already, so nothing was changed."""
 
@@ -172,6 +190,30 @@ async def correct(
 
 async def is_a_job_of(session: AsyncSession, person_id: int, posting_id: int) -> bool:
     return bool(await session.scalar(select(exists().where(_theirs(person_id, posting_id)))))
+
+
+async def as_said(session: AsyncSession, person_id: int, posting_id: int) -> OwnJobAsSaid | None:
+    """None when it is no job of theirs."""
+    rated = exists().where(Score.posting_id == Posting.id, Score.person_id == person_id)
+    found = await session.execute(
+        select(Posting, rated.correlate(Posting)).where(_theirs(person_id, posting_id))
+    )
+    row = found.one_or_none()
+    if row is None:
+        return None
+    job, was_rated = row
+    return OwnJobAsSaid(
+        **_named(job.id, job.title, job.company_name).model_dump(),
+        location=job.location,
+        workplace=job.workplace,
+        url=job.url or None,
+        description=None if job.content_html is None else _as_pasted(job.content_html),
+        pay_summary=job.pay_summary,
+        found_at=job.first_seen_at,
+        published_at=job.first_published_at,
+        closed_at=job.closed_at,
+        rated=was_rated,
+    )
 
 
 async def remove(session: AsyncSession, person_id: int, posting_id: int) -> None:
@@ -247,6 +289,13 @@ def _as_html(text: str) -> str:
     a line of it that looks like a tag is then read as words.
     """
     return "<br>".join(escape(text, quote=False).split("\n"))
+
+
+def _as_pasted(kept: str) -> str:
+    """The opposite of ``_as_html``. A tag that was typed was kept as words, so each one here is a
+    line break.
+    """
+    return unescape(kept.replace("<br>", "\n"))
 
 
 def _moment(day: date | None, now: datetime) -> datetime | None:

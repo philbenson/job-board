@@ -7,6 +7,8 @@ import type { ModelProvider } from '../../api/modelProviders.ts'
 import { failed, type GetToken, whyNot } from '../../api/request.ts'
 import { spokenPosting } from '../job/spokenPosting.ts'
 import { type NotMade, useLeadChanges } from '../job/useLeadChanges.ts'
+import { useWritingBeside } from '../job/useWritingBeside.ts'
+import type { KeptOnRow } from '../job/writingBeside.ts'
 import { PAGE_PARTS } from '../panel/pageParts.ts'
 import { PartHeading } from '../panel/PartHeading.tsx'
 import {
@@ -195,17 +197,11 @@ export function LeadsPanel({
     },
     [],
   )
-  const { shown, reading, failure, retry, more, search, refresh, changed, hold, isRead } = useListPages(
-    readPage,
-    postingId,
-    changes,
-    refs,
-    EVERY_LEAD,
-    listShown,
-  )
+  const { shown, rows, isGone, reading, failure, retry, more, search, refresh, changed, change, hold, isRead } =
+    useListPages(readPage, postingId, changes, refs, EVERY_LEAD, listShown)
   const changing = useLeadChanges()
   const writings = useLeadWritings(
-    shown?.items.map(postingId) ?? [],
+    rows.map(postingId),
     provider,
     onWritingEnded,
     typing,
@@ -213,6 +209,7 @@ export function LeadsPanel({
     isRead,
   )
   const adrift = useAdriftTexts(writings.resumes, isRead)
+  const beside = useWritingBeside(hold, keptBeside)
 
   function forgetSaid(): void {
     setStatus('')
@@ -221,7 +218,32 @@ export function LeadsPanel({
     writings.forget()
   }
 
+  // The order can go by what is kept beside a lead, so the list is read again. A lead that
+  // the next list would not hold stays as it is now until something else asks for one.
+  function keptBeside(id: number, now: Partial<KeptOnRow> | null, said: string): void {
+    if (now === null) {
+      changed()
+      return
+    }
+    flushSync(() => {
+      forgetSaid()
+      setStatus(said)
+      setProblem((before) => (before?.postingId === id ? null : before))
+      change(id, (lead) => ({ ...lead, ...now }))
+    })
+    const leaves =
+      marks.has(id) || (shown?.query.still_weighing === true && now.still_weighing === null)
+    if (leaves) {
+      changed()
+    } else {
+      refresh()
+    }
+  }
+
   function find(query: LeadQuery): void {
+    if (beside.stopsSearch()) {
+      return
+    }
     forgetSaid()
     setProblem(null)
     search(query)
@@ -295,6 +317,11 @@ export function LeadsPanel({
   async function mark(lead: ListedLead, toMake: MarkToMake): Promise<MarkShown> {
     const id = lead.posting_id
     startChange()
+    const unsaved = changing.held ? null : beside.stops(id)
+    if (unsaved !== null) {
+      notChanged(lead, 'marked', unsaved)
+      return 'unmarked'
+    }
     const made = await changing.mark(id, toMake)
     if (made === null) {
       return 'unmarked'
@@ -390,18 +417,17 @@ export function LeadsPanel({
   } else if (failure?.of === 'more') {
     readProblem = whyNot(failure.why, NO_MORE)
   }
-  const problemOnList =
-    shown?.items.some((lead) => lead.posting_id === problem?.postingId) ?? false
+  const problemOnList = rows.some((lead) => lead.posting_id === problem?.postingId)
   const problemElsewhere =
     problem === null || problemOnList ? '' : `${problem.job}: ${problem.gone}`
   const said = reading === null ? status || loaded : LOADING
-  const listSays = shown === null ? '' : listSaid(shown.query, shown.items.length > 0)
+  const listSays = shown === null ? '' : listSaid(shown.query, rows.length > 0)
 
   return (
     <section aria-labelledby={PAGE_PARTS.leads.id}>
       <PartHeading part={PAGE_PARTS.leads} ref={heading} />
       <p role="status">{joined(said, ...(reading === null ? [writings.said, ...adrift.said] : []))}</p>
-      <p role="alert">{joined(readProblem, problemElsewhere, writings.problem)}</p>
+      <p role="alert">{joined(readProblem, problemElsewhere, writings.problem, beside.stopped)}</p>
       {adrift.texts.map(([id, typed]) => (
         <UnsavedResumeText
           key={id}
@@ -417,7 +443,7 @@ export function LeadsPanel({
           Retry <span className="visually-hidden">leads</span>
         </button>
       )}
-      {shown !== null && shown.items.length === 0 && listSays === '' && (
+      {shown !== null && rows.length === 0 && listSays === '' && (
         <>
           <p>
             No leads to show. Leads appear once your model key and at least one
@@ -433,13 +459,18 @@ export function LeadsPanel({
           </button>
         </>
       )}
-      {shown !== null && (shown.items.length > 0 || listSays !== '') && (
+      {shown !== null && (rows.length > 0 || listSays !== '') && (
         <LeadFilter shown={shown.query} weighing={weighing} onFind={find} />
       )}
       {listSays !== '' && <p>{listSays}</p>}
-      {shown !== null && shown.items.length > 0 && (
+      {shown !== null && rows.length > 0 && (
         <>
-          <LeadList leads={shown.items} query={shown.query}>
+          <LeadList
+            leads={rows}
+            isGone={isGone}
+            query={shown.query}
+            beside={(lead) => beside.of(lead.posting_id, lead)}
+          >
             {(lead, level) => (
               <>
                 <LeadActions

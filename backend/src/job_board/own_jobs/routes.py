@@ -1,9 +1,8 @@
-"""``/own-jobs``: a person adds a job themselves, corrects it, closes it and removes it.
+"""``/own-jobs``: a person adds a job themselves, lists the ones they added, and corrects, closes
+and removes one.
 
-Invariant: a person changes and removes only the jobs that they added. A posting of a board, a
-job that another person added and one that is not there all answer the same 404.
-
-A job of a person's own is read as every other is, among their leads and their marks.
+Invariant: a person reads, changes and removes here only the jobs that they added. A posting of a
+board, a job that another person added and one that is not there all answer the same 404.
 """
 
 from typing import Annotated, Any
@@ -14,16 +13,19 @@ from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from job_board.marks.saving import WouldLoseUpdates
-from job_board.models import Person
+from job_board.models import LARGEST_BIGINT, Person
 from job_board.own_jobs.saving import add_job, correct_job, remove_job
 from job_board.postings.own import (
     MOST_JOBS,
     Correction,
     JobToAdd,
     OwnJob,
+    OwnJobAsSaid,
     SameWords,
     TooManyJobs,
+    as_said,
 )
+from job_board.postings.own_list import OwnJobs, own_jobs_of
 from job_board.text.number_with_noun import with_noun
 from job_board.web.posting_id import PostingId
 from job_board.web.recognized_refusals import NO_SUCH_LEAD, LeadNotThere
@@ -31,6 +33,7 @@ from job_board.web.request_state import get_session
 from job_board.web.signed_in_person import SIGN_IN_REQUIRED, Refused, current_person
 from job_board.web.writes_after_deletion import DATA_DELETED
 
+MAX_OWN_JOBS = 100  # a page
 TOO_MANY = f"You have added {MOST_JOBS:,} jobs, the most you can have. Remove one to add another."
 
 router = APIRouter()
@@ -58,6 +61,16 @@ NOT_THERE: dict[int | str, dict[str, Any]] = {
 }
 
 
+@router.get("/own-jobs", responses=SIGN_IN_REQUIRED)
+async def read_own_jobs(
+    person: Annotated[Person, Depends(current_person)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+    offset: Annotated[int, Query(ge=0, le=LARGEST_BIGINT)] = 0,
+) -> OwnJobs:
+    """The jobs that the person added, the newest found first, from the ``offset``-th on."""
+    return await own_jobs_of(session, person.id, offset=offset, limit=MAX_OWN_JOBS)
+
+
 @router.post(
     "/own-jobs",
     response_model=OwnJob,  # a refusal is returned as its own response
@@ -83,6 +96,19 @@ async def add_own_job(
         return _already_added(same.first)
     except TooManyJobs:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=TOO_MANY) from None
+
+
+@router.get("/own-jobs/{posting_id}", responses={**SIGN_IN_REQUIRED, **NOT_THERE})
+async def read_own_job(
+    posting_id: PostingId,
+    person: Annotated[Person, Depends(current_person)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> OwnJobAsSaid:
+    """Read a job that the person added as they gave it, to correct it."""
+    job = await as_said(session, person.id, posting_id)
+    if job is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=NO_SUCH_LEAD)
+    return job
 
 
 @router.patch(

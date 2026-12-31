@@ -11,6 +11,7 @@ export const PAGE_PARTS = {
   applied: { id: 'applied', heading: 'Jobs you applied to' },
   passed: { id: 'passed', heading: 'Jobs you passed on' },
   links: { id: 'links', heading: 'Add a job by its link' },
+  ownJobs: { id: 'jobs-you-added', heading: 'Jobs you added' },
   filteredOut: { id: 'filtered-out', heading: 'Filtered out' },
   key: { id: 'model-key', heading: 'Model key' },
   usage: { id: 'usage', heading: 'What your key was used for' },

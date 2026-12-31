@@ -1,18 +1,13 @@
-import { useAuth } from '@clerk/react'
-import { type ReactNode, useEffect, useRef, useState } from 'react'
+import type { ReactNode, Ref } from 'react'
 import type { Lead } from '../../api/leads.ts'
-import { failed, type GetToken, type Outcome, whyNot } from '../../api/request.ts'
 import { spokenPosting } from './spokenPosting.ts'
-
-/** What stands open: it is being read, was not read and why, or is here. */
-type Shown<Kept> = 'reading' | { problem: string } | { kept: Kept }
+import type { KeptBeside } from './useKeptBeside.ts'
 
 /**
  * A button that shows what the person keeps beside a job and closes it again, which keeps
- * focus. `children` is given what was read.
- *
- * It is read each time it is opened, so what was written in another tab shows then.
- * Nothing here writes any of it.
+ * focus. Where nothing is kept, `offer` is what the button offers to write in its place.
+ * While something is `written`, the button is away, since closing would lose the words.
+ * `children` is given what was read.
  *
  * The status and alert lines stay while it is open, for the reason `StatusLine` gives.
  */
@@ -20,72 +15,48 @@ export function KeptBesideJob<Kept>({
   lead,
   under,
   what,
-  read,
+  offer,
+  written,
+  beside: { open },
+  button,
+  onPress,
   children,
 }: {
   lead: Lead
   /** The level of the heading of the job. */
   under: 'h3' | 'h4'
   what: 'note' | 'documents'
-  read: (
-    getToken: GetToken,
-    postingId: number,
-    signal: AbortSignal,
-  ) => Promise<Outcome<{ kept: Kept }>>
+  offer: string | null
+  written: boolean
+  beside: KeptBeside<Kept>
+  button: Ref<HTMLButtonElement>
+  onPress: () => void
   children: (kept: Kept) => ReactNode
 }) {
-  const { getToken } = useAuth()
-  const [shown, setShown] = useState<Shown<Kept> | null>(null)
-  const asked = useRef<AbortController>(undefined)
-  useEffect(
-    () => () => {
-      asked.current?.abort()
-    },
-    [],
-  )
   const Heading = under === 'h3' ? 'h4' : 'h5'
-  const offer = `${shown === null ? 'Show' : 'Close'} your ${what}`
-
-  async function openOrClose(): Promise<void> {
-    asked.current?.abort()
-    if (shown !== null) {
-      setShown(null)
-      return
-    }
-    const { signal } = (asked.current = new AbortController())
-    setShown('reading')
-    const answer = await read(getToken, lead.posting_id, signal)
-    if (answer !== 'aborted') {
-      setShown(failed(answer) ? { problem: whyNot(answer, notRead(what)) } : answer)
-    }
-  }
-
+  const does = open === null ? (offer ?? `Show your ${what}`) : `Close your ${what}`
   return (
     <>
-      <p>
-        <button
-          type="button"
-          aria-label={`${offer} on ${spokenPosting(lead)}`}
-          onClick={() => {
-            void openOrClose()
-          }}
-        >
-          {offer}
-        </button>
-      </p>
-      {shown !== null && (
+      {!written && (
+        <p>
+          <button
+            ref={button}
+            type="button"
+            aria-label={`${does} on ${spokenPosting(lead)}`}
+            onClick={onPress}
+          >
+            {does}
+          </button>
+        </p>
+      )}
+      {open !== null && (
         <>
           <Heading>Your {what}</Heading>
-          <p role="status">{shown === 'reading' ? `Loading your ${what}…` : ''}</p>
-          <p role="alert">{typeof shown === 'object' && 'problem' in shown ? shown.problem : ''}</p>
-          {typeof shown === 'object' && 'kept' in shown && children(shown.kept)}
+          <p role="status">{open.doing}</p>
+          <p role="alert">{open.problem}</p>
+          {open.read !== undefined && children(open.read.kept)}
         </>
       )}
     </>
   )
-}
-
-function notRead(what: 'note' | 'documents'): string {
-  const it = what === 'note' ? 'it' : 'them'
-  return `Could not load your ${what}. Close ${it} and open ${it} again to try.`
 }

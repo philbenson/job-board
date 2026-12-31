@@ -209,9 +209,9 @@ These are refused, and the page says why:
 
 ## Jobs that a person adds
 
-A person can add a job that no board here lists, such as one that a recruiter wrote to them about. Nobody else ever sees it. **The web app has no form for this yet**: the requests under `/own-jobs` do it, which [the description of the routes](../backend/openapi.json) lists.
+A person can add a job that no board here lists, such as one that a recruiter wrote to them about. Nobody else ever sees it, but the company whose model key they use can be sent it, [without its address](personal-data.md#what-is-sent-to-a-model). The page lists these jobs under *Jobs you added*, the newest found first, and has the forms to add one, correct it, close it and remove it. Each says whether it is rated, and if not, why.
 
-- A title and a company are all that it needs. It may also have a place, the kind of workplace, a web address, the text of the posting, the pay in the posting's own words, and the days it was found, published and closed.
+- A title and a company are all that it needs. It may also have a place, the kind of workplace, a web address, the text of the posting, the pay in the posting's own words, and the days it was found, published and closed. The service never opens the address.
 - It is among their leads at once, whatever they search for, and [stands there](#the-leads-and-their-order) by their own fit until it is rated.
 - It is rated once it has a text, with the jobs whose links the person pasted and under the same daily limit. Without a text it has no rating, no brief and no tailored resume.
 - A second job with the same company, title and place is refused, and the answer names the first. The three are compared as they are [between boards](#scoring).
@@ -225,10 +225,13 @@ A person can add a job that no board here lists, such as one that a recruiter wr
 
 ## Notes on jobs
 
-A person can keep a note beside any job that they may act on. Nobody else sees it. A model reads it for one thing, to answer [a question about their leads](#questions-about-leads). **The web app shows a note and has no form for one yet**: `PUT /leads/{posting_id}/note` writes it, as [the description of the routes](../backend/openapi.json) says.
+A person can keep a note beside any job that they may act on. Nobody else sees it. A model reads it for one thing, to answer [a question about their leads](#questions-about-leads). They write it, change it and empty it on the job's row, among their leads, their closed jobs and the jobs they marked.
 
 - Each part of it may be left empty: what they wrote, how well the job fits them from 1 to 5, why they are still weighing it, what they mean to ask for and what they asked, the pay they know of, the days in the office, whether it means moving, the agency, the technologies, how its people rate the workplace, what the application form asks, and links to other pages.
-- A note is written whole. The last one to be saved replaces the one before, and an empty one removes it.
+- The service takes a whole note in the place of the one before, and an empty one removes it. As it saves, the page reads the note again and puts into it only what was changed here. So what the person wrote meanwhile in another tab stays, unless both changed the same part. The rating of the workplace is one part, and so are all the links.
+- Before it empties the note, the page reads it again, and asks the person under what it says then. If the note cannot be read, the page says so and asks nothing.
+- The form shows what they wrote, their own fit and why they are still weighing the job. The rest is folded away under one line until some of it is filled.
+- While words typed in it are not saved, the job stays where it is on the page, even when its list no longer has it, as after it is closed, removed or marked in another tab. The page then says that the job is not in this list any more.
 - It covers the job, as a [star](#stars) does, so it stays when the lead shown is another board's copy, and when the job is marked. Where two copies of a job each had a note before they became one, the note of the copy shown is the one that is read and changed.
 - The leads and the applications show the person's own fit and why they are still weighing the job. The rest is read when they open the note.
 - The addresses in it are for the person alone, and the service never opens one. When a model reads the note, the web addresses that begin with `https://` or `www.` are left out.
@@ -237,9 +240,12 @@ What a person writes here changes no score. Their own fit, the pay and the days 
 
 ## Documents beside jobs
 
-A person can also keep documents beside a job, which they wrote or were given elsewhere: a resume, a cover letter, an interview guide, notes or a briefing. Nobody else sees them, and none goes to a model. **The web app shows them and has no form for one yet**: the requests under `/leads/{posting_id}/documents` add one, replace it and remove it, as [the description of the routes](../backend/openapi.json) says.
+A person can also keep documents beside a job, which they wrote or were given elsewhere: a resume, a cover letter, an interview guide, notes or a briefing. Nobody else sees them, and none goes to a model. They add one, change it and remove it on the job's row, in the same lists as [a note](#notes-on-jobs).
 
 - Each has its kind, a title and its text. It may also have a few words on what it is and how it stands, such as a draft that was not sent, and the day it was written.
+- The text is pasted. The page takes no file.
+- A change keeps what was saved meanwhile in another tab, as the save of a note does, unless both changed the same field. Words that are not saved keep the job on the page, as those of a note do. Before one is removed, the documents are read again, as a note is before it is emptied.
+- The service would keep two documents of the same words. So when no answer comes to a new one, the page looks for it among those beside the job, and looks again before it sends anything more. A document that the service takes in just after such a look, and before the next save arrives, is still kept twice, and one of the two can be removed.
 - The leads and the applications say only that there are some. They are read when the person opens them, and a button copies the text of one and nothing else.
 - The text is shown as it was written. Nothing in it is run, and no address in it is made a link.
 - They stand apart from the [brief](#briefs) and the [tailored resume](#tailored-resumes), which the service writes, and the page says so. Writing one of those changes no document.
@@ -334,7 +340,7 @@ A day here is any 24 hours, not a calendar day. Requests that failed count towar
 | Target titles, and nearby titles | 20 of each |
 | Words that a person rules out of titles | 50 |
 | Postings rated | 25 a run, and 100 a day, where a request that brought no rating but may be billed counts as one |
-| Leads, marked jobs or filtered postings shown at once | 100 |
+| Leads, marked jobs, filtered postings or jobs that a person added, shown at once | 100 |
 | Updates on one application | 50, each with a note of 500 characters |
 | A reason for passing | 200 characters |
 | Links | 25 at once, and 50 added a day |

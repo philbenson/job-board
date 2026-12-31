@@ -1,11 +1,15 @@
 import type { ReactNode } from 'react'
 import type { JobNote } from '../../api/jobNotes.ts'
-import { HIGHEST_SCORE } from '../../api/serviceLimits.ts'
+import { HIGHEST_WORKPLACE_RATING } from '../../api/serviceLimits.ts'
 import { dayText } from '../wording/dayText.ts'
 import { grouped } from '../wording/textAndNumbers.ts'
 import { dollars, postedPayWords } from './payText.ts'
 import { ownFitFact } from './scoreText.ts'
 import { WebLink } from './WebLink.tsx'
+
+/** Said beside a note, and by the field it is typed in: `docs/personal-data.md` says more. */
+export const NOTE_GOES_TO =
+  'When you ask a question about your leads, the company whose model key you use can be sent this note. The web addresses in it that begin with https:// or www. are left out. The note is sent to a model for nothing else.'
 
 export function stillWeighingText(reason: string): string {
   return `Still weighing: ${reason}`
@@ -41,7 +45,7 @@ function ratingLine({
   const where = whose ?? (url !== null && 'this page')
   return (
     <>
-      {`Rated ${grouped(score)} out of ${HIGHEST_SCORE} as a place to work${by}`}
+      {`Rated ${grouped(score)} out of ${HIGHEST_WORKPLACE_RATING} as a place to work${by}`}
       {where !== false && <>, on {url === null ? where : <WebLink to={url}>{where}</WebLink>}</>}
     </>
   )

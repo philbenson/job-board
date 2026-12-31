@@ -4,6 +4,8 @@ import { LeadDocuments } from '../job/LeadDocuments.tsx'
 import { LeadNote } from '../job/LeadNote.tsx'
 import { LeadName, LeadRating } from '../job/LeadParts.tsx'
 import { dayOfJob, isOwnJob } from '../job/ownJob.ts'
+import type { WritingBeside } from '../job/writingBeside.ts'
+import { NoLongerListed } from '../panel/NoLongerListed.tsx'
 
 // The board gives the date of the last change and not what changed, which may be too
 // little for a reader to notice, so this says no more. Of the boards, only Greenhouse
@@ -42,11 +44,15 @@ const ORDERS: Record<LeadSort, { name: string; note: string }> = {
  */
 export function LeadList({
   leads,
+  isGone,
   query,
+  beside,
   children,
 }: {
   leads: ListedLead[]
+  isGone: (id: number) => boolean
   query: LeadQuery
+  beside: (lead: ListedLead) => WritingBeside
   children: (lead: ListedLead, level: 'h3' | 'h4') => ReactNode
 }) {
   const { name, note } = ORDERS[query.sort]
@@ -57,6 +63,7 @@ export function LeadList({
     some.map((lead) => (
       <li key={lead.posting_id}>
         <LeadName lead={lead} level={level} />
+        {isGone(lead.posting_id) && <NoLongerListed />}
         <LeadRating lead={lead} />
         {lead.changed_since_rated && <p>{isOwnJob(lead) ? CHANGED_BY_THEM : CHANGED_SINCE}</p>}
         {lead.closed_at === null ? (
@@ -67,8 +74,8 @@ export function LeadList({
             {dayOfJob(lead, lead.closed_at)}
           </p>
         )}
-        <LeadNote lead={lead} listed={lead} under={level} />
-        <LeadDocuments lead={lead} listed={lead} under={level} />
+        <LeadNote lead={lead} listed={lead} under={level} beside={beside(lead)} />
+        <LeadDocuments lead={lead} listed={lead} under={level} beside={beside(lead)} />
         {children(lead, level)}
       </li>
     ))

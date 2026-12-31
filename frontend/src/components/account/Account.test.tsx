@@ -30,6 +30,7 @@ import {
   standingAnswer,
   undoneAnswer,
 } from '../../test/markAnswers.ts'
+import { ownJobsAnswer, ownJobWith } from '../../test/ownJobAnswers.ts'
 import { profileWith } from '../../test/profileAnswers.ts'
 import { GOOGLE, MODEL_PROVIDERS_URL, providersAnswer } from '../../test/providerAnswers.ts'
 import {
@@ -251,6 +252,8 @@ function stubFullPage(status: 'finished' | 'running' = 'finished') {
           return resumeAnswer(200, resumeOfJobWith())
         case '/api/links':
           return linksAnswer(200, { links: [openLink()] })
+        case '/api/own-jobs?offset=0':
+          return ownJobsAnswer(200, { jobs: [ownJobWith()], total: 101 })
         case '/api/filters/words':
           return json(200, { words: ['sales'] })
         case '/api/usage':
@@ -295,7 +298,7 @@ describe('Account', () => {
     ).toBeInTheDocument()
   })
 
-  it('shows the model key, then what it was used for, then the resume, then the interview and the profile, then the weights, the leads, the box to ask about them, the jobs marked, the jobs added by link, what was filtered out and the way to delete it all when signed in', () => {
+  it('shows the model key, then what it was used for, then the resume, then the interview and the profile, then the weights, the leads, the box to ask about them, the jobs marked, the jobs added by link and by hand, what was filtered out and the way to delete it all when signed in', () => {
     clerk.signedIn = true
 
     render(<Account />)
@@ -315,6 +318,7 @@ describe('Account', () => {
       'Jobs you applied to',
       'Jobs you passed on',
       'Add a job by its link',
+      'Jobs you added',
       'Filtered out',
       'Delete my data',
     ])
@@ -336,7 +340,7 @@ describe('Account', () => {
     }
 
     const back = screen.getAllByRole('link', { name: 'Back to the top' })
-    expect(back).toHaveLength(6)
+    expect(back).toHaveLength(7)
     for (const link of back) {
       expect(target(link)).toBe(parts)
     }
@@ -1379,6 +1383,52 @@ describe('Account', () => {
     expect(await applied.findByRole('link', { name: 'Harbour Engineer' })).toBeInTheDocument()
     expect(await passed.findByText(/^None yet\./)).toBeInTheDocument()
     expect(passed.getByRole('status')).toHaveTextContent(said)
+  })
+
+  it('reads the leads, the marks and the links again once a job is added by hand, and the jobs added again once a lead is marked', async () => {
+    clerk.signedIn = true
+    clerk.getToken.mockResolvedValue('header.payload.signature')
+    const user = userEvent.setup()
+    const reads: Record<string, number> = {}
+    const counted = (what: string, body: () => Promise<Response>) => () => {
+      reads[what] = (reads[what] ?? 0) + 1
+      return body()
+    }
+    stubPage('working-key', {
+      'POST /api/leads/search': counted('leads', () => json(200, leadsBody([lead(1, 'Platform Lead')]))),
+      'GET /api/marks?kind=applied&offset=0': counted('applied', () =>
+        marksAnswer(200, { marks: [], total: 0 }),
+      ),
+      'GET /api/marks?kind=passed&offset=0': counted('passed', () =>
+        marksAnswer(200, { marks: [], total: 0 }),
+      ),
+      'GET /api/links': counted('links', () => linksAnswer(200, { links: [] })),
+      'GET /api/own-jobs?offset=0': counted('own', () => ownJobsAnswer(200, { jobs: [], total: 0 })),
+      'POST /api/own-jobs': () =>
+        ownJobsAnswer(201, { posting_id: 41, title: 'Dock builder', company: 'Ottermere Example' }),
+      'PUT /api/marks/1': () => marksAnswer(200, markWith({ posting_id: 1 })),
+    })
+    render(<Account />)
+    const own = within(screen.getByRole('region', { name: 'Jobs you added' }))
+    await own.findByText('None yet.')
+    await screen.findByRole('button', { name: /^I applied to Platform Lead/ })
+    await vi.waitFor(() => {
+      expect(reads).toEqual({ leads: 1, applied: 1, passed: 1, links: 1, own: 1 })
+    })
+
+    await user.type(own.getByLabelText('Title'), 'Dock builder')
+    await user.type(own.getByLabelText('Company'), 'Ottermere Example')
+    await user.click(own.getByRole('button', { name: 'Add: this job' }))
+
+    await vi.waitFor(() => {
+      expect(reads).toEqual({ leads: 2, applied: 2, passed: 2, links: 2, own: 2 })
+    })
+
+    await user.click(screen.getByRole('button', { name: /^I applied to Platform Lead/ }))
+
+    await vi.waitFor(() => {
+      expect(reads.own).toBe(3)
+    })
   })
 
   it('gives no two buttons the same name, whether every part loaded or none did', async () => {

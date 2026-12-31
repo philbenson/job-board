@@ -19,7 +19,10 @@ import { ownFitFact } from '../job/scoreText.ts'
 import { spokenPosting } from '../job/spokenPosting.ts'
 import { updateCount, updateText } from '../job/updateText.ts'
 import { isSameMark, useLeadChanges } from '../job/useLeadChanges.ts'
+import { useWritingBeside } from '../job/useWritingBeside.ts'
+import type { WritingBeside } from '../job/writingBeside.ts'
 import { Facts } from '../panel/Facts.tsx'
+import { NoLongerListed } from '../panel/NoLongerListed.tsx'
 import { PAGE_PARTS } from '../panel/pageParts.ts'
 import { PartHeading } from '../panel/PartHeading.tsx'
 import {
@@ -172,18 +175,12 @@ export function MarksPanel({
     setNotUndone(forgetGone)
     setAsking(forgetGone)
   }, [])
-  const { shown, reading, failure, retry, more, refresh, changed, change, drop, hold, isRead } = useListPages(
-    readPage,
-    postingId,
-    changes,
-    refs,
-    // There is nothing to search these by.
-    null,
-    listShown,
-  )
+  // There is nothing to search these by.
+  const { shown, rows, isGone, reading, failure, retry, more, refresh, changed, change, drop, hold, isRead } =
+    useListPages(readPage, postingId, changes, refs, null, listShown)
   const changing = useLeadChanges()
   const writings = useLeadWritings(
-    shown?.items.map(leadId) ?? [],
+    rows.map(leadId),
     provider,
     onWritingEnded,
     typing,
@@ -191,11 +188,28 @@ export function MarksPanel({
     isRead,
   )
 
+  // The list goes by when a job was marked, so nothing of it moves.
+  const beside = useWritingBeside(hold, (id, now, said) => {
+    if (now === null) {
+      changed()
+      return
+    }
+    setStatus(said)
+    setLoaded('')
+    setNotUndone((before) => (before?.mark.posting_id === id ? null : before))
+    writings.forget()
+    change(id, (mark) => ({ ...mark, ...now }))
+  })
+
   const undo = async (mark: Mark, item: Element | null): Promise<void> => {
     if (changing.held) {
       return
     }
-    setNotUndone(null)
+    const unsaved = beside.stops(mark.posting_id)
+    setNotUndone(unsaved === null ? null : { mark, text: unsaved })
+    if (unsaved !== null) {
+      return
+    }
     setLoaded('')
     writings.forget()
     const told = asking?.mark.posting_id === mark.posting_id ? asking.updates : 0
@@ -326,15 +340,16 @@ export function MarksPanel({
         </button>
       )}
       {shown !== null &&
-        (shown.items.length === 0 ? (
+        (rows.length === 0 ? (
           <p>{words.none}</p>
         ) : (
           <>
             <ul aria-label={`${PAGE_PARTS[kind].heading}, newest first`}>
-              {shown.items.map((mark) => (
+              {rows.map((mark) => (
                 <MarkItem
                   key={mark.posting_id}
                   mark={mark}
+                  isGone={isGone(mark.posting_id)}
                   held={changing.held}
                   problem={notUndone?.mark.posting_id === mark.posting_id ? notUndone.text : ''}
                   losing={asking?.mark.posting_id === mark.posting_id ? asking.updates : null}
@@ -349,6 +364,7 @@ export function MarksPanel({
                   }}
                   onChangeUpdate={(wanted) => changeUpdate(mark.posting_id, wanted)}
                   onUnsent={() => hold(mark.posting_id)}
+                  beside={beside.of(mark.posting_id, mark.lead)}
                   onAsk={onAsk}
                   writings={writings}
                 />
@@ -394,6 +410,7 @@ function whenMarked({ kind, happened_on, marked_at }: Mark): string {
  */
 function MarkItem({
   mark,
+  isGone,
   held,
   problem,
   losing,
@@ -401,10 +418,12 @@ function MarkItem({
   onKeep,
   onChangeUpdate,
   onUnsent,
+  beside,
   onAsk,
   writings,
 }: {
   mark: Mark
+  isGone: boolean
   held: boolean
   problem: string
   losing: number | null
@@ -412,6 +431,7 @@ function MarkItem({
   onKeep: () => void
   onChangeUpdate: (wanted: UpdateChange) => Promise<UpdateOutcome>
   onUnsent: OnUnsent
+  beside: WritingBeside
   onAsk: ((lead: Lead) => void) | undefined
   writings: AllWritings
 }) {
@@ -422,6 +442,7 @@ function MarkItem({
   return (
     <li ref={item}>
       <LeadName lead={lead} />
+      {isGone && <NoLongerListed />}
       <Facts
         facts={[
           whenMarked(mark),
@@ -432,8 +453,8 @@ function MarkItem({
         ]}
       />
       {mark.reason !== null && <p>Your reason: {mark.reason}</p>}
-      <LeadNote lead={lead} listed={mark} under="h3" />
-      <LeadDocuments lead={lead} listed={mark} under="h3" />
+      <LeadNote lead={lead} listed={mark} under="h3" beside={beside} />
+      <LeadDocuments lead={lead} listed={mark} under="h3" beside={beside} />
       {mark.kind === 'applied' && (
         <ApplicationUpdates
           job={spokenPosting(lead)}

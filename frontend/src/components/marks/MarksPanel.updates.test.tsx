@@ -754,18 +754,19 @@ describe('a note not sent yet, when the list is read again', () => {
     expect(screen.getByText('Showing 2 of 3.')).toBeVisible()
   })
 
-  it('goes with a job no longer marked, and lengthens no list', async () => {
+  it('stays with a job no longer marked, and lengthens no list', async () => {
     const api = await typedOnTheLast([job(6), job(7), job(8)])
     api.remove(1)
 
     comeBack()
     await settle()
-    expect(screen.queryByRole('heading', { level: 3, name: 'Job 1' })).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 3, name: 'Job 1' })).toBeVisible()
+    expect(screen.getByText(/^This job is not in this list any more/)).toBeVisible()
     expect(screen.getByText('Showing 2 of 4.')).toBeVisible()
 
     api.asked.length = 0
     comeBack()
     await settle()
-    expect(api.asked).toEqual(['GET ?kind=applied&offset=0'])
+    expect(api.asked).toEqual(['GET ?kind=applied&offset=0', 'GET ?kind=applied&offset=2'])
   })
 })

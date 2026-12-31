@@ -45,6 +45,8 @@ A panel's folder imports any of the four, and another panel's only where `PANELS
 
 `folders.test.ts` holds this rule. When it fails, its message says what is wrong and what to do. Move the code before you think of adding a tie to `PANELS`.
 
+A new form that is saved with a button is an `EditForm` over `useFormFields`, both in `controls`. `job/DocumentForm.tsx` is a short example.
+
 The panels stand on the page in the order that `Panels` in `src/components/account/Account.tsx` gives them. Their headings, and the links to them at the top of the page, are in `src/components/panel/pageParts.ts`, in the order of the links. [What the job board does](../docs/what-it-does.md) says what each is for.
 
 ## What the page reads again, and what it asks before it is left
@@ -53,9 +55,13 @@ The page reads again which key is saved as it comes back into view, in case the 
 
 The page reads the interview again while a turn runs, when the key or the resume changes, and when a start, an answer, a retry or a delete got no answer. Where it could not load at all, the panel offers Retry. When the interviewer saves a section, the profile shows it, except in a section with edits not yet saved, which keeps them and says so until they are saved. The profile is read again in the same way as the page comes back into view. While a brief or a tailored resume is being written, or a question answered, the page reads it every two seconds.
 
-The browser asks before the page is left, closed or loaded again while it holds something typed that is not saved: in the profile, the words that rule a title out, the weights the leads are ranked by, the resume's text, an answer in the interview, or a tailored resume. Each says so through `useAskBeforeLeaving`.
+The browser asks before the page is left, closed or loaded again while it holds something typed that is not saved: in the profile, the words that rule a title out, the weights the leads are ranked by, the resume's text, an answer in the interview, a tailored resume, a job of the person's own, or the note or a document beside a job. Each says so through `useAskBeforeLeaving`.
 
-It does not ask about two things typed in a list: a reason for passing on a lead, and the note of an update to an application. While either is typed and not sent, its job stays on the page as the list is read again, even when others have moved it further down. Where two readings in a row do not find the job, or a new search does not show it, it goes, and the words go with it with nothing said.
+It does not ask about two things typed in a list: a reason for passing on a lead, and the note of an update to an application.
+
+While words typed in a list are not saved, their job stays on the page as the list is read again. That holds for those two, for a correction of a job that the person added, and for a note or a document beside a job. When other jobs have moved it further down, the page reads on to it. When the list no longer has it, as after it was closed, removed or marked in another tab, it stays in its place, is not counted, and says that it is not in this list any more (`rows` and `isGone` of `src/components/panel/useListPages.ts`). It goes once the words are saved or let go. After a removal the save is refused, and the words are there to copy. A job whose note or documents only stand open is looked for too, and goes when the list no longer has it.
+
+While words typed in a note or a document are not saved, the page refuses to search the leads, to mark that job or to take its mark back, and says why (`src/components/job/useWritingBeside.ts`). A search is not refused for a typed reason for passing, which goes when the search does not show its job.
 
 ## The steps for getting a key
 
@@ -69,7 +75,7 @@ Every request goes through `request` in `src/api/request.ts`, whose comment show
 
 A page that stays open while the service is deployed can be older than the service. An answer it cannot read then stays so until the page is loaded again, and the panel says that. A panel that by itself reads a turn, a question, a writing or the key again stops at such an answer, and at a sign-in that has ended, until the page comes back into view.
 
-After a change that may have been made, a panel reads once how things stand, and takes that reading as the answer. A change that lands after it shows at the next reading. Where the service can still be at work for many seconds, checking a key or taking in a resume, the panel says "not yet" of a change that the reading does not hold. It says that it cannot tell when the reading fails or does not settle it, as when an added job is not in the list. An answer in the interview counts as sent only once the conversation holds it. The deletion of a person's data has nothing to read, since a request would make their row anew: from the first try without an answer, the panel says that the data may be gone.
+After a change that may have been made, a panel reads once how things stand, and takes that reading as the answer. A change that lands after it shows at the next reading. Where the service can still be at work for many seconds, checking a key or taking in a resume, the panel says "not yet" of a change that the reading does not hold. It says that it cannot tell when the reading fails or does not settle it, as when an added job is not in the list. An answer in the interview counts as sent only once the conversation holds it. The save of a note, and the change or the removal of a document, read nothing after them, and say that they are safe to send twice. A new document is not, so the page looks for it, and once more before it sends it again (`src/components/job/addOnce.ts`). The deletion of a person's data has nothing to read, since a request would make their row anew: from the first try without an answer, the panel says that the data may be gone.
 
 ## When part of the page breaks
 

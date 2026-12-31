@@ -62,7 +62,7 @@ type Asked<Answer> = {
   getToken: GetToken | null
   /** The route with its query, without the `/api` before it. */
   path: string
-  method?: 'GET' | 'POST' | 'PUT' | 'DELETE'
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
   /** Set for a route that changes nothing though its method is not GET. */
   onlyReads?: boolean
   json?: unknown

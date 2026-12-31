@@ -26,8 +26,8 @@ from pydantic import BaseModel, Field
 from sqlalchemy import Select, and_, case, func, select
 from sqlalchemy.orm import aliased
 
-from job_board.models import FetchRun, LeadMark, PastedLink, Posting, Score
-from job_board.postings.duplicates import mark_to_answer_with, marks_of_job, rating_read
+from job_board.models import FetchRun, PastedLink, Posting, Score
+from job_board.postings.duplicates import kind_of_mark, rating_read
 from job_board.postings.pasted import NAMED_BY_LINK
 from job_board.table_codes import LinkSource, MarkKind
 
@@ -94,14 +94,6 @@ def links_statement(person_id: int) -> Select[*tuple[Any, ...]]:
         (rating.id.is_not(None), "scored"),
         else_=func.coalesce(answer.outcome, "not_yet"),
     )
-    marked = (
-        select(LeadMark.kind)
-        .where(LeadMark.id.in_(marks_of_job(person_id, Posting.job_key).correlate(Posting)))
-        .order_by(*mark_to_answer_with(Posting.id))
-        .limit(1)
-        .correlate(Posting)
-        .scalar_subquery()
-    )
     return (
         select(
             PastedLink.id,
@@ -118,7 +110,7 @@ def links_statement(person_id: int) -> Select[*tuple[Any, ...]]:
             rating.score,
             rating.reason,
             rating.fit,
-            marked.label("marked"),
+            kind_of_mark(person_id).label("marked"),
         )
         .outerjoin(Posting, NAMED_BY_LINK)
         .outerjoin(answer, and_(answer.posting_id == Posting.id, answer.person_id == person_id))

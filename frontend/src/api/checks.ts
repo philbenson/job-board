@@ -45,6 +45,11 @@ export function orNull(check: Check): Check {
   return (value) => value === null || check(value)
 }
 
+/** Whether a value is one that `names` lists, which the generated type of the field keys. */
+export function isOneOf(value: unknown, names: object): boolean {
+  return typeof value === 'string' && Object.hasOwn(names, value)
+}
+
 export function wholeFrom(lowest: number, highest: number): Check {
   return (value) =>
     Number.isInteger(value) && (value as number) >= lowest && (value as number) <= highest

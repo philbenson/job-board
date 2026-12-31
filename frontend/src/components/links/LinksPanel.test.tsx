@@ -199,7 +199,7 @@ describe('LinksPanel', () => {
     expect(screen.getByText('Ottermere Example · Remote')).toBeVisible()
     // One no board has given yet is named by what is known, and links nowhere.
     expect(screen.getByRole('heading', { name: 'Job ab-12 on the Ashby board ottermere' })).toBeVisible()
-    expect(screen.getAllByRole('link')).toHaveLength(1)
+    expect(within(screen.getByRole('list')).getAllByRole('link')).toHaveLength(1)
   })
 
   it('does not link to an address that is not a web page', async () => {
@@ -208,7 +208,18 @@ describe('LinksPanel', () => {
     render(<LinksPanel />)
 
     expect(await screen.findByText('Harbour Engineer')).toBeVisible()
-    expect(screen.queryByRole('link')).toBeNull()
+    expect(within(screen.getByRole('list')).queryByRole('link')).toBeNull()
+  })
+
+  it('says where to add a job from any other site', () => {
+    service({})
+
+    render(<LinksPanel />)
+
+    expect(screen.getByRole('link', { name: 'Jobs you added' })).toHaveAttribute(
+      'href',
+      '#jobs-you-added',
+    )
   })
 
   it('adds a job, shows it first, empties the input and reads the list again', async () => {

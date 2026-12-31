@@ -20,7 +20,12 @@ const DAYS = { published_at: '2026-12-10T12:00:00Z', closed_at: '2026-12-18T12:0
 
 function show(lead: Partial<ListedLead>) {
   render(
-    <LeadList leads={[listedLeadWith({ ...DAYS, ...lead })]} query={{ ...EVERY_LEAD, closed: true }}>
+    <LeadList
+      leads={[listedLeadWith({ ...DAYS, ...lead })]}
+      isGone={() => false}
+      query={{ ...EVERY_LEAD, closed: true }}
+      beside={() => ({ onOpen: () => () => {}, onUnsent: () => () => {}, onWritten: () => {} })}
+    >
       {() => null}
     </LeadList>,
   )

@@ -14,8 +14,13 @@ vi.mock('@clerk/react', () => ({ useAuth: () => ({ getToken: signedIn }) }))
 const OF_HARBOUR = 'on Harbour Engineer, Ottermere Example, Remote'
 const COPY_LETTER = 'Copy as text Letter to the harbour crew'
 
+const LET_GO = () => {}
+const BESIDE = { onOpen: () => LET_GO, onUnsent: () => LET_GO, onWritten: LET_GO }
+
 const mount = (keeps_documents = true) =>
-  render(<LeadDocuments lead={leadWith()} listed={{ keeps_documents }} under="h3" />)
+  render(
+    <LeadDocuments lead={leadWith()} listed={{ keeps_documents }} under="h3" beside={BESIDE} />,
+  )
 
 const press = (name: string) => userEvent.click(screen.getByRole('button', { name }))
 
@@ -35,10 +40,11 @@ afterEach(() => {
 })
 
 describe('LeadDocuments', () => {
-  it('shows nothing of a job with no document', () => {
-    const { container } = mount(false)
+  it('offers nothing but to add one where there is none', () => {
+    mount(false)
 
-    expect(container).toBeEmptyDOMElement()
+    expect(screen.getAllByRole('button').map((one) => one.textContent)).toEqual(['Add a document'])
+    expect(screen.queryByRole('heading')).toBeNull()
   })
 
   it('shows what each document is beside its title, and its text once it is opened', async () => {
@@ -80,7 +86,7 @@ describe('LeadDocuments', () => {
 
     expect(
       screen.getByText(
-        'You brought these yourself. They are apart from the brief and the tailored resume that this service can write about a job, and neither takes the place of one. They are sent to no AI model.',
+        'Documents here are ones that you bring yourself. They are apart from the brief and the tailored resume that this service can write about a job, and neither takes the place of one. They are sent to no AI model.',
       ),
     ).toBeVisible()
   })

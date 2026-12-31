@@ -135,3 +135,103 @@ describe('a refresh that looks for an item with words kept for it', () => {
     expect(panel().shown?.items).toEqual([2, 3, 4, 5])
   })
 })
+
+describe('an item with words not saved that the list no longer has', () => {
+  /** The list with its first page shown and words typed in the second item, which then leaves. */
+  async function loseTheSecond(words = true) {
+    let list = [1, 2, 3, 4, 5, 6]
+    const asked: number[] = []
+    const readPage: ReadPage<number, null> = (_getToken, offset) => {
+      asked.push(offset)
+      return Promise.resolve({ items: list.slice(offset, offset + 2), total: list.length })
+    }
+    const { result, unmount } = renderHook(() => useListPages(readPage, keyOf, 0, REFS, null))
+    const settled = () =>
+      waitFor(() => {
+        expect(result.current.isRead).toBe(false)
+      })
+    await settled()
+    let letGo = () => {}
+    const readAfter = async (change: () => void): Promise<number[]> => {
+      asked.length = 0
+      act(change)
+      await settled()
+      return [...asked]
+    }
+    const refreshedWith = (now: number[]) =>
+      readAfter(() => {
+        list = now
+        result.current.refresh()
+      })
+    act(() => {
+      letGo = result.current.hold(2, words)
+    })
+    await refreshedWith([1, 3, 4, 5, 6])
+    return { panel: () => result.current, readAfter, refreshedWith, letGo, unmount, asked }
+  }
+
+  it('stays in its place, told apart, and is not counted', async () => {
+    const { panel } = await loseTheSecond()
+
+    expect(panel().rows).toEqual([1, 2, 3])
+    expect(panel().isGone(2)).toBe(true)
+    expect(panel().isGone(3)).toBe(false)
+    expect(panel().shown).toMatchObject({ items: [1, 3], total: 5 })
+  })
+
+  it('has each later refresh read the list once', async () => {
+    const { panel, refreshedWith } = await loseTheSecond()
+
+    expect(await refreshedWith([1, 3, 4, 5, 6])).toEqual([0, 2, 4])
+    expect(panel().rows).toEqual([1, 2, 3])
+  })
+
+  it('moves the next page asked for by nothing', async () => {
+    const { panel, readAfter } = await loseTheSecond()
+
+    const asked = await readAfter(() => {
+      panel().more()
+    })
+    expect(asked).toEqual([2])
+    expect(panel().rows).toEqual([1, 2, 3, 4, 5])
+  })
+
+  it('is shown once, as any other, when the list has it again', async () => {
+    const { panel, refreshedWith } = await loseTheSecond()
+
+    await refreshedWith([1, 3, 4, 2])
+    expect(panel().rows).toEqual([1, 3, 4, 2])
+    expect(panel().isGone(2)).toBe(false)
+  })
+
+  it('shows what a change has left of it', async () => {
+    const { panel } = await loseTheSecond()
+
+    act(() => {
+      panel().change(2, () => 20)
+    })
+    expect(panel().rows).toEqual([1, 20, 3])
+  })
+
+  it('goes once the words are saved or let go', async () => {
+    const { panel, readAfter, letGo } = await loseTheSecond()
+
+    expect(await readAfter(letGo)).toEqual([0])
+    expect(panel().rows).toEqual([1, 3])
+  })
+
+  it('goes at once when nothing is typed in the form that stands open', async () => {
+    const { panel } = await loseTheSecond(false)
+
+    expect(panel().rows).toEqual([1, 3])
+  })
+
+  it('has nothing read as the whole list leaves the page', async () => {
+    const { asked, letGo, unmount } = await loseTheSecond()
+
+    asked.length = 0
+    unmount()
+    letGo()
+    expect(asked).toEqual([])
+  })
+})

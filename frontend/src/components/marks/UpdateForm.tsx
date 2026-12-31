@@ -9,7 +9,7 @@ import { MAX_NOTE_LENGTH } from '../../api/serviceLimits.ts'
 import { ignoreHeldEnter } from '../controls/ignoreHeldEnter.ts'
 import { type Choice, ChoiceField } from '../controls/Fields.tsx'
 import { type OnUnsent, useUnsent } from '../controls/useUnsent.ts'
-import { todayHere } from '../wording/dayText.ts'
+import { DAY_TO_COME, isToCome, todayHere } from '../wording/dayText.ts'
 
 /** What a change came to; null when there is nothing to say. */
 export type UpdateOutcome = 'made' | { problem: string } | null
@@ -17,7 +17,6 @@ export type UpdateOutcome = 'made' | { problem: string } | null
 const STAGES: readonly Choice<string>[] = [['', 'Choose one'], ...Object.entries(STAGE_NAMES)]
 
 const NO_DAY = 'Choose the day it happened.'
-const DAY_TO_COME = 'That day is after today. Choose today or a day before it.'
 const NO_STAGE = 'Choose a stage.'
 
 const CHANGED = 'This update was changed somewhere else. Saving replaces it.'
@@ -185,14 +184,6 @@ export function UpdateForm({
       )}
     </form>
   )
-}
-
-// The letters of two days compare as the days do only while both years have four
-// digits. The field takes a year of up to six digits, and any day in one of more than
-// four is to come.
-function isToCome(day: string): boolean {
-  const today = todayHere()
-  return day.length > today.length || day > today
 }
 
 type Said = { happened_on: string; stage: string; note: string | null }

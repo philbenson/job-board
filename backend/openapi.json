@@ -1135,7 +1135,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Refused"
+                  "$ref": "#/components/schemas/DocumentNotThere"
                 }
               }
             }
@@ -1204,7 +1204,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Refused"
+                  "$ref": "#/components/schemas/DocumentNotThere"
                 }
               }
             }
@@ -2281,19 +2281,80 @@
       }
     },
     "/own-jobs": {
+      "get": {
+        "summary": "Read Own Jobs",
+        "description": "The jobs that the person added, the newest found first, from the ``offset``-th on.",
+        "operationId": "read_own_jobs_own_jobs_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 9223372036854775807,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnJobs"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
       "post": {
         "summary": "Add Own Job",
         "description": "Add a job that nobody else sees. It is rated, as the others are, once it has a text.",
         "operationId": "add_own_job_own_jobs_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/JobToAdd"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "201": {
@@ -2344,15 +2405,75 @@
               }
             }
           }
-        },
+        }
+      }
+    },
+    "/own-jobs/{posting_id}": {
+      "get": {
+        "summary": "Read Own Job",
+        "description": "Read a job that the person added as they gave it, to correct it.",
+        "operationId": "read_own_job_own_jobs__posting_id__get",
         "security": [
           {
             "HTTPBearer": []
           }
-        ]
-      }
-    },
-    "/own-jobs/{posting_id}": {
+        ],
+        "parameters": [
+          {
+            "name": "posting_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Posting Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnJobAsSaid"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such job of theirs",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeadNotThere"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
       "patch": {
         "summary": "Correct Own Job",
         "description": "Correct a job that the person added, or close it with its day, or open it again with null.\n\nA job that was rated is not rated again, whatever is corrected.",
@@ -4743,6 +4864,20 @@
         "title": "Document",
         "description": "A document as it is kept. The text is what the person brought, and no HTML is meant by it.\n\nWhat is stored is not held to the rules again. A job can hold more than a million letters of\nthese, and each check goes over every one."
       },
+      "DocumentNotThere": {
+        "properties": {
+          "detail": {
+            "type": "string",
+            "const": "no such document",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "detail"
+        ],
+        "title": "DocumentNotThere"
+      },
       "DocumentToWrite": {
         "properties": {
           "kind": {
@@ -6600,6 +6735,137 @@
         "title": "ListedLead",
         "description": "A lead as the list shows it, with what is true of it now and no kept lead says."
       },
+      "ListedOwnJob": {
+        "properties": {
+          "posting_id": {
+            "type": "integer",
+            "title": "Posting Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "company": {
+            "type": "string",
+            "title": "Company"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url",
+            "description": "The address that they gave, which nothing opened."
+          },
+          "found_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Found At"
+          },
+          "closed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed At"
+          },
+          "scoring": {
+            "type": "string",
+            "enum": [
+              "no_text",
+              "not_yet",
+              "scored",
+              "unreadable"
+            ],
+            "title": "Scoring",
+            "description": "A job without a text is never rated. One whose answer could not be read is not asked about again, and neither is one that they marked or that has closed."
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 5.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
+          "fit": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 100.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fit"
+          },
+          "marked": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "applied",
+                  "passed"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Marked",
+            "description": "What they did about this job, on this posting or a board's."
+          },
+          "on_a_board": {
+            "type": "boolean",
+            "title": "On A Board",
+            "description": "Whether a job board has listed the job since they found it, and one of its postings is then the one that the leads or the closed jobs show."
+          }
+        },
+        "type": "object",
+        "required": [
+          "posting_id",
+          "title",
+          "company",
+          "location",
+          "url",
+          "found_at",
+          "closed_at",
+          "scoring",
+          "score",
+          "fit",
+          "marked",
+          "on_a_board"
+        ],
+        "title": "ListedOwnJob",
+        "description": "One of the person's own jobs, without its text."
+      },
       "Mark": {
         "properties": {
           "posting_id": {
@@ -6954,6 +7220,155 @@
         ],
         "title": "OwnJob",
         "description": "What names one of a person's own jobs to them."
+      },
+      "OwnJobAsSaid": {
+        "properties": {
+          "posting_id": {
+            "type": "integer",
+            "title": "Posting Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "company": {
+            "type": "string",
+            "title": "Company"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location"
+          },
+          "workplace": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "remote",
+                  "hybrid",
+                  "on-site"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Workplace"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "pay_summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pay Summary"
+          },
+          "found_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Found At"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
+          "closed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed At"
+          },
+          "rated": {
+            "type": "boolean",
+            "title": "Rated",
+            "description": "Whether a model was asked to rate this very job, which it is asked once, whether or not its answer could be read."
+          }
+        },
+        "type": "object",
+        "required": [
+          "posting_id",
+          "title",
+          "company",
+          "location",
+          "workplace",
+          "url",
+          "description",
+          "pay_summary",
+          "found_at",
+          "published_at",
+          "closed_at",
+          "rated"
+        ],
+        "title": "OwnJobAsSaid",
+        "description": "Every field of one of a person's own jobs, as they gave it."
+      },
+      "OwnJobs": {
+        "properties": {
+          "jobs": {
+            "items": {
+              "$ref": "#/components/schemas/ListedOwnJob"
+            },
+            "type": "array",
+            "title": "Jobs"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "jobs",
+          "total"
+        ],
+        "title": "OwnJobs",
+        "description": "A page of the jobs the person added, the newest found first, and how many there are."
       },
       "OwnRules": {
         "properties": {

@@ -13,13 +13,9 @@ from table_rows import run
 from waiting_sessions import another_connection, until_waiting
 
 from job_board.job_notes.document_keeping import MOST_OF_A_PERSON, MOST_ON_A_JOB
-from job_board.job_notes.document_routes import (
-    NO_SUCH_DOCUMENT,
-    TOO_MANY_IN_ALL,
-    TOO_MANY_ON_THE_JOB,
-)
+from job_board.job_notes.document_routes import TOO_MANY_IN_ALL, TOO_MANY_ON_THE_JOB
 from job_board.table_codes import DOCUMENT_KINDS
-from job_board.web.recognized_refusals import NO_SUCH_LEAD
+from job_board.web.recognized_refusals import NO_SUCH_DOCUMENT, NO_SUCH_LEAD
 
 LETTER: dict[str, Any] = {
     "kind": "cover-letter",

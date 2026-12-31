@@ -74,6 +74,7 @@ from job_board.models import (
     SettingsBoard,
 )
 from job_board.postings.unrated_requests import waits_a_day
+from job_board.table_codes import MarkKind
 
 # Two boards' dates this close count as one time: a run of the fetcher can be late, or
 # miss a board, without the job changing.
@@ -308,6 +309,14 @@ def _of_a_job_they_added(person_id: int) -> ColumnElement[bool]:
     return or_(Posting.person_id == person_id, listed.correlate(Posting))
 
 
+def gives_way(person_id: int) -> ColumnElement[bool]:
+    """Whether a posting is one that the person added and that gives way to a board's.
+
+    It is an expression over ``postings``.
+    """
+    return Posting.id.in_(_giving_way(person_id))
+
+
 def theirs_to_act_on(person_id: int) -> ColumnElement[bool]:
     """Whether a posting, open or closed, is one the person can do something about.
 
@@ -365,6 +374,20 @@ def mark_to_answer_with(posting_id: int | _Column[int]) -> tuple[ColumnElement[A
     That is this posting's own, which its undo takes back, or else the first made.
     """
     return ((LeadMark.posting_id == posting_id).desc(), LeadMark.id.asc())
+
+
+def kind_of_mark(person_id: int) -> ScalarSelect[MarkKind]:
+    """What the person did about the job of a posting, or null. It is an expression over
+    ``postings``.
+    """
+    return (
+        select(LeadMark.kind)
+        .where(LeadMark.id.in_(marks_of_job(person_id, Posting.job_key).correlate(Posting)))
+        .order_by(*mark_to_answer_with(Posting.id))
+        .limit(1)
+        .correlate(Posting)
+        .scalar_subquery()
+    )
 
 
 def stars_of_job(person_id: int, job_key: _Column[str]) -> Select[int]:

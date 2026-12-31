@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { LETTER } from '../test/jobDocuments.ts'
+import { FULL_NOTE } from '../test/jobNotes.ts'
 import { markWith } from '../test/markAnswers.ts'
 import { answerOnlyAbort, stubFetch } from '../test/requests.ts'
 import { writtenResumeWith } from '../test/resumeAnswers.ts'
@@ -8,8 +10,8 @@ import * as briefs from './briefs.ts'
 import * as filters from './filters.ts'
 import { fetchHealth } from './health.ts'
 import * as interview from './interview.ts'
-import { readJobDocuments } from './jobDocuments.ts'
-import { readJobNote } from './jobNotes.ts'
+import * as jobDocuments from './jobDocuments.ts'
+import { readJobNote, writeJobNote } from './jobNotes.ts'
 import { EVERY_LEAD, readLeads } from './leads.ts'
 import * as leadWeights from './leadWeights.ts'
 import * as links from './links.ts'
@@ -18,6 +20,7 @@ import { fetchMe } from './me.ts'
 import * as modelKey from './modelKey.ts'
 import { readModelProviders } from './modelProviders.ts'
 import { deleteMyData } from './myData.ts'
+import * as ownJobs from './ownJobs.ts'
 import * as profile from './profile.ts'
 import * as questions from './questions.ts'
 import type { GetToken } from './request.ts'
@@ -66,10 +69,24 @@ const CLIENTS: Record<string, Client> = {
   'interview retryInterview': changes(interview.retryInterview),
   'interview deleteInterview': changes(interview.deleteInterview),
   'jobDocuments readJobDocuments': reads(
-    (token, signal) => readJobDocuments(token, POSTING, signal),
+    (token, signal) => jobDocuments.readJobDocuments(token, POSTING, signal),
     15_000,
   ),
+  'jobDocuments addJobDocument': changes(
+    (token, signal) => jobDocuments.addJobDocument(token, POSTING, LETTER, signal),
+    15_000,
+  ),
+  'jobDocuments replaceJobDocument': changes(
+    (token, signal) => jobDocuments.replaceJobDocument(token, POSTING, 3, LETTER, signal),
+    15_000,
+  ),
+  'jobDocuments removeJobDocument': changes((token, signal) =>
+    jobDocuments.removeJobDocument(token, POSTING, 3, signal),
+  ),
   'jobNotes readJobNote': reads((token, signal) => readJobNote(token, POSTING, signal)),
+  'jobNotes writeJobNote': changes((token, signal) =>
+    writeJobNote(token, POSTING, FULL_NOTE, signal),
+  ),
   'leadWeights fetchLeadWeights': reads(leadWeights.fetchLeadWeights),
   'leadWeights saveLeadWeights': changes((token, signal) =>
     leadWeights.saveLeadWeights(token, WEIGHTS, signal),
@@ -102,6 +119,20 @@ const CLIENTS: Record<string, Client> = {
   ),
   'modelProviders readModelProviders': reads(readModelProviders),
   'myData deleteMyData': changes(deleteMyData, 15_000),
+  'ownJobs readOwnJobs': reads(
+    (token, signal) => ownJobs.readOwnJobs(token, 0, signal),
+    15_000,
+  ),
+  'ownJobs readOwnJob': reads((token, signal) => ownJobs.readOwnJob(token, POSTING, signal)),
+  'ownJobs addOwnJob': changes((token, signal) =>
+    ownJobs.addOwnJob(token, { title: 'Dock builder', company: 'Ottermere' }, signal),
+  ),
+  'ownJobs correctOwnJob': changes((token, signal) =>
+    ownJobs.correctOwnJob(token, POSTING, { closed_on: null }, signal),
+  ),
+  'ownJobs removeOwnJob': changes((token, signal) =>
+    ownJobs.removeOwnJob(token, POSTING, 0, signal),
+  ),
   'profile fetchProfile': reads(profile.fetchProfile),
   'profile saveSection': changes((token, signal) =>
     profile.saveSection(token, '/profile/target-titles', { titles: ['Designer'] }, signal),
