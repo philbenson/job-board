@@ -528,6 +528,25 @@ describe('correcting a job', () => {
 
     expect(await within(screen.getByRole('listitem')).findByText(says)).toBeVisible()
   })
+
+  it('keeps the words typed over a job that is removed in another tab', async () => {
+    service({ list: [listed(ownJobWith(), PIER), listed(PIER)], read: [reply(200, ownJobAsSaid())] })
+    const { rerender } = render(<OwnJobsPanel changes={0} />)
+    await screen.findByRole('heading', { level: 3, name: 'Dock builder' })
+    await user.click(button(`Change ${SPOKEN}`))
+    await screen.findByRole('form', { name: `Change ${SPOKEN}` })
+    await user.type(correcting().getByLabelText('Title'), ' and mender')
+    rerender(<OwnJobsPanel changes={1} />)
+
+    expect(await screen.findByText(/^This job is not in this list any more/)).toBeVisible()
+    expect(correcting().getByLabelText('Title')).toHaveValue('Dock builder and mender')
+    expect(screen.getByText('Showing 1 of 1.')).toBeVisible()
+
+    await user.click(button(`Cancel: ${SPOKEN}`))
+    await waitFor(() => {
+      expect(screen.queryByRole('heading', { level: 3, name: 'Dock builder' })).toBeNull()
+    })
+  })
 })
 
 describe('closing a job', () => {

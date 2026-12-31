@@ -22,6 +22,7 @@ import { isSameMark, useLeadChanges } from '../job/useLeadChanges.ts'
 import { useWritingBeside } from '../job/useWritingBeside.ts'
 import type { WritingBeside } from '../job/writingBeside.ts'
 import { Facts } from '../panel/Facts.tsx'
+import { NoLongerListed } from '../panel/NoLongerListed.tsx'
 import { PAGE_PARTS } from '../panel/pageParts.ts'
 import { PartHeading } from '../panel/PartHeading.tsx'
 import {
@@ -174,18 +175,12 @@ export function MarksPanel({
     setNotUndone(forgetGone)
     setAsking(forgetGone)
   }, [])
-  const { shown, reading, failure, retry, more, refresh, changed, change, drop, hold, isRead } = useListPages(
-    readPage,
-    postingId,
-    changes,
-    refs,
-    // There is nothing to search these by.
-    null,
-    listShown,
-  )
+  // There is nothing to search these by.
+  const { shown, rows, isGone, reading, failure, retry, more, refresh, changed, change, drop, hold, isRead } =
+    useListPages(readPage, postingId, changes, refs, null, listShown)
   const changing = useLeadChanges()
   const writings = useLeadWritings(
-    shown?.items.map(leadId) ?? [],
+    rows.map(leadId),
     provider,
     onWritingEnded,
     typing,
@@ -345,15 +340,16 @@ export function MarksPanel({
         </button>
       )}
       {shown !== null &&
-        (shown.items.length === 0 ? (
+        (rows.length === 0 ? (
           <p>{words.none}</p>
         ) : (
           <>
             <ul aria-label={`${PAGE_PARTS[kind].heading}, newest first`}>
-              {shown.items.map((mark) => (
+              {rows.map((mark) => (
                 <MarkItem
                   key={mark.posting_id}
                   mark={mark}
+                  isGone={isGone(mark.posting_id)}
                   held={changing.held}
                   problem={notUndone?.mark.posting_id === mark.posting_id ? notUndone.text : ''}
                   losing={asking?.mark.posting_id === mark.posting_id ? asking.updates : null}
@@ -414,6 +410,7 @@ function whenMarked({ kind, happened_on, marked_at }: Mark): string {
  */
 function MarkItem({
   mark,
+  isGone,
   held,
   problem,
   losing,
@@ -426,6 +423,7 @@ function MarkItem({
   writings,
 }: {
   mark: Mark
+  isGone: boolean
   held: boolean
   problem: string
   losing: number | null
@@ -444,6 +442,7 @@ function MarkItem({
   return (
     <li ref={item}>
       <LeadName lead={lead} />
+      {isGone && <NoLongerListed />}
       <Facts
         facts={[
           whenMarked(mark),

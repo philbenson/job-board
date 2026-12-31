@@ -55,9 +55,11 @@ The page reads the interview again while a turn runs, when the key or the resume
 
 The browser asks before the page is left, closed or loaded again while it holds something typed that is not saved: in the profile, the words that rule a title out, the weights the leads are ranked by, the resume's text, an answer in the interview, a tailored resume, a job of the person's own, or the note or a document beside a job. Each says so through `useAskBeforeLeaving`.
 
-It does not ask about two things typed in a list: a reason for passing on a lead, and the note of an update to an application. While one of these is typed and not sent, or a correction of a job that the person added, its job stays on the page as the list is read again, even when others have moved it further down. So does a job whose note or documents stand open. Where two readings in a row do not find the job, or a new search does not show it, it goes, and the words go with it with nothing said.
+It does not ask about two things typed in a list: a reason for passing on a lead, and the note of an update to an application.
 
-Words typed in a note or a document go no such way by what the person does on the page. While some are not saved, the page refuses to search the leads, to mark that job or to take its mark back, and says why (`src/components/job/useWritingBeside.ts`). They still go when the job leaves the list by something done elsewhere, such as a mark made in another tab.
+While words typed in a list are not saved, their job stays on the page as the list is read again. That holds for those two, for a correction of a job that the person added, and for a note or a document beside a job. When other jobs have moved it further down, the page reads on to it. When the list no longer has it, as after it was closed, removed or marked in another tab, it stays in its place, is not counted, and says that it is not in this list any more (`rows` and `isGone` of `src/components/panel/useListPages.ts`). It goes once the words are saved or let go. After a removal the save is refused, and the words are there to copy. A job whose note or documents only stand open is looked for too, and goes when the list no longer has it.
+
+While words typed in a note or a document are not saved, the page refuses to search the leads, to mark that job or to take its mark back, and says why (`src/components/job/useWritingBeside.ts`). A search is not refused for a typed reason for passing, which goes when the search does not show its job.
 
 ## The steps for getting a key
 

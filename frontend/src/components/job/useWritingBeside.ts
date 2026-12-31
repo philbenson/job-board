@@ -8,13 +8,13 @@ const NOT_SAVED_BESIDE = 'What you typed beside this job is not saved. Save it o
 /**
  * What a list of jobs does for what is written beside each of them.
  *
- * `hold` is that of `useListPages`: it keeps a job on the list while its note or its
- * documents stand open. No list can keep one that the person takes off it, by a mark or by a
- * search, so the panel asks `stops` first: such an act waits until the words beside the job
- * are saved or let go.
+ * `hold` is that of `useListPages`: it keeps a job on the page while words typed beside it
+ * are not saved, and looks for one whose note or documents only stand open. While there are
+ * such words the page refuses to mark the job, to take a mark of it back or to search, and
+ * says why: the panel asks `stops` or `stopsSearch` first.
  */
 export function useWritingBeside(
-  hold: (id: number) => () => void,
+  hold: (id: number, words?: boolean) => () => void,
   onWritten: (id: number, now: Partial<KeptOnRow> | null, said: string) => void,
 ) {
   // The jobs with words that are not saved, by how many of their forms hold some.
@@ -34,7 +34,7 @@ export function useWritingBeside(
   return {
     /** `id` is that of the item of the list. */
     of: (id: number, lead: Lead): WritingBeside => ({
-      onOpen: () => hold(id),
+      onOpen: () => hold(id, false),
       onUnsent: () => {
         const letGo = hold(id)
         count(id, lead, 1)
@@ -47,9 +47,9 @@ export function useWritingBeside(
         onWritten(id, now, said)
       },
     }),
-    /** Why the job is not to leave the list now, or null when it can. */
+    /** Why the job is not to be marked, or its mark taken back, now. Null when it can be. */
     stops: (id: number): string | null => (unsaved.current.has(id) ? NOT_SAVED_BESIDE : null),
-    /** Whether another list has to wait, which `stopped` then says until the words are gone. */
+    /** Whether a search is refused, which `stopped` then says until the words are gone. */
     stopsSearch: (): boolean => {
       const [first] = unsaved.current.values()
       if (first !== undefined) {

@@ -19,6 +19,7 @@ import { spokenPosting } from '../job/spokenPosting.ts'
 import { updateCount } from '../job/updateText.ts'
 import { WebLink } from '../job/WebLink.tsx'
 import { Facts } from '../panel/Facts.tsx'
+import { NoLongerListed } from '../panel/NoLongerListed.tsx'
 import { dayGiven } from '../wording/dayText.ts'
 import { CloseJobForm } from './CloseJobForm.tsx'
 import { OwnJobForm } from './OwnJobForm.tsx'
@@ -43,12 +44,14 @@ type Doing = { correct: OwnJobAsSaid } | 'close' | { remove: number } | null
  */
 export function OwnJobItem({
   job,
+  isGone,
   held,
   onChange,
   onRemove,
   onUnsent,
 }: {
   job: ListedOwnJob
+  isGone: boolean
   held: boolean
   onChange: (correction: Correction) => Promise<SaveOutcome>
   onRemove: (losing: number, item: Element | null) => Promise<SaveOutcome | { updates: number }>
@@ -137,6 +140,7 @@ export function OwnJobItem({
         <WebLink to={job.url ?? ''}>{job.title}</WebLink>
       </h3>
       <p>{job.location === null ? job.company : `${job.company} · ${job.location}`}</p>
+      {isGone && <NoLongerListed />}
       <Facts
         facts={[
           `Found ${dayGiven(job.found_at)}`,

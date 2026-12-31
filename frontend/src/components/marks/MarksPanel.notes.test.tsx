@@ -45,11 +45,14 @@ const press = (name: string) => user.click(screen.getByRole('button', { name }))
 const row = () =>
   within(screen.getByRole('heading', { name: 'Harbour Engineer' }).closest('li') ?? document.body)
 
-async function write(): Promise<void> {
-  render(<MarksPanel kind="passed" />)
+async function write() {
+  const { rerender } = render(<MarksPanel kind="passed" />)
   await screen.findByText(/^Showing/)
   await press(`Write a note on ${HARBOUR}`)
   await user.selectOptions(await screen.findByLabelText('How well the job fits you'), '2 out of 5')
+  return () => {
+    rerender(<MarksPanel kind="passed" changes={1} />)
+  }
 }
 
 beforeEach(() => {
@@ -88,6 +91,7 @@ describe('writing a note beside a marked job', () => {
       expect(screen.queryByRole('heading', { name: 'Harbour Engineer' })).toBeNull()
     })
   })
+
   it('has Show more read the whole list again after a save that may have been made', async () => {
     const asked = service({ loses: true })
     await write()
@@ -98,5 +102,21 @@ describe('writing a note beside a marked job', () => {
     expect(await screen.findByRole('heading', { name: 'Quay Planner' })).toBeVisible()
     const lists = asked.filter((one) => one.startsWith('GET /api/marks'))
     expect(lists.map((one) => /offset=(\d+)/.exec(one)?.[1])).toEqual(['0', '0', '2'])
+  })
+
+  it('keeps the words when the mark is taken back in another tab, until they are saved', async () => {
+    service()
+    const readAgain = await write()
+    await fetch('/api/marks/1', { method: 'DELETE' })
+    readAgain()
+
+    expect(await row().findByText(/^This job is not in this list any more/)).toBeVisible()
+    expect(screen.getByLabelText('How well the job fits you')).toHaveValue('2')
+    expect(screen.getByText('Showing 2 of 2.')).toBeVisible()
+
+    await press(`Save: your note on ${HARBOUR}`)
+    await waitFor(() => {
+      expect(screen.queryByRole('heading', { name: 'Harbour Engineer' })).toBeNull()
+    })
   })
 })

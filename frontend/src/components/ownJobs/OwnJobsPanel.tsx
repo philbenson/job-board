@@ -93,7 +93,7 @@ export function OwnJobsPanel({
     },
     [say],
   )
-  const { shown, reading, failure, retry, more, refresh, changed, change, drop, hold } =
+  const { shown, rows, isGone, reading, failure, retry, more, refresh, changed, change, drop, hold } =
     useListPages(readOwnJobs, postingId, changes, refs, null, listShown)
 
   /** Sends one change, and resolves to null when another is out, or once the panel has gone. */
@@ -249,15 +249,16 @@ export function OwnJobsPanel({
         </button>
       )}
       {shown !== null &&
-        (shown.items.length === 0 ? (
+        (rows.length === 0 ? (
           <p>None yet.</p>
         ) : (
           <>
             <ul aria-label="Jobs you added yourself, newest first">
-              {shown.items.map((job) => (
+              {rows.map((job) => (
                 <OwnJobItem
                   key={job.posting_id}
                   job={job}
+                  isGone={isGone(job.posting_id)}
                   held={held}
                   onChange={(says) => correct(job, says)}
                   onRemove={(losing, item) => remove(job, losing, item)}

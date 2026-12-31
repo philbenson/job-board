@@ -197,17 +197,11 @@ export function LeadsPanel({
     },
     [],
   )
-  const { shown, reading, failure, retry, more, search, refresh, changed, change, hold, isRead } = useListPages(
-    readPage,
-    postingId,
-    changes,
-    refs,
-    EVERY_LEAD,
-    listShown,
-  )
+  const { shown, rows, isGone, reading, failure, retry, more, search, refresh, changed, change, hold, isRead } =
+    useListPages(readPage, postingId, changes, refs, EVERY_LEAD, listShown)
   const changing = useLeadChanges()
   const writings = useLeadWritings(
-    shown?.items.map(postingId) ?? [],
+    rows.map(postingId),
     provider,
     onWritingEnded,
     typing,
@@ -423,12 +417,11 @@ export function LeadsPanel({
   } else if (failure?.of === 'more') {
     readProblem = whyNot(failure.why, NO_MORE)
   }
-  const problemOnList =
-    shown?.items.some((lead) => lead.posting_id === problem?.postingId) ?? false
+  const problemOnList = rows.some((lead) => lead.posting_id === problem?.postingId)
   const problemElsewhere =
     problem === null || problemOnList ? '' : `${problem.job}: ${problem.gone}`
   const said = reading === null ? status || loaded : LOADING
-  const listSays = shown === null ? '' : listSaid(shown.query, shown.items.length > 0)
+  const listSays = shown === null ? '' : listSaid(shown.query, rows.length > 0)
 
   return (
     <section aria-labelledby={PAGE_PARTS.leads.id}>
@@ -450,7 +443,7 @@ export function LeadsPanel({
           Retry <span className="visually-hidden">leads</span>
         </button>
       )}
-      {shown !== null && shown.items.length === 0 && listSays === '' && (
+      {shown !== null && rows.length === 0 && listSays === '' && (
         <>
           <p>
             No leads to show. Leads appear once your model key and at least one
@@ -466,14 +459,15 @@ export function LeadsPanel({
           </button>
         </>
       )}
-      {shown !== null && (shown.items.length > 0 || listSays !== '') && (
+      {shown !== null && (rows.length > 0 || listSays !== '') && (
         <LeadFilter shown={shown.query} weighing={weighing} onFind={find} />
       )}
       {listSays !== '' && <p>{listSays}</p>}
-      {shown !== null && shown.items.length > 0 && (
+      {shown !== null && rows.length > 0 && (
         <>
           <LeadList
-            leads={shown.items}
+            leads={rows}
+            isGone={isGone}
             query={shown.query}
             beside={(lead) => beside.of(lead.posting_id, lead)}
           >

@@ -22,6 +22,7 @@ function show(lead: Partial<ListedLead>) {
   render(
     <LeadList
       leads={[listedLeadWith({ ...DAYS, ...lead })]}
+      isGone={() => false}
       query={{ ...EVERY_LEAD, closed: true }}
       beside={() => ({ onOpen: () => () => {}, onUnsent: () => () => {}, onWritten: () => {} })}
     >

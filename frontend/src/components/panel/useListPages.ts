@@ -8,6 +8,9 @@ import { whenVisible } from './whenVisible.ts'
 /** Some of a list, from its start, and how many it holds in all. */
 export type Page<Item> = { items: Item[]; total: number }
 
+/** An item kept on the page that the service's list no longer has, and its place there. */
+type Stray<Item> = { item: Item; at: number }
+
 export function countText({ items, total }: Page<unknown>): string {
   return `Showing ${grouped(items.length)} of ${grouped(total)}`
 }
@@ -68,10 +71,15 @@ export type PageRefs = {
  * has every item that the panel named through `hold`, and shows the pages up to the
  * last of them. An item it does not find may have moved to a page already read, as one
  * item left the list and another joined it, which no total shows. The list is then read
- * once more. An item that this does not find either leaves the page with its words, and
- * no further page is shown for it. Past the pages shown, a reading asks for no more
- * items than the list had as it began, and stops at a page that adds none: a list that
- * changes meanwhile might otherwise be read without end.
+ * once more. Past the pages shown, a reading asks for no more items than the list had as it
+ * began, and stops at a page that adds none: a list that changes meanwhile might otherwise
+ * be read without end.
+ *
+ * An item that neither reading finds has left the list. If its form only stands open, it
+ * leaves the page too. If words typed in it are not sent, it stays in its place: it is
+ * among `rows` and not in `shown`, so that nothing counts it, and `isGone` tells it apart.
+ * A later refresh looks for it once and not twice. Once its words are sent or let go, the
+ * list is read again without it.
  *
  * `readPage`, `keyOf` and `onList` must keep their identity between renders. `onList`
  * is called with each list as it is shown, and told what the person was waiting on and
@@ -86,7 +94,9 @@ export function useListPages<Item, Query>(
   onList?: (list: Page<Item>, asked: Reading, onMore: boolean) => void,
 ) {
   const { getToken } = useAuth()
-  const [shown, setShown] = useState<(Page<Item> & { query: Query }) | null>(null)
+  const [shown, setShown] = useState<
+    (Page<Item> & { query: Query; strays: Stray<Item>[] }) | null
+  >(null)
   const [reading, setReading] = useState<Reading>('first')
   const [failure, setFailure] = useState<ReadFailure | null>(null)
   // Whether a read is under way, one that `reading` keeps quiet about too.
@@ -100,8 +110,12 @@ export function useListPages<Item, Query>(
   const wanted = useRef({ query: firstQuery, pages: 1 })
   // Whether the service's list may be another than the one shown.
   const refreshDue = useRef(false)
-  // The items whose forms hold words, by how many of their forms do.
+  // The items that a refresh looks for, by how many of their forms ask it, and those of
+  // them with words not sent yet.
   const holding = useRef(new Map<number, number>())
+  const typedIn = useRef(new Map<number, number>())
+  // Those with words that the list shown does not have.
+  const gone = useRef<ReadonlySet<number>>(new Set())
 
   // Reads what is wanted: all of it, or what comes after `start`. `again` is a
   // reading made since the list changed, or may have, under the one before.
@@ -124,7 +138,8 @@ export function useListPages<Item, Query>(
         if (found === 'aborted') {
           return
         }
-        if (!failed(found) && (found.moved || found.missed) && !again) {
+        const lost = !failed(found) && found.missed.some((key) => !gone.current.has(key))
+        if (!failed(found) && (found.moved || lost) && !again) {
           read(null, true)
           return
         }
@@ -142,13 +157,23 @@ export function useListPages<Item, Query>(
         held.current = { query, pages: pages - toRead + found.pages }
         wanted.current = held.current
         refreshDue.current = moved
+        const has = new Set(list.items.map(keyOf))
+        const staying = asked === 'search' ? [] : [...typedIn.current.keys()]
+        const nowGone = new Set(staying.filter((key) => !has.has(key)))
+        gone.current = nowGone
         const onMore =
           moreButton.current !== null && document.activeElement === moreButton.current
         showKeepingFocus(onMore ? countLine.current : heading.current, () => {
           setReading(null)
           setIsRead(false)
           setFailure(null)
-          setShown({ ...list, query })
+          setShown((before) => ({
+            ...list,
+            query,
+            strays: rowsOf(before)
+              .map((item, at) => ({ item, at }))
+              .filter(({ item }) => nowGone.has(keyOf(item))),
+          }))
           onList?.(list, asked, onMore)
         })
       })
@@ -167,6 +192,14 @@ export function useListPages<Item, Query>(
       newest.current?.abort()
     }
   }, [read, changes])
+
+  useEffect(
+    () => () => {
+      // The forms let go of their words as the whole list leaves the page, after this.
+      gone.current = new Set()
+    },
+    [],
+  )
 
   const ask = (what: Reading, start: Page<Item> | null): void => {
     waitedOn.current = what
@@ -221,6 +254,10 @@ export function useListPages<Item, Query>(
         page && {
           ...page,
           items: page.items.map((item) => (keyOf(item) === key ? edit(item) : item)),
+          strays: page.strays.map(({ item, at }) => ({
+            item: keyOf(item) === key ? edit(item) : item,
+            at,
+          })),
         },
     )
     if (newest.current !== null) {
@@ -244,22 +281,31 @@ export function useListPages<Item, Query>(
     read(null)
   }
 
-  /** Keeps an item on the list while words typed in it are not sent, until what this returns is called. */
-  const hold = useCallback((key: number): (() => void) => {
-    const count = (by: number): void => {
-      holding.current.set(key, (holding.current.get(key) ?? 0) + by)
-    }
-    count(1)
-    return () => {
-      count(-1)
-      if (holding.current.get(key) === 0) {
-        holding.current.delete(key)
+  /**
+   * Keeps an item on the page, until what this returns is called. `words` is whether some
+   * typed in it are not sent: a form that only stands open keeps it while the list has it.
+   */
+  const hold = useCallback(
+    (key: number, words = true): (() => void) => {
+      const letGo = countIn(holding.current, key)
+      const letWordsGo = words ? countIn(typedIn.current, key) : null
+      return () => {
+        letGo()
+        letWordsGo?.()
+        if (gone.current.has(key) && !typedIn.current.has(key)) {
+          read(null)
+        }
       }
-    }
-  }, [])
+    },
+    [read],
+  )
 
   return {
     shown,
+    /** The items to show: those of the list, with those that `isGone` tells in their places. */
+    rows: rowsOf(shown),
+    isGone: (key: number): boolean =>
+      shown?.strays.some(({ item }) => keyOf(item) === key) ?? false,
     reading,
     isRead,
     failure,
@@ -274,12 +320,31 @@ export function useListPages<Item, Query>(
   }
 }
 
+function rowsOf<Item>(page: { items: Item[]; strays: Stray<Item>[] } | null): Item[] {
+  const rows = [...(page?.items ?? [])]
+  page?.strays.forEach(({ item, at }) => rows.splice(at, 0, item))
+  return rows
+}
+
+/** Counts one more of `key`, until what it returns is called. */
+function countIn(counts: Map<number, number>, key: number): () => void {
+  counts.set(key, (counts.get(key) ?? 0) + 1)
+  return () => {
+    const left = (counts.get(key) ?? 0) - 1
+    if (left > 0) {
+      counts.set(key, left)
+    } else {
+      counts.delete(key)
+    }
+  }
+}
+
 /**
  * Resolves to the list of `start`, or an empty one, with the next `pages` pages after
  * it, or as many as there are. The pages after those join it too, up to the last that
  * holds an item of `kept`, which is looked for as far as `useListPages` says. An item
  * that a page repeats is in the list once. `moved` is whether a page showed that the
- * list had changed since the one before it, `missed` whether an item of `kept` was on
+ * list had changed since the one before it, `missed` the items of `kept` that were on
  * none, and `pages` how many the list was made of.
  */
 async function readOn<Item>(
@@ -289,7 +354,7 @@ async function readOn<Item>(
   askPage: (offset: number) => Promise<Outcome<Page<Item> | Refused>>,
   kept: ReadonlyMap<number, unknown> | null,
 ): Promise<
-  Outcome<{ list: Page<Item>; moved: boolean; missed: boolean; pages: number } | Refused>
+  Outcome<{ list: Page<Item>; moved: boolean; missed: number[]; pages: number } | Refused>
 > {
   let list: Page<Item> = start ?? { items: [], total: 0 }
   let enough = { list, pages }
@@ -297,11 +362,12 @@ async function readOn<Item>(
   // How many items the list had as the reading began, and how many the last page added.
   let began = 0
   let gained = 0
-  const missesOne = (): boolean => {
+  const missing = (): number[] => {
     const read = new Set(list.items.map(keyOf))
-    return kept !== null && [...kept.keys()].some((key) => !read.has(key))
+    return [...(kept?.keys() ?? [])].filter((key) => !read.has(key))
   }
-  const readsPast = (): boolean => gained > 0 && list.items.length < began && missesOne()
+  const readsPast = (): boolean =>
+    gained > 0 && list.items.length < began && missing().length > 0
   for (
     let page = 0;
     page === 0 || (list.items.length < list.total && (page < pages || readsPast()));
@@ -324,5 +390,5 @@ async function readOn<Item>(
       enough = { list, pages: page + 1 }
     }
   }
-  return { ...enough, moved, missed: missesOne() }
+  return { ...enough, moved, missed: missing() }
 }
