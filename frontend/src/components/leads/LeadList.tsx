@@ -3,8 +3,7 @@ import type { LeadQuery, LeadSort, ListedLead } from '../../api/leads.ts'
 import { LeadDocuments } from '../job/LeadDocuments.tsx'
 import { LeadNote } from '../job/LeadNote.tsx'
 import { LeadName, LeadRating } from '../job/LeadParts.tsx'
-import { isOwnJob } from '../job/ownJob.ts'
-import { dayOfMoment } from '../wording/dayText.ts'
+import { dayOfJob, isOwnJob } from '../job/ownJob.ts'
 
 // The board gives the date of the last change and not what changed, which may be too
 // little for a reader to notice, so this says no more. Of the boards, only Greenhouse
@@ -65,7 +64,7 @@ export function LeadList({
         ) : (
           <p>
             {isOwnJob(lead) ? 'You closed this job on' : 'No longer listed on its board since'}{' '}
-            {dayOfMoment(lead.closed_at)}
+            {dayOfJob(lead, lead.closed_at)}
           </p>
         )}
         <LeadNote lead={lead} listed={lead} under={level} />

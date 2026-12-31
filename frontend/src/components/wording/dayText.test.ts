@@ -22,6 +22,22 @@ describe.each(['America/New_York', 'Europe/London', 'Pacific/Kiritimati'])('in %
   })
 })
 
+// The service keeps a day gone by as its noon in UTC, and today as the moment it was given.
+describe('dayGiven', () => {
+  it.each([
+    ['America/New_York', '2026-12-18T12:00:00Z'],
+    ['Pacific/Kiritimati', '2026-12-18T12:00:00Z'],
+    ['Asia/Tokyo', '2026-12-17T23:00:00Z'],
+    ['America/New_York', '2026-12-19T03:00:00Z'],
+  ])('is the 18th in %s for %s', async (zone, moment) => {
+    vi.stubEnv('TZ', zone)
+    vi.resetModules() // the module reads the zone once, as it loads
+    const { dayGiven } = await import('./dayText.ts')
+
+    expect(dayGiven(moment)).toBe(dayText('2026-12-18'))
+  })
+})
+
 describe('todayHere', () => {
   it.each([
     ['America/New_York', '2026-01-01T04:59:00Z', '2025-12-31'],

@@ -15,6 +15,19 @@ export function dayOfMoment(moment: string): string {
   return DAY_OF_MOMENT.format(new Date(moment))
 }
 
+const DAY_LENGTH = 86_400_000 // in milliseconds
+
+/**
+ * A day that the person gave. The service keeps a day gone by as its noon in UTC, which is
+ * already the next day where the clock is twelve hours or more ahead. It keeps today as the
+ * moment they gave it, which can be another day in UTC.
+ */
+export function dayGiven(moment: string): string {
+  const given = new Date(moment)
+  const isNoon = given.getTime() % DAY_LENGTH === DAY_LENGTH / 2
+  return (isNoon ? DAY : DAY_OF_MOMENT).format(given)
+}
+
 /** Today where the person is, as `2026-12-18`. */
 export function todayHere(): string {
   const now = new Date()
