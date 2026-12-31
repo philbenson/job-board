@@ -53,7 +53,7 @@ Each request goes to the company whose key the person saved, Anthropic, OpenAI o
 | For | What is sent |
 | --- | --- |
 | Trying a key | the key, and the name of the model it is to be used with |
-| The interview | the resume's checked text, the profile, their answers, and the title, company and reason of up to twenty of the latest jobs they passed on with a reason |
+| The interview | the resume's checked text, the profile, their answers, and the title, company and reason of up to twenty of the latest jobs they passed on with a reason. The web addresses that begin with `https://` or `www.` are left out of the reasons |
 | Scoring | the profile, and each posting it rates; of a job that the person added, its text and what they said of it, but not its web address, nor the days it was found, published and closed |
 | A question about leads | the question, and whatever the model looks up to answer it: their leads, their closed jobs and the postings, with the days each was published and closed, but without the address of a job that they added; their notes beside jobs; the jobs they marked, with their reasons, and their updates with what they noted on each; and their profile. The web addresses that begin with `https://` or `www.` are left out of the notes, the reasons and the updates |
 | A brief | the posting, the profile, and the resume's checked text |
@@ -61,7 +61,7 @@ Each request goes to the company whose key the person saved, Anthropic, OpenAI o
 
 **A note beside a job is sent for one purpose: to answer a question about leads.** The company whose key the person uses is sent the whole note on each job that the model reads in full. For a job in a list, it is sent the person's own fit and why they are still weighing it. The web addresses that begin with `www.` or with a scheme, such as `https://`, are left out. An address written with neither, such as `example.com/jobs`, stays. An address is left out only up to its first letter that is not a plain English one: of `https://example.com/café/menu`, `é/menu` stays. An address copied from a browser usually has `%` and digits in place of such a letter, and is left out whole. Of a link that they listed in the note, only the name they gave it is sent. No other request holds anything of a note.
 
-**A question about leads is given a reason for passing on a job, and what was noted on an update, without those addresses too.** An update goes to no other request. The interview also reads the latest reasons, and is sent them as they were written.
+**A reason for passing on a job, and what was noted on an update, are sent without those addresses too.** A question about leads can read both. The interview reads the latest reasons, and no update. No other request holds either.
 
 **An address anywhere else in a person's own words is sent as they wrote it.** That is so in the resume, the profile, an answer to the interviewer, a question, and what they said of a job that they added. Only the address in that job's own field for one is not sent.
 

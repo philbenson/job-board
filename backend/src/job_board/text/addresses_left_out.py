@@ -8,7 +8,7 @@ import re
 
 from job_board.text.unseen_characters import as_seen
 
-# An address is known by its scheme or by "www.". One written with neither stays, since a note says
+# An address is known by its scheme or by "www.". One written with neither stays, since people write
 # "Node.js/React" far more often. An address ends at the first letter that is not a plain English
 # one, since the next sentence can follow with no space, as in Chinese. A browser copies such a
 # letter in an address as "%" and digits. The signs that close a sentence are left to it.
