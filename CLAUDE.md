@@ -64,8 +64,8 @@ The settings, and the ones refused, are in [Settings](backend/README.md#settings
 - `uvx check-jsonschema==0.40.0 --schemafile https://render.com/schema/render.yaml.json render.yaml` checks the blueprint; the continuous integration runs it only when that file or its workflow changes
 - `python3 -m unittest discover -s tools/tests`
 - `python3 tools/public_check.py --tracked`, `--history` and `--refs`
-- `python3 tools/samples_check.py` finds commands on pages that name what is gone. Above one, say where it starts, and [mark](tools/README.md#the-check-of-the-samples) one that names nothing of ours
-- `sh tools/install-hooks.sh` makes git run the public check before each commit and push. Whoever owns the clone runs it once; an agent never does
+- `python3 tools/samples_check.py` finds samples on pages that name what is gone. Above a sample, say where it starts, and [mark](tools/README.md#the-check-of-the-samples) one that names nothing of ours
+- `sh tools/install-hooks.sh` makes git run the public check before each commit and push. The clone's owner runs it once; an agent never does
 
 ## Code conventions
 

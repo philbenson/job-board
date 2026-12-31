@@ -117,7 +117,7 @@ Its tests never ask GitHub anything. They put a stand-in in place of `github`, t
 
 ## The check of the samples
 
-The pages give commands to copy, and a page does not change by itself when a file or an option is renamed. `samples_check.py` reads every sample, which is a block of code on a tracked page, and every command inside a line of text. It looks up names in them that this repository makes: files and folders, modules and their options, npm scripts, settings, Docker's services and arguments, names on AWS and in Terraform, the tables, columns and codes in SQL, the versions that the workflows use, and the message, the fields or the counts of a printed line. One that is gone fails, with its page and line and where it was looked for.
+The pages give commands to copy, and a page does not change by itself when a file or an option is renamed. `samples_check.py` reads every sample, which is a block of code on a tracked page, and every command inside a line of text. It looks up names in them that this repository makes: files and folders, modules and their options, npm scripts, settings, Docker's services and arguments, names on AWS in an `aws` command, names in Terraform, the tables, columns and codes in SQL, the versions that the workflows use, and the message, the fields or the counts of a printed line. One that is gone fails, with its page and line and where it was looked for.
 
 From the repository root:
 
@@ -128,7 +128,7 @@ python3 tools/samples_check.py
 When you write a sample:
 
 - **Say where it starts**, in words above it, in the same section or in one that holds that section: "from `backend/`", "from this folder", "from the repository root" or "in the same terminal", which is where the sample before it ended. The nearest of these counts, and a path is looked up from there alone.
-- **Label it** `sh`, `bash`, `shell` or `console` for commands, `sql` for a query, and `text` for printed lines. With no label, it is read as a drawing of folders.
+- **Label it** `sh`, `bash`, `shell` or `console` for commands, `sql` for a query, and `text` for printed lines. With no label, it is read as a drawing of folders. Where lines of commands start with `$ `, the other lines are taken for what was printed, and are not read.
 - **Mark one that names nothing of this repository**, or it fails. The mark goes right above the sample, and gives the reason: `<!-- not checked: every name in it is Amazon's -->`. GitHub does not show it. One above a sample that can be looked up fails too.
 - **Teach the script** a command that is right and fails, or that it does not know, with a test. A setting that another program reads goes in its list `THEIRS`.
 
