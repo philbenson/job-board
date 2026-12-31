@@ -358,7 +358,7 @@ def marks_of_job(person_id: int, job_key: _Column[str]) -> Select[int]:
     They go by the key alone, which is wider than a twin. So the same job listed again
     months later does not come back as new, and a second opening that reads the same
     leaves with the first. A posting reworded since the mark no longer matches, and a
-    batch that had already chosen the job still rates it.
+    request to rate the job that was already sent still gives its rating.
     """
     marked = aliased(Posting)
     return (
