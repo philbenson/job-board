@@ -70,8 +70,15 @@ from job_board.tailoring.model import tailoring_model
 from job_board.tailoring.runs import write_resume
 
 KEY = "an invented key"
-# What the person keeps beside each lead that a model is asked about. None of it is in a file.
-NOTED = {"note": "PRIVATE", "still_weighing": "PRIVATE", "own_fit": 4, "agency": "PRIVATE"}
+# What the person keeps beside each posting that a model is asked about. Their own words go
+# with a question alone, and what is private here goes nowhere.
+OWN_WORDS = "The crew lead answers on Tuesdays"
+NOTED = {
+    "note": f"{OWN_WORDS}: https://private.example.com",
+    "still_weighing": f"{OWN_WORDS}.",
+    "own_fit": 4,
+    "agency": f"{OWN_WORDS}, at www.private.example.com",
+}
 A_DOCUMENT = {"title": "PRIVATE", "about": "PRIVATE", "text": "PRIVATE"}
 # The headers that name the computer, the run, or the versions of Python and of the client.
 THIS_COMPUTER = {
@@ -91,9 +98,9 @@ each_provider = pytest.mark.parametrize(
 )
 
 
-def keeps_beside(planted: Planted, reader: Reader, lead: int) -> None:
-    planted.note(reader, lead, **NOTED)
-    planted.document(reader, lead, **A_DOCUMENT)
+def keeps_beside(planted: Planted, reader: Reader, posting: int) -> None:
+    planted.note(reader, posting, **NOTED)
+    planted.document(reader, posting, **A_DOCUMENT)
 
 
 def shown(where: str, headers: Mapping[str, str], body: object) -> dict[str, Any]:
@@ -156,8 +163,13 @@ async def test_the_scoring(module_database_url: str, engine: AsyncEngine, canned
     # Or this person would be given the postings added for another provider too.
     run(module_database_url, "TRUNCATE postings CASCADE")
     person = await add_person(engine, WHOLE_PROFILE, key=KEY, provider=provider.code)
-    await add_posting(engine, workplace="remote", pay="$180,000 - $200,000", level="Senior")
-    await add_posting(engine, title="Platform Lead", company=None, content=None)
+    planted = Planted(module_database_url)
+    for posting in (
+        await add_posting(engine, workplace="remote", pay="$180,000 - $200,000", level="Senior"),
+        await add_posting(engine, title="Platform Lead", company=None, content=None),
+    ):
+        keeps_beside(planted, Reader(person, {}), posting)
+    planted.remove()  # its connection: the postings and the person are not its own
     rated = canned.said('{"score": 4, "reason": "A close match."}')
     with canned_server(rated, keeps_open=True) as server:
         result = await score_person(
@@ -288,6 +300,17 @@ async def test_a_resume_tailored_for_a_lead(
         assert len(server.received) == 1
         held_to_the_file("tailored resume", received(server), provider=provider.code)
     planted.remove()
+
+
+@each_provider
+def test_a_note_goes_with_a_question_alone_and_an_address_or_a_document_with_nothing(
+    canned: Canned,
+) -> None:
+    sent = json.loads(file_of(canned.provider.code).read_text())
+    assert {use for use, requests in sent.items() if OWN_WORDS in json.dumps(requests)} == {
+        "question"
+    }
+    assert "private" not in json.dumps(sent).lower()
 
 
 async def test_the_evaluations_choice_of_an_answer() -> None:

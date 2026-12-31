@@ -63,6 +63,10 @@ function Kept({ kept }: { kept: JobNote | null }) {
           )) ?? null
         }
       />
+      <p>
+        When you ask a question about your leads, the company whose model key you use can be sent
+        this note, without its web addresses. Nothing else sends it to a model.
+      </p>
     </>
   )
 }

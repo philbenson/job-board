@@ -25,7 +25,8 @@ MAX_QUESTION_LENGTH = 500  # characters: a few sentences, since the leads are no
 # spare for a search that found nothing.
 MODEL_CALLS = 6
 # What all tools of one question may give, with the job it is about: some 22,000 tokens,
-# five or six whole postings beside a list or two. Every later request sends it again.
+# five or six whole postings beside a list or two, or three with the longest notes that a
+# person can keep beside them. Every later request sends it again.
 MAX_TEXT_READ = 60_000
 
 # Three replies at their slowest, 459 seconds with any provider here, and 21 for what the

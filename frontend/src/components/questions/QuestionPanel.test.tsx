@@ -114,7 +114,7 @@ describe('the panel to ask about the leads', () => {
     const said = screen.getByRole('region', { name: 'Ask about your leads' })
     expect(said).toHaveTextContent('It runs on your own key, which pays for it.')
     expect(said).toHaveTextContent(
-      'The model’s provider is sent your question and what is read to answer it: your leads and their postings, your profile, and the jobs you marked, with your reasons and updates. Your resume is not sent.',
+      'The model’s provider is sent your question and what is read to answer it: your leads and their postings, your notes beside jobs without their web addresses, your profile, and the jobs you marked, with your reasons and updates. Your resume and the documents you keep beside jobs are not sent.',
     )
     expect(said).toHaveTextContent('Each question starts afresh: it is told nothing of the one before.')
     expect(said).toHaveTextContent('A model wrote this answer, and it may be wrong')

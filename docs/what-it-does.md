@@ -225,13 +225,13 @@ A person can add a job that no board here lists, such as one that a recruiter wr
 
 ## Notes on jobs
 
-A person can keep a note beside any job that they may act on. Nobody else sees it, and no model is told what it says. **The web app shows a note and has no form for one yet**: `PUT /leads/{posting_id}/note` writes it, as [the description of the routes](../backend/openapi.json) says.
+A person can keep a note beside any job that they may act on. Nobody else sees it. A model reads it for one thing, to answer [a question about their leads](#questions-about-leads). **The web app shows a note and has no form for one yet**: `PUT /leads/{posting_id}/note` writes it, as [the description of the routes](../backend/openapi.json) says.
 
 - Each part of it may be left empty: what they wrote, how well the job fits them from 1 to 5, why they are still weighing it, what they mean to ask for and what they asked, the pay they know of, the days in the office, whether it means moving, the agency, the technologies, how its people rate the workplace, what the application form asks, and links to other pages.
 - A note is written whole. The last one to be saved replaces the one before, and an empty one removes it.
 - It covers the job, as a [star](#stars) does, so it stays when the lead shown is another board's copy, and when the job is marked. Where two copies of a job each had a note before they became one, the note of the copy shown is the one that is read and changed.
 - The leads and the applications show the person's own fit and why they are still weighing the job. The rest is read when they open the note.
-- An address in it is a link for the person alone, and the service never opens it.
+- An address in it is a link for the person alone. The service never opens it, and gives it to no model.
 
 What a person writes here changes no score. Their own fit, the pay and the days in the office can move a job [in the order of the leads](#the-leads-and-their-order).
 
@@ -249,8 +249,9 @@ A person can also keep documents beside a job, which they wrote or were given el
 
 A person asks a question about their own leads, about one posting rated for them or added by them, or about a job they applied to. A model answers it on their key.
 
-- It looks things up with four tools that only read, and that see one person's data: their leads or their closed jobs, one lead with its posting, the jobs they marked, and their profile. It does not see their resume.
-- What a tool gives reaches the model as material to read, never as instructions, since a posting may hold some.
+- It looks things up with four tools that only read, and that see one person's data: their leads or their closed jobs, one lead with its posting and [their note](#notes-on-jobs), the jobs they marked, and their profile. A list gives their own fit and why they are still weighing a job. It sees neither their resume nor [their documents](#documents-beside-jobs).
+- All that the tools give for one question has a limit, about five or six whole postings beside a list or two. A list is cut to what fits. Where a note does not fit beside its posting, the posting is given without it, and the model is told so.
+- What a tool gives reaches the model as material to read, never as instructions, since a posting may hold some, and so may a note that quotes one.
 - An answer is words and leads. Each link in it is to one of the person's own leads and is made by the service: an address that the model wrote never becomes a link. A job that the person added is named without its link, since the answer would keep an address that they took back.
 - The model is told what day it is in UTC, since the service does not know where a person is. So "today" in an answer may be a day off from theirs.
 - Each question starts afresh. Only the last one is kept, and asking the next replaces it.

@@ -12,7 +12,7 @@ You are adding: [a model provider](#adding-a-model-provider) · [a kind of writi
 
 Each package holds to a few rules, and some have no test behind them.
 
-**`questions`.** A posting may hold instructions meant for the model. So a tool only reads, inside `reading(...)`, and takes neither a person's number nor anything like a query. It gives what it finds through `found_block`. A new tool is added to the test of its fields in `test_question_tools.py`, and to the test of a model that obeys a posting in `test_question_runs.py`. No address a model writes becomes a link: an answer names a lead by its number, and only one that a tool of that run gave, or the job the question is about. A question gets at most six model calls.
+**`questions`.** A posting may hold instructions meant for the model. So a tool only reads, inside `reading(...)`, and takes neither a person's number nor anything like a query. It gives what it finds through `found_block`. What a person notes beside a job goes through `given_note.py` too, which takes the web addresses out. A new tool is added to the test of its fields in `test_question_tools.py`, and to the test of a model that obeys a posting in `test_question_runs.py`. No address a model writes becomes a link: an answer names a lead by its number, and only one that a tool of that run gave, or the job the question is about. A question gets at most six model calls.
 
 **`briefs`.** One request, with no tools. Each fit rests on words of the resume, or of the skills in the profile, and `copied_words.py` looks for them there. Its `skill_lines` names the sections let in, so a new section of the profile stays out until it is added there and in the instructions in `prompt.py`.
 
@@ -22,7 +22,7 @@ Each package holds to a few rules, and some have no test behind them.
 
 **`marks`.** The interviewer is told the latest jobs passed on with a reason (`passes.py`), as data between `<passed>` tags. `order.py` says once in what order the marks come. Which day a mark or an update may have is said in `text/days.py`, for every day that a person gives. The stages of an application are named by `Stage` in `table_codes.py`, which the table's check is made from, so a new one needs a migration, and in `frontend/src/api/applicationUpdates.ts`.
 
-**`job_notes`.** One model, `JobNote` in `note.py`, checks a note as it is written and as it is read. So a rule that is tightened needs the stored notes migrated first. Which note answers for a job is said in `postings/duplicates.py`. A document that the person brought is checked by `DocumentToWrite` in `document.py` as it is written, and never again. Nothing of a note or a document is given to a model, which `test_what_a_provider_is_sent.py` holds.
+**`job_notes`.** One model, `JobNote` in `note.py`, checks a note as it is written and as it is read. So a rule that is tightened needs the stored notes migrated first. Which note answers for a job is said in `postings/duplicates.py`. A document that the person brought is checked by `DocumentToWrite` in `document.py` as it is written, and never again. A note is given to the model of a question alone, and a document to none, which `test_what_a_provider_is_sent.py` holds.
 
 **`resumes`.** The text is read by `python -I -m job_board.resumes.text_child`, which the service starts with an empty environment and limits on processor time and memory. The file is held in memory and never kept: an upload has a place from `ResumeTextReader.place` before a byte of it is read.
 

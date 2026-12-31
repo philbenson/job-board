@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { JobNote } from '../../api/jobNotes.ts'
@@ -78,6 +78,18 @@ describe('LeadNote', () => {
     expect(
       within(screen.getByRole('list', { name: 'Further links' })).getByRole('link'),
     ).toHaveAttribute('href', 'https://example.com/plan')
+  })
+
+  it('says when a note goes to a model and whose, and says it of nothing that is not kept', async () => {
+    const sent =
+      'When you ask a question about your leads, the company whose model key you use can be sent this note, without its web addresses. Nothing else sends it to a model.'
+    await open(jobNoteWith({ note: 'Met the crew.' }))
+    expect(screen.getByText(sent)).toBeVisible()
+
+    cleanup()
+    await open(jobNoteWith())
+    expect(screen.getByText('You keep nothing beside this job any more.')).toBeVisible()
+    expect(screen.queryByText(sent)).toBeNull()
   })
 
   it('keeps the line breaks of the text', async () => {
