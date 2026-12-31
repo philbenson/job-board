@@ -18,6 +18,7 @@ import { fetchMe } from './me.ts'
 import * as modelKey from './modelKey.ts'
 import { readModelProviders } from './modelProviders.ts'
 import { deleteMyData } from './myData.ts'
+import * as ownJobs from './ownJobs.ts'
 import * as profile from './profile.ts'
 import * as questions from './questions.ts'
 import type { GetToken } from './request.ts'
@@ -102,6 +103,20 @@ const CLIENTS: Record<string, Client> = {
   ),
   'modelProviders readModelProviders': reads(readModelProviders),
   'myData deleteMyData': changes(deleteMyData, 15_000),
+  'ownJobs readOwnJobs': reads(
+    (token, signal) => ownJobs.readOwnJobs(token, 0, signal),
+    15_000,
+  ),
+  'ownJobs readOwnJob': reads((token, signal) => ownJobs.readOwnJob(token, POSTING, signal)),
+  'ownJobs addOwnJob': changes((token, signal) =>
+    ownJobs.addOwnJob(token, { title: 'Dock builder', company: 'Ottermere' }, signal),
+  ),
+  'ownJobs correctOwnJob': changes((token, signal) =>
+    ownJobs.correctOwnJob(token, POSTING, { closed_on: null }, signal),
+  ),
+  'ownJobs removeOwnJob': changes((token, signal) =>
+    ownJobs.removeOwnJob(token, POSTING, 0, signal),
+  ),
   'profile fetchProfile': reads(profile.fetchProfile),
   'profile saveSection': changes((token, signal) =>
     profile.saveSection(token, '/profile/target-titles', { titles: ['Designer'] }, signal),

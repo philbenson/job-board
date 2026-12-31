@@ -50,6 +50,7 @@ vi.mock('../leads/LeadsPanel.tsx', async (real) => breakable('LeadsPanel', await
 vi.mock('../questions/QuestionPanel.tsx', async (real) => breakable('QuestionPanel', await real()))
 vi.mock('../marks/MarksPanel.tsx', async (real) => breakable('MarksPanel', await real()))
 vi.mock('../links/LinksPanel.tsx', async (real) => breakable('LinksPanel', await real()))
+vi.mock('../ownJobs/OwnJobsPanel.tsx', async (real) => breakable('OwnJobsPanel', await real()))
 vi.mock('../filters/FilteredOutPanel.tsx', async (real) => breakable('FilteredOutPanel', await real()))
 vi.mock('./DeleteMyDataPanel.tsx', async (real) => breakable('DeleteMyDataPanel', await real()))
 
@@ -86,6 +87,7 @@ describe('a panel that throws as it is drawn', () => {
     ['QuestionPanel', ['Ask about your leads']],
     ['MarksPanel', ['Jobs you applied to', 'Jobs you passed on']],
     ['LinksPanel', ['Add a job by its link']],
+    ['OwnJobsPanel', ['Jobs you added']],
     ['FilteredOutPanel', ['Filtered out']],
     ['DeleteMyDataPanel', ['Delete my data']],
   ])('keeps its heading, says so there, and leaves the rest of the page: %s', (panel, itsOwn) => {
@@ -98,13 +100,14 @@ describe('a panel that throws as it is drawn', () => {
 
     expect(headings()).toEqual(whole)
     expect(screen.getAllByText(STOPPED)).toHaveLength(itsOwn.length)
+    const parts = screen.getByRole('navigation', { name: 'On this page' })
     for (const name of itsOwn) {
       expect(within(screen.getByRole('region', { name })).getByRole('alert')).toHaveTextContent(
         STOPPED,
       )
       const heading = screen.getByRole('heading', { level: 2, name })
       expect(heading).toHaveAttribute('tabindex', '-1')
-      expect(screen.getByRole('link', { name })).toHaveAttribute('href', `#${heading.id}`)
+      expect(within(parts).getByRole('link', { name })).toHaveAttribute('href', `#${heading.id}`)
     }
     expect(screen.getByRole('button', { name: 'Open user menu' })).toBeInTheDocument()
   })

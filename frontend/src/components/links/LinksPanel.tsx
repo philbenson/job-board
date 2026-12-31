@@ -248,6 +248,10 @@ export function LinksPanel({ changes = 0 }: { changes?: number }) {
     <section aria-labelledby={PAGE_PARTS.links.id}>
       <PartHeading part={PAGE_PARTS.links} ref={heading} />
       <p>
+        For a job on one of the three sites named below. Add any other job yourself, under{' '}
+        <a href={`#${PAGE_PARTS.ownJobs.id}`}>{PAGE_PARTS.ownJobs.heading}</a>.
+      </p>
+      <p>
         Paste the whole address of a job on Greenhouse, Lever or Ashby, which
         starts with https://. Boards are read once a day, so a job you add
         shows its details after the next reading. The other jobs on its board

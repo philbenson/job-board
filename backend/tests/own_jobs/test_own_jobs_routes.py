@@ -610,7 +610,14 @@ async def test_no_log_and_no_error_holds_an_address_whatever_fails(
 
 
 @pytest.mark.parametrize(
-    ("method", "path"), [("POST", "/own-jobs"), ("PATCH", "/own-jobs/1"), ("DELETE", "/own-jobs/1")]
+    ("method", "path"),
+    [
+        ("GET", "/own-jobs"),
+        ("POST", "/own-jobs"),
+        ("GET", "/own-jobs/1"),
+        ("PATCH", "/own-jobs/1"),
+        ("DELETE", "/own-jobs/1"),
+    ],
 )
 async def test_nobody_is_let_in_without_a_token(planted: Planted, method: str, path: str) -> None:
     async with client_for(planted.database_url) as client:

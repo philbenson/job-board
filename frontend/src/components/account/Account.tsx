@@ -20,6 +20,7 @@ import { LinksPanel } from '../links/LinksPanel.tsx'
 import { MarksPanel } from '../marks/MarksPanel.tsx'
 import { ModelKeyPanel } from '../modelKey/ModelKeyPanel.tsx'
 import { UsagePanel } from '../modelKey/UsagePanel.tsx'
+import { OwnJobsPanel } from '../ownJobs/OwnJobsPanel.tsx'
 import { PanelBoundary } from '../panel/ErrorBoundary.tsx'
 import { PAGE_PARTS } from '../panel/pageParts.ts'
 import { ProfilePanel } from '../profile/ProfilePanel.tsx'
@@ -175,8 +176,8 @@ function Panels({
   // Marks made among the leads are counted apart from those undone in the lists of
   // marked jobs, so each has the other read again and not itself. An undo that finds a
   // newer mark of the other kind counts as a mark made, since the list of that kind has
-  // to be read again, and only that count does it. Either has the jobs added by link
-  // say how they are marked.
+  // to be read again, and only that count does it. Either has the jobs added by link,
+  // and those that the person added themselves, say how they are marked.
   const [marksMade, setMarksMade] = useState(0)
   const marked = useCallback(() => {
     setMarksMade((count) => count + 1)
@@ -184,6 +185,14 @@ function Panels({
   const [marksUndone, setMarksUndone] = useState(0)
   const undone = useCallback(() => {
     setMarksUndone((count) => count + 1)
+  }, [])
+
+  // Changes to the jobs that the person added themselves, and those that may have been
+  // made. Any of them can add a lead or a closed job, take one away or change its words,
+  // and a removal takes the mark on the job with it.
+  const [ownJobChanges, setOwnJobChanges] = useState(0)
+  const ownJobChanged = useCallback(() => {
+    setOwnJobChanges((count) => count + 1)
   }, [])
 
   const questionBox = useRef<HTMLTextAreaElement>(null)
@@ -248,7 +257,7 @@ function Panels({
       </PanelBoundary>
       <PanelBoundary part={PAGE_PARTS.leads}>
         <LeadsPanel
-          changes={weightSaves + marksUndone}
+          changes={weightSaves + marksUndone + ownJobChanges}
           provider={provider}
           onMarked={marked}
           onAsk={askAbout}
@@ -273,7 +282,7 @@ function Panels({
       <PanelBoundary part={PAGE_PARTS.applied}>
         <MarksPanel
           kind="applied"
-          changes={marksMade}
+          changes={marksMade + ownJobChanges}
           provider={provider}
           onUndone={undone}
           onOtherKind={marked}
@@ -287,14 +296,18 @@ function Panels({
       <PanelBoundary part={PAGE_PARTS.passed}>
         <MarksPanel
           kind="passed"
-          changes={marksMade}
+          changes={marksMade + ownJobChanges}
           onUndone={undone}
           onOtherKind={marked}
         />
       </PanelBoundary>
       <BackToTop />
       <PanelBoundary part={PAGE_PARTS.links}>
-        <LinksPanel changes={marksMade + marksUndone} />
+        <LinksPanel changes={marksMade + marksUndone + ownJobChanges} />
+      </PanelBoundary>
+      <BackToTop />
+      <PanelBoundary part={PAGE_PARTS.ownJobs}>
+        <OwnJobsPanel changes={marksMade + marksUndone} onChanged={ownJobChanged} />
       </PanelBoundary>
       <BackToTop />
       <PanelBoundary part={PAGE_PARTS.filteredOut}>

@@ -484,7 +484,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Read Own Jobs
+         * @description The jobs that the person added, the newest found first, from the ``offset``-th on.
+         */
+        get: operations["read_own_jobs_own_jobs_get"];
         put?: never;
         /**
          * Add Own Job
@@ -504,7 +508,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Read Own Job
+         * @description Read a job that the person added as they gave it, to correct it.
+         */
+        get: operations["read_own_job_own_jobs__posting_id__get"];
         put?: never;
         post?: never;
         /**
@@ -1906,6 +1914,52 @@ export interface components {
             keeps_documents: boolean;
         };
         /**
+         * ListedOwnJob
+         * @description One of the person's own jobs, without its text.
+         */
+        ListedOwnJob: {
+            /** Posting Id */
+            posting_id: number;
+            /** Title */
+            title: string;
+            /** Company */
+            company: string;
+            /** Location */
+            location: string | null;
+            /**
+             * Url
+             * @description The address that they gave, which nothing opened.
+             */
+            url: string | null;
+            /**
+             * Found At
+             * Format: date-time
+             */
+            found_at: string;
+            /** Closed At */
+            closed_at: string | null;
+            /**
+             * Scoring
+             * @description A job without a text is never rated. One whose answer could not be read is not asked about again, and neither is one that they marked or that has closed.
+             * @enum {string}
+             */
+            scoring: "no_text" | "not_yet" | "scored" | "unreadable";
+            /** Score */
+            score: number | null;
+            /** Fit */
+            fit: number | null;
+            /**
+             * Marked
+             * @description What they did about this job, on this posting or a board's.
+             */
+            marked: ("applied" | "passed") | null;
+            /**
+             * On A Board
+             * @description Whether a job board has listed the job since they found it, and one of its postings is then the one that the leads or the closed jobs show.
+             */
+            on_a_board: boolean;
+        };
+        /**
          * Mark
          * @description One job the person marked, with its lead as it stood then. The address of a job that they
          *     added is the one it has now.
@@ -2077,6 +2131,52 @@ export interface components {
             title: string;
             /** Company */
             company: string;
+        };
+        /**
+         * OwnJobAsSaid
+         * @description Every field of one of a person's own jobs, as they gave it.
+         */
+        OwnJobAsSaid: {
+            /** Posting Id */
+            posting_id: number;
+            /** Title */
+            title: string;
+            /** Company */
+            company: string;
+            /** Location */
+            location: string | null;
+            /** Workplace */
+            workplace: ("remote" | "hybrid" | "on-site") | null;
+            /** Url */
+            url: string | null;
+            /** Description */
+            description: string | null;
+            /** Pay Summary */
+            pay_summary: string | null;
+            /**
+             * Found At
+             * Format: date-time
+             */
+            found_at: string;
+            /** Published At */
+            published_at: string | null;
+            /** Closed At */
+            closed_at: string | null;
+            /**
+             * Rated
+             * @description Whether a model was asked to rate this very job, which it is asked once, whether or not its answer could be read.
+             */
+            rated: boolean;
+        };
+        /**
+         * OwnJobs
+         * @description A page of the jobs the person added, the newest found first, and how many there are.
+         */
+        OwnJobs: {
+            /** Jobs */
+            jobs: components["schemas"]["ListedOwnJob"][];
+            /** Total */
+            total: number;
         };
         /**
          * OwnRules
@@ -4557,6 +4657,46 @@ export interface operations {
             };
         };
     };
+    read_own_jobs_own_jobs_get: {
+        parameters: {
+            query?: {
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnJobs"];
+                };
+            };
+            /** @description No valid session token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     add_own_job_own_jobs_post: {
         parameters: {
             query?: never;
@@ -4595,6 +4735,55 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AlreadyAdded"] | components["schemas"]["Refused"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_own_job_own_jobs__posting_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                posting_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnJobAsSaid"];
+                };
+            };
+            /** @description No valid session token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refused"];
+                };
+            };
+            /** @description No such job of theirs */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeadNotThere"];
                 };
             };
             /** @description Validation Error */

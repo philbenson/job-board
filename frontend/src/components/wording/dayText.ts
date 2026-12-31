@@ -24,15 +24,40 @@ const DAY_LENGTH = 86_400_000 // in milliseconds
  */
 export function dayGiven(moment: string): string {
   const given = new Date(moment)
-  const isNoon = given.getTime() % DAY_LENGTH === DAY_LENGTH / 2
-  return (isNoon ? DAY : DAY_OF_MOMENT).format(given)
+  return (isNoon(given) ? DAY : DAY_OF_MOMENT).format(given)
+}
+
+/** The same day as `2026-12-18`, which is how a field takes it. */
+export function dayGivenToField(moment: string): string {
+  const given = new Date(moment)
+  return isNoon(given) ? given.toISOString().slice(0, '2026-12-18'.length) : dayHere(given)
+}
+
+function isNoon(given: Date): boolean {
+  return given.getTime() % DAY_LENGTH === DAY_LENGTH / 2
 }
 
 /** Today where the person is, as `2026-12-18`. */
 export function todayHere(): string {
-  const now = new Date()
-  const year = String(now.getFullYear()).padStart(4, '0')
-  const month = String(now.getMonth() + 1).padStart(2, '0')
-  const day = String(now.getDate()).padStart(2, '0')
+  return dayHere(new Date())
+}
+
+function dayHere(moment: Date): string {
+  const year = String(moment.getFullYear()).padStart(4, '0')
+  const month = String(moment.getMonth() + 1).padStart(2, '0')
+  const day = String(moment.getDate()).padStart(2, '0')
   return `${year}-${month}-${day}`
+}
+
+export const DAY_TO_COME = 'That day is after today. Choose today or a day before it.'
+
+/**
+ * Whether a day is after the person's own today, which the service cannot know.
+ *
+ * The letters of two days compare as the days do only while both years have four digits.
+ * A field takes a year of up to six, and any day in one of more than four is to come.
+ */
+export function isToCome(day: string): boolean {
+  const today = todayHere()
+  return day.length > today.length || day > today
 }

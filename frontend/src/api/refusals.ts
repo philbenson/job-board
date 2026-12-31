@@ -42,3 +42,29 @@ export function refusalIn(status: number, body: unknown): Refused | null {
 export function forForm(status: number, refusal: Refused | null): RefusedForm | null {
   return refusal !== null && status === 422 ? { ...refusal, unfit: true } : refusal
 }
+
+/**
+ * A refusal with each field's own rule, by the field's path in what was sent:
+ * `workplace_rating.score`, or `further_links.2.url` for the third of a list. The path is
+ * empty for a rule about the whole. There are none when how things stand is why, and not
+ * what was sent.
+ */
+export type RefusedFields = Refused & { fields?: Record<string, string> }
+
+/** The first rule of each field that a 422 names, and the sentence of any other refusal. */
+export function refusedFields(status: number, body: unknown): RefusedFields | null {
+  const refusal = refusalIn(status, body)
+  const detail = fieldsOf<{ detail: unknown }>(body)?.detail
+  if (refusal === null || status !== 422 || !Array.isArray(detail)) {
+    return refusal
+  }
+  const fields: Record<string, string> = {}
+  for (const one of detail) {
+    const problem = fieldsOf<{ msg: string; loc: unknown }>(one)
+    if (typeof problem?.msg === 'string' && Array.isArray(problem.loc)) {
+      // The first part says that it is of the body.
+      fields[problem.loc.slice(1).join('.')] ??= `${problem.msg}.`
+    }
+  }
+  return { ...refusal, fields }
+}

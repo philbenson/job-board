@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { dayText, todayHere } from './dayText.ts'
+import { dayText, isToCome, todayHere } from './dayText.ts'
 
 afterEach(() => {
   vi.useRealTimers()
@@ -32,9 +32,23 @@ describe('dayGiven', () => {
   ])('is the 18th in %s for %s', async (zone, moment) => {
     vi.stubEnv('TZ', zone)
     vi.resetModules() // the module reads the zone once, as it loads
-    const { dayGiven } = await import('./dayText.ts')
+    const { dayGiven, dayGivenToField } = await import('./dayText.ts')
 
     expect(dayGiven(moment)).toBe(dayText('2026-12-18'))
+    expect(dayGivenToField(moment)).toBe('2026-12-18')
+  })
+})
+
+describe('isToCome', () => {
+  it.each([
+    ['2026-12-17', false],
+    ['2026-12-18', false],
+    ['2026-12-19', true],
+    ['2027-01-01', true],
+  ])('of %s, on the 18th, is %s', (day, toCome) => {
+    vi.useFakeTimers({ now: new Date(2026, 11, 18, 9) })
+
+    expect(isToCome(day)).toBe(toCome)
   })
 })
 

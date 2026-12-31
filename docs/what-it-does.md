@@ -209,9 +209,9 @@ These are refused, and the page says why:
 
 ## Jobs that a person adds
 
-A person can add a job that no board here lists, such as one that a recruiter wrote to them about. Nobody else ever sees it. **The web app has no form for this yet**: the requests under `/own-jobs` do it, which [the description of the routes](../backend/openapi.json) lists.
+A person can add a job that no board here lists, such as one that a recruiter wrote to them about. Nobody else ever sees it. The page lists these jobs under *Jobs you added*, the newest found first, and has the forms to add one, correct it, close it and remove it. Each says whether it is rated, and if not, why.
 
-- A title and a company are all that it needs. It may also have a place, the kind of workplace, a web address, the text of the posting, the pay in the posting's own words, and the days it was found, published and closed.
+- A title and a company are all that it needs. It may also have a place, the kind of workplace, a web address, the text of the posting, the pay in the posting's own words, and the days it was found, published and closed. The service never opens the address.
 - It is among their leads at once, whatever they search for, and [stands there](#the-leads-and-their-order) by their own fit until it is rated.
 - It is rated once it has a text, with the jobs whose links the person pasted and under the same daily limit. Without a text it has no rating, no brief and no tailored resume.
 - A second job with the same company, title and place is refused, and the answer names the first. The three are compared as they are [between boards](#scoring).
@@ -334,7 +334,7 @@ A day here is any 24 hours, not a calendar day. Requests that failed count towar
 | Target titles, and nearby titles | 20 of each |
 | Words that a person rules out of titles | 50 |
 | Postings rated | 25 a run, and 100 a day, where a request that brought no rating but may be billed counts as one |
-| Leads, marked jobs or filtered postings shown at once | 100 |
+| Leads, marked jobs, filtered postings or jobs that a person added, shown at once | 100 |
 | Updates on one application | 50, each with a note of 500 characters |
 | A reason for passing | 200 characters |
 | Links | 25 at once, and 50 added a day |

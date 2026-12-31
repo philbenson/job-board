@@ -62,7 +62,7 @@ READERS: Readers = {
         ["JobNotes", "Posting", "PostingForm", "Score"],
         "a lead is a posting with its score, and with what the person keeps beside it",
     ),
-    "links": (["LeadMark", "Posting", "Score"], "a pasted link is shown with what became of it"),
+    "links": (["Posting", "Score"], "a pasted link is shown with what became of it"),
     "marks": (
         ["Posting"],
         "a marked job is shown as it stands today, and a mark or a star is found by its "
@@ -94,6 +94,7 @@ USES_POSTINGS = {
     "postings.duplicates",
     "postings.left_to_rate",
     "postings.own",
+    "postings.own_list",
     "postings.pasted",
     "postings.reading",
     "title_filters.preview",

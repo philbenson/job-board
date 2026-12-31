@@ -10,6 +10,10 @@ export const MAX_REASON_LENGTH = 200
 export const MAX_NOTE_LENGTH = 500
 export const MAX_ANSWER_LENGTH = 4_000
 export const MAX_QUESTION_LENGTH = 500
+/** The title, company, place and line about pay of a job that the person adds, each. */
+export const MAX_JOB_DETAIL_LENGTH = 300
+/** The text of the posting of such a job. */
+export const MAX_JOB_TEXT_LENGTH = 24_000
 /** For the person's own text and for a tailored one. */
 export const MAX_RESUME_TEXT_LENGTH = 15_000
 export const LONGEST_ADDRESS = 2048

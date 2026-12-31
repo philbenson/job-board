@@ -125,6 +125,29 @@ textarea {
   width: 100%;
 }
 
+.whole-line {
+  width: 100%;
+}
+
+/* The note of a field, and what is wrong with it, a line each. */
+.under-field {
+  display: block;
+  font-size: 0.875rem;
+}
+
+/* Bold sets what is wrong off from the note, whatever the colors. */
+.under-field.wrong {
+  font-weight: 600;
+}
+
+form > details {
+  margin-block: 1em;
+}
+
+.long-field {
+  margin-block: 1em;
+}
+
 .steps > li + li {
   margin-top: 0.75rem;
 }

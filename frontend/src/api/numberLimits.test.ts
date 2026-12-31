@@ -32,6 +32,13 @@ const PLACES: Record<keyof typeof service | keyof typeof profile, string[][]> = 
   MAX_SEARCH_LENGTH: [at('LeadSearch', 'place', LONGEST), at('LeadSearch', 'company', LONGEST)],
   MAX_REASON_LENGTH: [at('Passed', 'reason', LONGEST)],
   MAX_NOTE_LENGTH: [at('UpdateToWrite', 'note', LONGEST)],
+  MAX_JOB_DETAIL_LENGTH: ['JobToAdd', 'Correction'].flatMap((body) =>
+    ['title', 'company', 'location', 'pay_summary'].map((field) => at(body, field, LONGEST)),
+  ),
+  MAX_JOB_TEXT_LENGTH: [
+    at('JobToAdd', 'description', LONGEST),
+    at('Correction', 'description', LONGEST),
+  ],
   MAX_ANSWER_LENGTH: [at('AnswerToSend', 'text', LONGEST)],
   MAX_QUESTION_LENGTH: [at('QuestionToAsk', 'question', LONGEST)],
   MAX_RESUME_TEXT_LENGTH: [at('CheckedText', 'text', LONGEST), at('TheirText', 'text', LONGEST)],

@@ -1,4 +1,4 @@
-import { type Check, fieldsOf, isDate, isFit, isScore, isText, orNull } from './checks.ts'
+import { type Check, fieldsOf, isDate, isFit, isOneOf, isScore, isText, orNull } from './checks.ts'
 import { forForm, refusedFor, type RefusedForm } from './refusals.ts'
 import { type GetToken, type Outcome, request } from './request.ts'
 import type { paths } from './schema.ts'
@@ -110,10 +110,6 @@ export function removeLink(
       return status === 204 || gone ? 'removed' : null
     },
   })
-}
-
-function isOneOf(value: unknown, known: object): boolean {
-  return typeof value === 'string' && Object.hasOwn(known, value)
 }
 
 function isLink(body: unknown): body is Link {
