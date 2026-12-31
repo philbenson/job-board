@@ -14,11 +14,10 @@ import {
 } from '../../api/ownJobs.ts'
 import type { RefusedFields } from '../../api/refusals.ts'
 import { failed, type NoAnswer, type Outcome, whyNot } from '../../api/request.ts'
-import { focusHere } from '../controls/focusHere.ts'
 import { StatusLine } from '../controls/StatusLine.tsx'
 import type { SaveOutcome } from '../controls/useFormFields.ts'
 import { useStatusLine } from '../controls/useStatusLine.ts'
-import { jobHeading } from '../job/jobHeading.ts'
+import { focusBesideGone } from '../job/focusBesideGone.ts'
 import { PAGE_PARTS } from '../panel/pageParts.ts'
 import { PartHeading } from '../panel/PartHeading.tsx'
 import {
@@ -209,11 +208,7 @@ export function OwnJobsPanel({
       return { problem: whyNot(outcome, unsure ? REMOVE_UNSURE : REMOVE_FAILED) }
     }
     say('Job removed')
-    if (focusHere(item)) {
-      const beside = item?.nextElementSibling ?? item?.previousElementSibling
-      const next = jobHeading(beside) ?? heading.current
-      next?.focus()
-    }
+    focusBesideGone(item, heading.current)
     drop(job.posting_id)
     onChanged()
     return 'made'

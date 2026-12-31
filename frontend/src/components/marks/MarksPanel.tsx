@@ -7,9 +7,8 @@ import { type Mark, type MarkKind, readMarks } from '../../api/marks.ts'
 import type { ModelProvider } from '../../api/modelProviders.ts'
 import { failed, type GetToken, whyNot } from '../../api/request.ts'
 import { Confirm } from '../controls/Confirm.tsx'
-import { focusHere } from '../controls/focusHere.ts'
 import { AskAboutButton } from '../job/AskAboutButton.tsx'
-import { jobHeading } from '../job/jobHeading.ts'
+import { focusBesideGone } from '../job/focusBesideGone.ts'
 import { LeadDocuments } from '../job/LeadDocuments.tsx'
 import { LeadNote } from '../job/LeadNote.tsx'
 import { LeadName, LeadRating } from '../job/LeadParts.tsx'
@@ -113,8 +112,7 @@ function leadId({ lead }: Mark): number {
  * The status and alert lines stay on the page, for the reason `StatusLine` gives. A
  * held control has `aria-disabled`, since `disabled` would drop keyboard focus. That
  * stops no press, so its handler must do nothing too. An undone job leaves the list
- * with its button: focus goes to the title of the next job, or, when it was the last,
- * of the one before it, or to the heading once none is left.
+ * with its button, and `focusBesideGone` says where focus goes.
  */
 export function MarksPanel({
   kind,
@@ -268,11 +266,7 @@ export function MarksPanel({
     }
     setAsking(null)
     setStatus(mark.still_open ? UNDONE : UNDONE_CLOSED)
-    if (focusHere(item)) {
-      const beside = item?.nextElementSibling ?? item?.previousElementSibling
-      const next = jobHeading(beside) ?? heading.current
-      next?.focus()
-    }
+    focusBesideGone(item, heading.current)
     drop(mark.posting_id)
     onUndone()
   }
