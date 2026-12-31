@@ -85,7 +85,7 @@ resource "aws_lambda_function" "dispatch" {
   }
 
   # One query for each person, one after another, and nobody is queued until the last has
-  # its answer. docs/what-it-does.md, under "What takes longer as it grows", says how many
+  # its answer. docs/deploying.md, under "What takes longer as it grows", says how many
   # people fit.
   timeout = 300
 

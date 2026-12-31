@@ -354,16 +354,4 @@ A day here is any 24 hours, not a calendar day. Requests that failed count towar
 | Briefs | one at a time, 10 a day |
 | Tailored resumes | one at a time, 10 a day |
 
-The other sections of the profile, and the smaller fields of a note, a document and a job that a person adds, have limits of their own, which the forms and [the description of the routes](../backend/openapi.json) give. A day that a person gives, anywhere, cannot be before January 1, 2000, or one that has not begun anywhere on Earth.
-
-### What takes longer as it grows
-
-Nothing limits how many leads or closed jobs a person can have, or how many people the service rates postings for. More of any makes a wait longer, and each wait is cut off somewhere:
-
-| What grows | How long it takes | When it takes too long |
-| --- | --- | --- |
-| One person's leads | A page of them takes 1.2 seconds when they have 500 leads, 3.1 seconds with 9,600 and 4.7 seconds with 20,000, which was every open posting. | After 15 seconds the page says that the leads could not be loaded. |
-| One person's closed jobs | With 33,000 closed jobs, which is about a year of 100 ratings a day, a page of them takes about 10 seconds. That is twice what a page of the leads takes with 20,000 open. | As for the leads. That is worked out to come with about 50,000, after a year and a half. |
-| People with a profile and a working key | It takes half a second for each, one after another, to find out whether they have a posting left to rate: 53 seconds for 100 people, most of whom had 2,500 ratings. Somebody with very many ratings, as one who has a rating of every open posting has, takes nearly twice as long. The deployed service does this every quarter of an hour. | It is stopped after 5 minutes. Worked out from these times, that is enough for about 550 people, or about 300 who all have very many ratings. With more, no rating is started, so nobody gets a new one. |
-
-These were measured on December 30, 2026, on made-up data: 100,000 postings, of which 20,000 were open. The database had a tenth of a processor and 256 MB of memory, had already read what it needed from its disk, and was asked nothing else meanwhile. Each time is the quickest of several, and leaves out the way to the person's browser. The closed jobs alone were measured on a faster computer, beside 20,000 open leads there, and their seconds are worked out from the two. Everything asked at the same moment shares the processor, the scheduled work and people's own requests alike. That was not measured. The waits for the leads and for the people grow with the postings stored too, and a board's posting is never deleted once it closes. Whether the wait for the closed jobs does was not measured.
+The other sections of the profile, and the smaller fields of a note, a document and a job that a person adds, have limits of their own, which the forms and [the description of the routes](../backend/openapi.json) give. A day that a person gives, anywhere, cannot be before January 1, 2000, or one that has not begun anywhere on Earth. Nothing limits how many leads or closed jobs a person can have. With about 50,000 closed jobs, as worked out from measured times, the page can no longer load them: [what takes longer as it grows](deploying.md#what-takes-longer-as-it-grows).
